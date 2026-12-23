@@ -20,13 +20,14 @@ export async function loadLaunch(){
 }
 function schedule(){
   clearTimeout(poll)
-  if(!app.launch?.rows.some(r=>r.busy||['待授权','审核中'].includes(r.stage)))return
+  if(!app.launch?.rows.some(r=>r.busy||r.awaiting||r.stage==='审核中'))return
   poll=setTimeout(async()=>{
     if(!onPage())return
     if(document.hidden)return schedule()
     try{
+      const owner=app.home.user.id
       const data=await run('list')
-      if(!onPage())return
+      if(!onPage()||owner!==app.home.user.id)return
       app.launch=data
       paint()
       const qr=$('dialog[data-qr]')
@@ -36,7 +37,7 @@ function schedule(){
       }
       schedule()
     }catch(e){fail(e)}
-  },app.launch.rows.some(r=>r.busy)?3000:12000)
+  },app.launch.rows.some(r=>r.busy||r.awaiting)?3000:60000)
 }
 function summary(r){
   return kv({'商户名称':r.name,'小程序 AppID':r.merchant,'上架版本':'v'+r.version+' · '+source(r),...(r.templateId?{'模板':r.templateId+' · '+(r.templateVersion||'最新在架版本')}:{})})
@@ -70,7 +71,7 @@ export function launchPage(){
   const text=configured?'商户使用支付宝扫码授权后，核对版本即可提审。':admin?'先配置支付宝第三方应用，再邀请商户扫码授权。':'请联系管理员完成支付宝服务商设置。'
   return `<div class="launch-panel">
     ${mobile?notice('这里可查看上架进度，请在电脑端完成授权和提审。'):`<div class="row wrap la-top"><h1>支付宝小程序上架</h1><div class="actions">${setup()}${manage?primary('launchEdit','新建上架任务'):''}</div></div>
-    <section class="la-hero"><img src="/assets/launch.svg" alt=""><div>${badge(status,configured?'teal':'blue')}<h2>一次提交，审核通过后自动上架</h2><p>${text}</p>
+    <section class="la-hero"><img src="/assets/launch.svg" alt=""><div>${badge(status,configured?'teal':'blue')}<h2>一次提交，<span>审核通过后自动上架</span></h2><p>${text}</p>
     <div class="actions wrap">${btn('launchDemo','体验流程','MousePointerClick')}${link('launchGuide','上架前准备','','BookOpen')}</div></div></section>
     ${steps()}`}
     <section class="box"><div class="head row wrap la-tools"><h2>上架任务 <small id="la-count">${rows.length}</small></h2><div class="actions wrap">
@@ -104,7 +105,7 @@ actions.launchSetup=()=>{
 }
 actions.launchEdit=id=>{
   const r=selected(id),d=app.launch
-  const locked=r?.authorized
+  const locked=r?.authorized||r?.started
   const modes=[['existing','使用已有开发版本']]
   if(d.templateId||r?.templateId)modes.unshift(['template','由服务商模板生成'])
   const body=(!d.configured?notice('可以先保存商户资料。完成服务商设置后即可发起授权。'):'')+
@@ -126,7 +127,7 @@ actions.launchAuth=async id=>{
   closeAll()
   const d=dialog('邀请商户授权',summary(r)+'<canvas class="la-qr" aria-label="支付宝商户授权二维码"></canvas>'+notice('请商户用支付宝扫码，选择上方小程序。链接 15 分钟有效，重新生成后旧链接失效。'),btn('copy','复制授权链接','Copy','btn',url)+primary('launchCheck','已授权，查看进度','RefreshCw',id))
   d.dataset.qr=id
-  r.rev++
+  r.rev++;r.awaiting=true
   schedule()
   try{
     if(!window.QRCode)await new Promise((resolve,reject)=>{

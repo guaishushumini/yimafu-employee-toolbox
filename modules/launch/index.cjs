@@ -32,7 +32,7 @@ function show(r,manage){
   const {id,name,merchant,version,mode,updated,stage,note,rev,agencyName,history,desc,templateId,templateVersion}=r
   const busy=!!r.redeeming||!!r.step&&!(r.step==='detail'&&r.stage==='审核中')
   return {id,name,merchant,version,mode,stage,note,updated,rev,agencyName,history,desc,templateId,templateVersion,
-    busy,authorized:!!r.token,editable:manage&&!busy&&editable.includes(stage),canStart:manage&&!busy&&!!r.token&&['待提交','待上架'].includes(stage)}
+    busy,started:!!r.started,awaiting:!!r.nonce&&r.expires>Date.now(),authorized:!!r.token,editable:manage&&!busy&&editable.includes(stage),canStart:manage&&!busy&&!!r.token&&['待提交','待上架'].includes(stage)}
 }
 function createLaunch({store,actors,demo,call=alipay.call}){
   const read=()=>store.get().launch||{rows:[]}
@@ -63,7 +63,7 @@ function createLaunch({store,actors,demo,call=alipay.call}){
       allow(isAdmin(user)&&!demo)
       ensure(!activeId&&!rows.some(r=>show(r,true).busy),'有任务正在执行，请稍后再试')
       const id=appId(b.appId)
-      ensure(!cfg||cfg.appId===id||!rows.some(r=>r.token||r.nonce),'请先处理原服务商的授权，再切换应用')
+      ensure(!cfg||cfg.appId===id||!rows.some(r=>r.token||r.nonce&&r.expires>Date.now()),'请先处理原服务商的授权，再切换应用')
       const credentials=cfg&&cfg.appId===id&&!b.privateKey&&!b.publicKey?{pub:cfg.pub,secret:cfg.secret}:alipay.keys(b.privateKey,b.publicKey)
       data.config={...credentials,appId:id,templateId:b.templateId?appId(b.templateId):'',templateVersion:b.templateId&&b.templateVersion?version(b.templateVersion):''}
       return save('保存服务商设置')
@@ -79,13 +79,14 @@ function createLaunch({store,actors,demo,call=alipay.call}){
       ensure(len>=30&&len<=500,'版本说明需要 30 到 500 个字符，每个汉字计 2 个字符')
       ensure(merchant!==cfg?.appId,'请填写商户小程序的 AppID')
       ensure(!rows.some(x=>x!==r&&x.agencyId===r.agencyId&&x.merchant===merchant&&x.version===v),'该商户的版本已存在，请打开原任务')
-      ensure(!r.token||(r.merchant===merchant&&r.version===v&&r.mode===mode),'授权后如需更换应用或版本，请新建任务')
+      ensure((!r.token&&!r.started)||(r.merchant===merchant&&r.version===v&&r.mode===mode),'授权后如需更换应用或版本，请新建任务')
       if(!r.rev)rows.unshift(r)
-      if(!r.token){
+      if(!r.token&&!r.started){
         ensure(mode!=='template'||cfg?.templateId,'请管理员先配置在架模板')
         Object.assign(r,{templateId:mode==='template'?cfg.templateId:'',templateVersion:mode==='template'?cfg.templateVersion:'',nonce:null})
       }
       Object.assign(r,{name,merchant,version:v,mode,desc})
+      if(!r.token)r.nonce=null
       if(!r.token)event(r,'待授权','请商户使用支付宝扫码，选择对应的小程序。')
       else event(r,r.stage,'资料已更新，请核对支付宝版本状态。')
       return save(b.id?'更新任务':'新增任务',r)
@@ -171,7 +172,9 @@ function createLaunch({store,actors,demo,call=alipay.call}){
       if(op==='audit')Object.assign(body,{version_desc:task.desc,auto_online:'true',speed_up:'false'})
       if(write)change((r,s)=>{
         if(op==='upload')r.uploadRequested=true
-        stop(r,operators[op]+'结果待确认，请先同步支付宝状态。')
+        r.step=''
+        r.interrupted=op
+        r.rev++
         log(s,{name:actors().find(a=>a.id===task.actor).name},operators[op],id)
       })
       const rev=read().rows.find(x=>x.id===id).rev
@@ -179,6 +182,7 @@ function createLaunch({store,actors,demo,call=alipay.call}){
       try{res=await call(src.config,op,body,op==='check'?undefined:task.token)}catch(e){error=e}
       change(r=>{
         if(r.rev!==rev)return
+        delete r.interrupted
         r.step=''
         if(!valid(task.actor,r))return paused(r)
         const next=(step,stage,note,wait=0)=>{
@@ -213,7 +217,7 @@ function createLaunch({store,actors,demo,call=alipay.call}){
             r.uploadRequested=false
             return event(r,'待提交','模板构建失败或超时，请在支付宝开放平台检查后重试。')
           }
-          if(status==='6'||String(res.version_created)==='true'||(status==='2'&&String(res.need_rotation)==='false'&&res.version_created==null)){
+          if(status==='6'||String(res.version_created).toLowerCase()==='true'||(status==='2'&&String(res.need_rotation)==='false'&&res.version_created==null)){
             r.uploaded=true
             return next('detail','检查中','版本构建完成，正在检查安全扫描结果。')
           }
@@ -247,9 +251,13 @@ function createLaunch({store,actors,demo,call=alipay.call}){
   }
   function start(){
     if(demo)return
-    if(read().rows.some(x=>x.redeeming)){
+    if(read().rows.some(x=>x.redeeming||x.interrupted)){
       const s=structuredClone(store.get())
       for(const r of s.launch.rows)if(r.redeeming){r.redeeming=false;event(r,'待授权','请重新生成商户授权链接。')}
+      for(const r of s.launch.rows)if(r.interrupted){
+        event(r,'需处理',operators[r.interrupted]+'结果待确认，请先同步支付宝状态。')
+        delete r.interrupted
+      }
       store.save(s)
     }
     const timer=setInterval(()=>tick().catch(()=>console.error('小程序进度同步异常')),2000)
