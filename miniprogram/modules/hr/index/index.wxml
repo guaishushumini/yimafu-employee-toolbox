@@ -1,0 +1,43 @@
+<view class="wrap">
+ <view wx:if="{{error}}" class="error" bindtap="backHome">{{error}} · 返回首页</view>
+ <block wx:elif="{{home}}">
+  <view class="hero">
+    <image src="/assets/shield.png" mode="aspectFit"/>
+    <view class="big">{{h?'员工风险排查':'人事百宝箱'}}</view>
+    <view class="sub">{{h?'核对资料，跟进人工复核':'员工自查与进度跟踪'}}</view>
+  </view>
+  <block wx:if="{{h}}">
+    <view class="card">
+      <view class="row">
+        <view class="grow" bindtap="tab" data-tab="0"><view class="count">{{h.records.length}}</view>累计核验</view>
+        <view class="grow" bindtap="tab" data-tab="1"><view class="count">{{count}}</view>待人工复核</view>
+      </view>
+      <button class="primary" bindtap="check">发起核验</button>
+    </view>
+    <view class="group"><view class="title">{{tab?'待人工复核':'核验记录'}}</view><text class="navlink" bindtap="tab" data-tab="{{tab?0:1}}">{{tab?'查看全部':'只看待复核'}}</text></view>
+    <input bindinput="search" placeholder="搜索员工姓名、工号或部门"/>
+    <view class="card">
+      <view class="row item" wx:for="{{rows}}" wx:key="id" bindtap="openRecord" data-id="{{item.id}}">
+        <view class="grow"><view class="title">{{item.name}}　{{item.no}}</view><view class="sub">{{item.dept}} · {{item.time}}</view></view>
+        <view class="badge {{item.review?'done':''}}">{{item.state}}</view><image class="arrow" src="/assets/ChevronRight.png"/>
+      </view>
+      <view class="empty" wx:if="{{!rows.length}}">没有符合条件的记录</view>
+      <view class="foot" wx:if="{{rows.length===80}}">当前显示前 80 条，输入姓名继续筛选</view>
+    </view>
+  </block>
+  <view class="head">我的核验任务</view>
+  <view class="card">
+    <view class="row item" wx:for="{{tasks}}" wx:key="id" data-id="{{item.id}}" bindtap="openTask">
+      <view class="icon"><image src="/assets/FileCheck2.png"/></view>
+      <view class="grow"><view class="title">个人征信自查</view><view class="sub">截止 {{item.expiry}}</view></view>
+      <view class="badge {{item.closed?'done':''}}">{{item.state}}</view>
+    </view>
+    <view class="empty" wx:if="{{!tasks.length}}">暂无本人任务</view>
+  </view>
+  <view class="head">办理帮助</view>
+  <view class="card row" bindtap="guide">
+    <view class="icon"><image src="/assets/BookOpen.png"/></view><view class="grow title">个人征信自查指引</view><image class="arrow" src="/assets/ChevronRight.png"/>
+  </view>
+  <view class="foot" wx:if="{{home.demo}}">仅限虚构资料演示</view>
+ </block>
+</view>

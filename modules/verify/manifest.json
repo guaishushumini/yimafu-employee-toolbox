@@ -1,0 +1,8 @@
+{
+  "id": "verify",
+  "name": "易码付核验通",
+  "summary": "门店刷脸核验统计、核验记录、设备与商家",
+  "route": "/modules/verify/index/index",
+  "pages": ["index/index"],
+  "version": "1.0.0"
+}

@@ -1,0 +1,8 @@
+.private/
+*.log
+.DS_Store
+project.private.config.json
+node_modules/
+.env*
+*.local.*
+易码付员工百宝箱-开发包.zip

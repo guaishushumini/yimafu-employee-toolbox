@@ -1,0 +1,24 @@
+<view class="wrap">
+  <view wx:if="{{error}}" class="error" bindtap="backHome">{{error}} · 返回首页</view>
+  <block wx:elif="{{edit}}">
+    <view class="card">
+      <view class="title">编辑图文模块</view>
+      <view class="info">上线后全员可见，请不要填写个人资料或内部密钥。</view>
+      <text class="label">模块名称</text><input value="{{edit.name}}" maxlength="20" data-field="name" bindinput="change" placeholder="例如 差旅指南"/>
+      <text class="label">简介</text><input value="{{edit.summary}}" maxlength="60" data-field="summary" bindinput="change" placeholder="一句话介绍用途"/>
+      <text class="label">正文</text><textarea class="long" value="{{edit.body}}" maxlength="2000" data-field="body" bindinput="change" placeholder="填写办事指引或操作步骤"/>
+      <view class="group"><button bindtap="save" data-kind="draft" disabled="{{busy}}">保存草稿</button><button class="primary" bindtap="save" data-kind="submit" disabled="{{busy}}">提交审核</button></view>
+      <button class="plain" bindtap="cancel">取消</button>
+    </view>
+  </block>
+  <block wx:else>
+    <view class="card"><view class="row"><view class="icon"><image src="/assets/CodeXml.png"/></view><view class="grow"><view class="title">创建自己的模块</view><view class="sub">编写图文指引，审核后全员可用。</view></view></view><button class="primary" bindtap="editor">＋ 创建模块</button></view>
+    <view class="head">我的模块</view>
+    <view class="card" wx:for="{{modules}}" wx:key="id">
+      <view class="row"><view class="grow title">{{item.draft.name}}</view><view class="badge">{{item.status==='已发布' && !item.active?'已下架':item.status}}</view></view>
+      <view class="sub">{{item.draft.summary}}</view><view class="hint" wx:if="{{item.reason}}">退回原因 · {{item.reason}}</view>
+      <button wx:if="{{item.status!=='待审核'}}" data-id="{{item.id}}" bindtap="editor">编辑模块</button>
+    </view>
+    <view wx:if="{{!modules.length}}" class="empty">暂无自建模块</view>
+  </block>
+</view>

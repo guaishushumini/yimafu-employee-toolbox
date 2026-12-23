@@ -1,0 +1,69 @@
+{
+  "pages": [
+    "pages/home/index",
+    "pages/create/index",
+    "pages/me/index",
+    "pages/module/index"
+  ],
+  "subPackages": [
+    {
+      "root": "modules/hr",
+      "name": "hr",
+      "pages": [
+        "index/index",
+        "task/index",
+        "check/index",
+        "record/index"
+      ]
+    },
+    {
+      "root": "modules/launch",
+      "name": "launch",
+      "pages": [
+        "index/index"
+      ]
+    },
+    {
+      "root": "modules/verify",
+      "name": "verify",
+      "pages": [
+        "index/index"
+      ]
+    }
+  ],
+  "window": {
+    "navigationBarTitleText": "易码付百宝箱",
+    "backgroundColor": "#f4f7fc",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTextStyle": "black",
+    "enablePullDownRefresh": true
+  },
+  "tabBar": {
+    "color": "#8190a7",
+    "selectedColor": "#2863ef",
+    "borderStyle": "white",
+    "backgroundColor": "#ffffff",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页",
+        "iconPath": "assets/House-off.png",
+        "selectedIconPath": "assets/House.png"
+      },
+      {
+        "pagePath": "pages/create/index",
+        "text": "创作",
+        "iconPath": "assets/LayoutGrid-off.png",
+        "selectedIconPath": "assets/LayoutGrid.png"
+      },
+      {
+        "pagePath": "pages/me/index",
+        "text": "我的",
+        "iconPath": "assets/UserRound-off.png",
+        "selectedIconPath": "assets/UserRound.png"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

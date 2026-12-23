@@ -1,0 +1,8 @@
+{
+  "id": "hr",
+  "name": "人事百宝箱",
+  "summary": "员工风险排查、本人自查与异议处理",
+  "route": "/modules/hr/index/index",
+  "pages": ["index/index","task/index","check/index","record/index"],
+  "version": "1.0.0"
+}

@@ -1,0 +1,28 @@
+<view class="wrap">
+  <view wx:if="{{error}}" class="error">{{error}}<button catchtap="retry">重新连接</button></view>
+  <view wx:if="{{!home && error && !local}}" class="card">
+    <view class="title">登录易码付百宝箱</view>
+    <view class="info">首次使用请向管理员领取个人凭证，微信登录配置完成后可绑定本人账号。</view>
+    <form bindsubmit="bind"><input name="token" password placeholder="请输入个人登录凭证" maxlength="256"/><button class="primary" form-type="submit" loading="{{busy}}">登录</button></form>
+  </view>
+  <block wx:if="{{home}}">
+    <view class="hero"><image src="/assets/shield.png" mode="aspectFit"/><view class="big">你好，{{home.user.name}}</view><view class="sub">今天有 {{count}} 项待办</view></view>
+    <view class="head">我的应用</view>
+    <view class="card row" wx:for="{{home.catalog}}" wx:key="id" bindtap="open" data-id="{{item.id}}">
+      <view class="icon"><image src="{{item.native?'/assets/Boxes.png':'/assets/BookOpen.png'}}"/></view>
+      <view class="grow"><view class="title">{{item.name}}</view><view class="sub">{{item.summary}}</view></view>
+      <image class="arrow" src="/assets/ChevronRight.png"/>
+    </view>
+    <view wx:if="{{!home.catalog.length}}" class="empty">暂无已上线模块</view>
+    <view class="head">个人任务</view>
+    <view class="card">
+      <view class="row item" wx:for="{{tasks}}" wx:key="id" data-id="{{item.id}}" bindtap="openTask">
+        <view class="icon"><image src="/assets/FileCheck2.png"/></view>
+        <view class="grow"><view class="title">个人征信自查</view><view class="sub">截止 {{item.expiry}}</view></view>
+        <view class="badge">{{item.state}}</view>
+      </view>
+      <view class="empty" wx:if="{{!count}}">暂无待办</view>
+    </view>
+    <view class="foot">{{home.demo?'本机演示 · 虚构资料':'易码付 · 员工服务'}}</view>
+  </block>
+</view>

@@ -1,0 +1,28 @@
+<view class="wrap">
+ <view class="error" wx:if="{{error}}" bindtap="backHome">{{error}}</view>
+ <view class="card" wx:if="{{item}}">
+  <view class="row"><view class="grow title">个人征信自查</view><text class="badge">{{item.state}}</text></view>
+  <text class="label">岗位与目的</text>{{item.purpose}}
+  <text class="label">约定查阅范围</text>{{item.scope}}
+  <text class="label">授权期限</text>{{item.start}} 至 {{item.expiry}}
+  <text class="label">经办人</text>{{item.by}}
+  <view wx:if="{{item.feedback}}" class="info">我的反馈 · {{item.feedback}}</view>
+  <view wx:if="{{item.reply}}" class="info">人事回复 · {{item.reply}}</view>
+ </view>
+ <view class="card">
+  <view class="title">本人办理指引</view>
+  <view class="text">1. 与经办人确认目的、范围、查阅人员、保存期限和更正方式。</view>
+  <view class="text">2. 在本人设备的授权手机银行、云闪付或征信中心官网办理，登录及身份验证均由本人完成。</view>
+  <view class="text">3. 完成后仅向经办人出示约定事项。不要上传完整报告、账号或验证码。</view>
+  <button bindtap="copy">复制征信中心官方指引链接</button>
+ </view>
+ <block wx:if="{{item}}">
+  <button wx:if="{{item.state==='待本人办理'||item.state==='待补充材料'}}" class="primary" data-state="本人已办理" disabled="{{busy}}" bindtap="respond">我已完成自查</button>
+  <view class="card" wx:if="{{(!item.closed||item.state==='已复核')&&item.state!=='异议处理中'}}">
+   <view class="title">需要更正或提出异议？</view>
+   <textarea value="{{feedback}}" maxlength="180" bindinput="input" placeholder="请说明需要核实的事项，勿填证件号或债务信息"/>
+   <button bindtap="respond" disabled="{{busy}}" data-state="异议处理中">提交异议</button>
+  </view>
+  <button wx:if="{{!item.closed}}" class="plain" bindtap="respond" data-state="已撤回" disabled="{{busy}}">撤回授权</button>
+ </block>
+</view>

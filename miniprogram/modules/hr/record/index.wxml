@@ -1,0 +1,58 @@
+<view class="wrap">
+ <view wx:if="{{error}}" class="error" bindtap="retry">{{error}} · 点击刷新</view>
+ <block wx:if="{{record}}">
+  <view class="card">
+   <view class="row"><view class="grow title">{{record.name}}　{{record.no}}</view><view class="badge">{{record.state}}</view></view>
+   <view class="sub">{{record.dept}} · {{record.masked}}</view><view class="sub">{{record.time}} · {{record.by}}</view>
+   <view class="info" wx:if="{{record.invalid}}">当前依据已变更，请重新核验。</view>
+   <view class="info" wx:if="{{record.review}}">{{record.review.outcome}} {{record.review.finding}} · {{record.review.note}} · {{record.review.by}}</view>
+   <view class="info" wx:if="{{record.followup}}">{{record.followup}}</view>
+  </view>
+  <view class="head">本地比对 · {{record.scope}} 条资料</view>
+  <view class="card">
+   <view class="item" wx:for="{{record.hits}}" wx:key="key">
+    <view class="group"><view class="title">{{item.row.type}}</view><view class="badge">{{item.kind}}</view></view>
+    <view class="sub">{{item.row.source}} · {{item.row.date}}</view>
+    <view class="text">{{item.row.ref}} {{item.row.note}}</view>
+   </view>
+   <view wx:if="{{!record.hits.length}}" class="sub">{{record.scope?'未匹配到资料，请结合官网核实。':'资料库为空，请先登记核实依据。'}}</view>
+  </view>
+  <view class="head">官网核实</view>
+  <view wx:for="{{record.manual}}" wx:key="index" class="card">
+   <view class="title">{{item.channel}} · {{item.result}}</view>
+   <view class="sub">{{item.date}} · {{item.by}}</view>
+   <view class="text">{{item.ref}} {{item.note}}</view>
+   <view class="sub" wx:if="{{item.attached}}">已附脱敏材料，请在管理后台查看。</view>
+  </view>
+  <block wx:if="{{!record.invalid}}">
+   <view wx:if="{{!mode}}" class="group">
+    <button data-mode="official" bindtap="show">登记官网结果</button>
+    <button class="primary" wx:if="{{record.hits.length||record.manual.length}}" data-mode="review" bindtap="show">人工复核</button>
+   </view>
+   <form wx:else bindsubmit="submit">
+    <view class="card">
+     <block wx:if="{{mode==='official'}}">
+      <view class="title">登记官网结果</view>
+      <text class="label">查询平台</text>
+      <picker range="{{o.channels}}" bindchange="change" data-field="c">{{o.channels[c]}}　⌄</picker>
+      <button bindtap="copy">复制官网链接</button>
+      <text class="label">核实日期</text>
+      <picker mode="date" value="{{date}}" end="{{today}}" bindchange="change" data-field="date">{{date}}</picker>
+      <text class="label">实际查询结果</text>
+      <picker range="{{o.results}}" bindchange="change" data-field="result">{{o.results[result]||'请选择'}}</picker>
+      <text class="label">案号或编号（选填）</text><input name="ref" maxlength="70"/>
+     </block>
+     <block wx:else>
+      <view class="title">人工复核</view>
+      <view class="info">仅同名或证件部分相符的记录，必须另行核实本人身份。</view>
+      <text class="label">复核进度</text><picker range="{{o.outcomes}}" bindchange="change" data-field="outcome">{{o.outcomes[outcome]}}　⌄</picker>
+      <block wx:if="{{outcome===1}}"><text class="label">核实结果</text><picker range="{{o.findings}}" bindchange="change" data-field="finding">{{o.findings[finding]||'请选择'}}</picker></block>
+     </block>
+     <text class="label">依据与意见</text><textarea name="note" maxlength="180" placeholder="请注明核实范围、身份依据或待办事项"/>
+     <checkbox-group wx:if="{{mode==='official'||outcome!==0}}" name="agree"><label class="agree"><checkbox value="ok" color="#2464ee"/>{{mode==='official'?'已取得授权并确认资料范围，登记后需重新复核。':'已核实身份及资料，考虑员工的说明与更正。'}}</label></checkbox-group>
+     <view class="group"><button bindtap="show" data-mode="">取消</button><button form-type="submit" class="primary" loading="{{busy}}">保存</button></view>
+    </view>
+   </form>
+  </block>
+ </block>
+</view>

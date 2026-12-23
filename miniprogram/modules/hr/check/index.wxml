@@ -1,0 +1,17 @@
+<view class="wrap">
+ <view class="error" wx:if="{{error}}" bindtap="backHome">{{error}}</view>
+ <form wx:else bindsubmit="submit">
+  <view class="card">
+   <view class="title">核对员工信息</view>
+   <text class="label">从员工档案选择</text>
+   <picker range="{{names}}" bindchange="change">{{selected?selected.name+' · '+selected.no:'手动输入或选择员工　⌄'}}</picker>
+   <block wx:if="{{!selected}}"><text class="label">员工姓名</text><input name="name" placeholder="请按证件填写" maxlength="40"/></block>
+   <text class="label">身份证号</text>
+   <view wx:if="{{selected.hasCard}}">{{selected.masked}}</view>
+   <input wx:else name="card" type="text" password maxlength="18" placeholder="18 位居民身份证号"/>
+   <checkbox-group name="agree"><label class="agree"><checkbox value="ok" color="#2464ee"/>已取得员工授权，确认本次核验与岗位相关。</label></checkbox-group>
+   <button class="primary" form-type="submit" loading="{{busy}}">开始核验</button>
+  </view>
+  <view class="info">仅比对已导入的资料。证件格式校验无法认证身份，同名和未匹配均不能作为用工结论。</view>
+ </form>
+</view>

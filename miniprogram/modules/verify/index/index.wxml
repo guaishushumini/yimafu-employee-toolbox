@@ -1,0 +1,26 @@
+<view class="wrap">
+ <view wx:if="{{error}}" class="error" bindtap="backHome">{{error}} · 返回首页</view>
+ <block wx:elif="{{result}}">
+  <view class="verifyBanner">
+   <view class="verifyBrand">易码付核验通</view>
+   <view>{{result.scope}} · {{label}}</view>
+   <button wx:if="{{preview || !result.data}}" bindtap="sample">{{preview?'退出示例':'体验示例'}}</button>
+  </view>
+  <picker wx:if="{{!preview && result.ids.length}}" range="{{result.ids}}" bindchange="change"><view class="card">商家 ID　{{shop}}　⌄</view></picker>
+  <view class="tabs"><view wx:for="{{tabs}}" wx:key="*this" class="{{item[0]===op?'selected':''}}" bindtap="openTab" data-op="{{item[0]}}">{{item[1]}}</view></view>
+  <view wx:if="{{!result.data}}" class="empty">{{label}}，暂无正式数据。</view>
+  <view wx:elif="{{op==='stats'}}" class="statGrid">
+   <view class="card" wx:for="{{stats}}" wx:key="*this"><view class="sub">{{item[0]}}</view><view class="title">{{item[1]}}</view></view>
+  </view>
+  <block wx:else>
+   <view class="card" wx:for="{{result.data.rows}}" wx:key="index">
+    <block wx:if="{{op==='records'}}"><view class="title">{{item.shop}} · {{item.result}}</view><view class="sub">{{item.time}}　{{item.device}}　{{item.card}}</view></block>
+    <block wx:elif="{{op==='devices'}}"><view class="title">{{item.name}} · {{item.status}}</view><view class="sub">{{item.shop}}　{{item.sn}}</view><view class="sub">最近在线　{{item.last}}</view></block>
+    <block wx:else><view class="title">{{item.name}} · {{item.status}}</view><view class="sub">设备 {{item.devices}} 台　会员卡 {{item.cards}} 张　会员 {{item.members}} 人</view></block>
+   </view>
+   <view class="empty" wx:if="{{!result.data.rows.length}}">暂无数据</view>
+   <view class="group" wx:if="{{result.data.pages>1}}"><button disabled="{{page===1}}" data-step="-1" bindtap="move">上一页</button><button disabled="{{page>=result.data.pages}}" data-step="1" bindtap="move">下一页</button></view>
+  </block>
+  <view class="foot">{{preview?'仅供体验，未读取真实会员资料':'仅展示已授权的数据'}}</view>
+ </block>
+</view>

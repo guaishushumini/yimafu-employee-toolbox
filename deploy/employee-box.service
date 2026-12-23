@@ -1,0 +1,24 @@
+[Unit]
+Description=Yimafu Employee Toolbox
+After=network.target
+RequiresMountsFor=/data/employee-box
+
+[Service]
+User=employee-box
+Group=employee-box
+WorkingDirectory=/data/employee-box/current
+Environment=NODE_ENV=production
+Environment=TOOLBOX_CONFIG=/data/employee-box/config/login.json
+Environment=PORT=8788
+ExecStart=/usr/bin/node server/start.cjs
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/data/employee-box/data
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

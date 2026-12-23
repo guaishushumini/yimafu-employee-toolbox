@@ -1,0 +1,13 @@
+<view class="wrap">
+  <view wx:if="{{error}}" class="error" bindtap="backHome">{{error}} · 返回首页</view>
+  <block wx:if="{{home}}">
+    <view class="card row"><image class="avatar" src="/assets/avatar.png"/><view class="grow"><view class="title">{{home.user.name}}</view><view class="sub">{{home.user.no || '系统账号'}} · {{role}}</view></view></view>
+    <view class="card"><view class="row"><view class="icon"><image src="/assets/LockKeyhole.png"/></view><view class="grow"><view class="title">资料与隐私</view><view class="sub">本人任务按工号关联。需要更正资料或解绑微信时，请联系人事。</view></view></view></view>
+    <block wx:if="{{home.demo}}">
+      <view class="head">切换演示身份</view>
+      <view class="card"><view class="row item" wx:for="{{home.demoUsers}}" wx:key="id" bindtap="changeUser" data-id="{{item.id}}"><view class="grow">{{item.name}} · {{item.role==='employee'?'员工':item.role==='hr'?'人事专员':'管理员'}}</view><image class="arrow" src="{{item.id===home.user.id?'/assets/Check.png':'/assets/ChevronRight.png'}}"/></view></view>
+    </block>
+    <button bindtap="clear">重新登录</button>
+  </block>
+  <button wx:if="{{isIDE}}" bindtap="switchEnv">切换至{{local?'正式':'演示'}}环境</button>
+</view>

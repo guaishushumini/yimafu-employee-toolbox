@@ -1,0 +1,72 @@
+.hrScope,.hrQuick{margin-top:16px;padding:15px 19px 16px;background:#fffffff7;border-radius:13px;border:1px solid #dbe7fa;color:#1e355d;font-size:14px}
+.hrPicks,.quickCodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-top:13px}
+.hrPicks strong{display:flex;align-items:center;gap:7px;font-weight:600;font-size:13px;min-height:20px}
+.hrPicks label,.hrQr{cursor:pointer}
+.hrPicks small,.hrQuick small,.hrQr small,.reportTop small{display:block;color:#5d7190;font-size:12px;line-height:1.5;margin-top:4px}
+.hrPicks input,.hrQr input{width:16px;height:16px;margin:0;accent-color:#2369ea;flex-shrink:0}
+.hrPicks label:has(:disabled){color:#6d7f97}
+.hrPaid{padding:12px 14px;border:1px solid #dce6f7;background:#f5f8ff;color:#526687;border-radius:9px;margin:14px 0 0;font-size:13px;min-width:0}
+.hrGrant{display:grid;grid-template-columns:1.2fr 1fr .86fr;gap:14px;margin:12px 0}
+.hrGrant .field{min-width:0}
+.hrQuick[hidden],.hrPaid[hidden]{display:none!important}
+.quickCodes{display:flex;flex-wrap:wrap;gap:8px}
+.quickCodes>button{display:flex;align-items:center;gap:5px;border-radius:10px;background:#f5f9ff;cursor:zoom-in;color:#193963;text-align:left;padding:5px;flex:1 1 30%;min-width:205px;max-width:34%}
+.quickCodes span{font-size:13px;font-weight:600}
+.quickCodes small{font-size:11px;font-weight:400}
+.quickCodes img,.hrQr img{background:white;padding:7px;image-rendering:pixelated;flex-shrink:0;width:94px;height:94px}
+.hrQr{display:flex;align-items:center;gap:12px;break-inside:avoid;border:1px solid #dce5f3;border-radius:10px;padding:9px 12px}
+.hrQr img{width:114px;height:114px}
+.hrQr span span{display:block;margin-top:4px;font-size:13px;color:#536782}
+.hero:has(.hrScope) .art{height:206px;top:0;right:0}
+.reportDrawer{width:min(654px,100vw)}
+.reportDrawer .tabs{gap:clamp(12px,2vw,23px)}
+.reportDrawer .kv{margin:0}
+.reportTop{padding:16px 20px;background:linear-gradient(115deg,#eaf2ff,#f9fcff);border:1px solid #d2e3ff;border-radius:13px;color:#204985}
+.reportTop b{font-size:17px}
+.reportTop p{margin:9px 0 3px;font-size:14px}
+.reportBlock{padding:15px 18px;border:1px solid #dfe7f4;border-radius:11px;margin:11px 0;background:white;break-inside:avoid}
+.reportBlock p,.hrFoot{white-space:pre-wrap;color:#536783;font-size:13px;margin-top:7px;line-height:1.65;overflow-wrap:anywhere}
+.reportBlock .actions{margin-top:10px;gap:15px}
+.reportDrawer .dfoot{gap:12px}
+.reportDrawer .dfoot button{font-size:13px}
+.wide .hrPicks{grid-template-columns:1fr 1fr}
+@media(max-width:1050px){.hrPicks{grid-template-columns:1fr 1fr}.hero:has(.hrScope) .art{height:160px}}
+@media(max-width:670px){
+.hero:has(.hrScope) .art{height:90px;top:2px;right:-17px}
+.hrScope,.hrQuick{padding:12px;margin-top:13px}
+.hrPicks{gap:12px 6px}.hrPicks strong{font-size:12px}.hrPicks small{font-size:11px}
+.hrQuick .actions{gap:9px}.quickCodes{display:grid;grid-template-columns:1fr 1fr}
+.quickCodes>button{min-width:0;max-width:100%;flex-direction:column;text-align:center}.quickCodes span{font-size:12px}
+.quickCodes span small{display:none}
+.hrGrant{grid-template-columns:1fr}
+.reportDrawer .dbody{padding:14px}.reportDrawer .tabs{justify-content:space-between;gap:3px}
+.reportDrawer .tabs button{font-size:13px;white-space:nowrap}
+.reportDrawer .dfoot{padding:10px;gap:7px}.reportDrawer .dfoot .btn{padding:0 9px}
+.hrQr{padding:7px;gap:5px}
+}
+@media print{
+  body:has(dialog[open]){overflow:visible!important;min-width:0!important}
+  body dialog,dialog::backdrop{display:none!important}
+  #print{display:block!important;padding:2mm;color:#132e54}
+  .hrHeading{display:flex;justify-content:space-between;font-size:12px;border-bottom:2px solid #245bce;color:#245bce;padding:9px 0;margin-bottom:18px}
+  #print h1{font-size:21px}#print .hrIdentity{margin:8px 0}
+  #print .reportTop{padding:10px 12px;border-radius:6px}#print .reportTop b{font-size:14px}
+  #print .reportBlock{padding:8px 12px;margin:6px 0;border-radius:6px}
+  #print .reportBlock p,#print .hrFoot{font-size:12px;margin-top:4px;line-height:1.45}
+  #print .hrQr{margin:12px 0;padding:11px}#print .hrQr img{width:135px;height:135px}
+}
+
+.quickCodes>button:hover{background:#e6f0fc}
+.largeQr{text-align:center}
+.largeQr img{display:block;width:min(270px,74vw);height:auto;padding:14px;margin:auto;image-rendering:pixelated}
+.largeQr p{margin:10px auto;color:#536782}
+@media(max-width:900px){.quickCodes>button{max-width:none}}
+.wide .quickCodes>button{max-width:none}
+@media print{body:has(#print) dialog[open]{display:none!important}body:has(#print){display:block!important}}
+
+@media print{#print{background:white!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+.execSelect{border:1px solid #dae6f8;border-radius:10px;padding:12px 15px;background:#f6f9ff}
+.execSelect .actions{gap:15px;margin:9px 0}
+.execSelect small{font-size:12px;line-height:1.5;color:#536982}
+.reportBlock a.btn{text-decoration:none;font-size:13px;min-height:35px;height:auto}

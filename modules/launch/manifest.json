@@ -1,0 +1,8 @@
+{
+  "id":"launch",
+  "name":"支付宝小程序上架",
+  "summary":"商户扫码授权，提交审核，通过后自动上架",
+  "route":"/modules/launch/index/index",
+  "pages":["index/index"],
+  "version":"1.0.0"
+}

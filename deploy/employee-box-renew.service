@@ -1,0 +1,7 @@
+[Unit]
+Description=Renew employee toolbox TLS certificate
+After=network-online.target nginx.service
+
+[Service]
+Type=oneshot
+ExecStart=/data/employee-box/certbot/bin/certbot renew --quiet --cert-name yg.payymf.com --deploy-hook "systemctl reload nginx"

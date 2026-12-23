@@ -1,0 +1,1 @@
+<view class="wrap"><view wx:if="{{item}}" class="card"><view class="title">{{item.name}}</view><view class="sub">{{item.owner}} · v{{item.version}}</view><view class="info">{{item.summary}}</view><view class="text" user-select>{{item.body}}</view></view><view wx:else class="empty" bindtap="backHome">{{error || '正在加载'}}</view></view>

@@ -1,0 +1,10 @@
+<view class="wrap">
+  <view class="head">上架进度</view>
+  <view class="info">下拉可刷新进度。请在易码付百宝箱电脑端完成授权和提交。</view>
+  <view wx:if="{{error}}" class="error">{{error}}<button catchtap="retry">重新连接</button></view>
+  <view wx:elif="{{!rows.length}}" class="empty">暂无上架任务</view>
+  <view class="card row" wx:for="{{rows}}" wx:key="index">
+    <view class="grow"><view class="title">{{item.name}}</view><view class="sub">v{{item.version}} · {{item.updated}}</view></view>
+    <view class="badge">{{item.stage}}</view>
+  </view>
+</view>
