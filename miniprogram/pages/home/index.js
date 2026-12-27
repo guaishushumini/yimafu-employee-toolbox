@@ -1,5 +1,6 @@
 const {page,api,ready,login,tip}=require('../../api')
 const {apps,open}=require('../../apps')
+const {resonance,dailyAt,floatingAt,loveAt,boost,weekIndex}=require('../../xiaowukong-content')
 function ordered(list,layout){
   const order=Array.isArray(layout?.order)?layout.order:[]
   const byId=new Map(list.map(item=>[item.id,item]))
@@ -9,7 +10,7 @@ function ordered(list,layout){
 }
 page({
   public:true,
-  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),setup:'',notice:'',wukongOpen:false,wukongQuote:'曾经有一份真诚的爱情放在我面前。',wukongMessages:[]},
+  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),setup:'',notice:'',wukongOpen:false,wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
   async refresh(){
     if(!ready()){
       this.setData({home:null,catalog:[],tasks:[],count:0,setup:'',signIn:true})
@@ -23,10 +24,11 @@ page({
     }
     const catalog=ordered(apps(home),home.layout)
     const tasks=home.tasks.filter(t=>!t.closed)
-    const quotes=['曾经有一份真诚的爱情放在我面前。','如果上天能够给我一个再来一次的机会。','我希望是：一万年。','我猜中了开头，却猜不中这结局。']
+    const now=new Date(),week=weekIndex(now)
     this.setData({home:{user:{name:home.user.name,role:home.user.role},demo:home.demo},setup:'',catalog,messageCount:home.messageCount||0,
       columns:home.layout?.columns===2?2:3,
-      showTasks:!!home.grants.hr,tasks:tasks.slice(0,3),count:tasks.length,wukongQuote:quotes[new Date().getDate()%quotes.length]})
+      showTasks:!!home.grants.hr,tasks:tasks.slice(0,3),count:tasks.length,wukongQuote:dailyAt(now),wukongLove:loveAt(now),wukongBoost:boost[week%boost.length],wukongFloating:floatingAt(now)})
+    this.startWukongTicker()
   },
   open,
   toggleLayout(){
@@ -55,13 +57,20 @@ page({
     const columns=Number(e.currentTarget.dataset.columns)
     if(columns===2||columns===3)this.saveLayout(this.data.catalog.map(item=>item.id),columns)
   },
-  openWukong(){this.setData({wukongOpen:true})},
+  startWukongTicker(){
+    if(this._wukongTicker)clearInterval(this._wukongTicker)
+    this._wukongTicker=setInterval(()=>{
+      const now=new Date(),week=weekIndex(now),floating=floatingAt(now)
+      if(floating!==this.data.wukongFloating)this.setData({wukongFloating:floating,wukongQuote:dailyAt(now),wukongLove:loveAt(now),wukongBoost:boost[week%boost.length]})
+    },30000)
+    if(this._wukongTicker?.unref)this._wukongTicker.unref()
+  },
+  openWukong(){this.setData({wukongOpen:true,wukongFloating:floatingAt(new Date())});this.startWukongTicker()},
   closeWukong(){this.setData({wukongOpen:false})},
   stopTap(){},
   refreshWukong(){
-    const quotes=['曾经有一份真诚的爱情放在我面前。','如果上天能够给我一个再来一次的机会。','我希望是：一万年。','我猜中了开头，却猜不中这结局。']
-    const index=(quotes.indexOf(this.data.wukongQuote)+1)%quotes.length
-    this.setData({wukongQuote:quotes[index]})
+    const index=(resonance.indexOf(this.data.wukongQuote)+1)%resonance.length
+    this.setData({wukongQuote:resonance[index]})
   },
   sendWukong(e){
     const text=(e.detail.value.message||'').trim()

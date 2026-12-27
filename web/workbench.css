@@ -322,3 +322,86 @@ body:not(:has(#app>.login)) #toast{backdrop-filter:blur(14px);box-shadow:0 10px 
 .xiaowukong-profile>img{width:57px;height:57px;padding:0;border-radius:0;background:transparent;object-fit:contain}.xiaowukong-profile b{color:#20283b}.xiaowukong-greeting{background:linear-gradient(135deg,#fff2e7,#fffaf4);color:#20283b;border:1px solid #f8dfd0}.xiaowukong-greeting small{color:#7c6870}.xiaowukong-quote{border-color:#f5dfd1;background:#fffdfa}.xiaowukong-quote.boost{background:#fff4e6;border-color:#f5cfb0}.xiaowukong-label{color:#bc352e}.xiaowukong-quote p{color:#20283b}.xiaowukong-chat{background:#fffafa;border-color:#f2deda}.xw-chat-mine{background:#20283b;color:#fff}.xw-chat-row button{background:#d9272e}.xiaowukong-preview-card{background:linear-gradient(135deg,#fff4e7,#fff);border-color:#f4d8c7}.xiaowukong-preview-card img{padding:0;background:transparent;border-radius:0;object-fit:contain}.xiaowukong-preview-list span{color:#bc352e}
 .xiaowukong-fab-bubble{bottom:74px;right:8px;display:flex;flex-direction:column;gap:3px;min-width:220px;padding:10px 13px 12px;border:1px solid #f2d7c6;border-radius:20px 20px 5px 20px;background:linear-gradient(135deg,#fffaf2,#fff);color:#20283b;white-space:normal;text-align:left;animation:xwBubbleFloat 3.6s ease-in-out infinite}.xiaowukong-fab-bubble b{color:#bc352e;font-size:11px}.xiaowukong-fab-bubble span{font-size:12px;line-height:1.5}.xiaowukong-fab-bubble i{position:absolute;right:24px;bottom:-8px;width:16px;height:16px;background:#fffaf2;border-right:1px solid #f2d7c6;border-bottom:1px solid #f2d7c6;transform:rotate(45deg)}@keyframes xwBubbleFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .xiaowukong-hero-figure{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:168px;overflow:hidden;border-radius:18px;background:linear-gradient(180deg,#fffaf3,#fff);border:1px solid #f5e0d4}.xiaowukong-hero-figure img{position:relative;z-index:1;width:132px;height:132px;object-fit:contain;filter:drop-shadow(0 8px 8px rgba(150,64,35,.18))}.xiaowukong-hero-orbit{position:absolute;top:15px;width:130px;height:130px;border:2px solid #f4c2a7;border-radius:50%;box-shadow:0 0 0 7px #fff0e433,0 0 28px #f6b08344;animation:xwOrbit 8s linear infinite}.xiaowukong-hero-figure b{position:absolute;bottom:8px;z-index:2;color:#20283b;font-size:14px}.xiaowukong-hero-figure small{position:absolute;bottom:-9px;color:#7c6870;font-size:10px}@keyframes xwOrbit{to{transform:rotate(360deg)}}.xiaowukong-prompts{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.xiaowukong-prompts button{padding:6px 9px;border:1px solid #f3d0c6;border-radius:999px;background:#fffaf4;color:#bc352e;font-size:11px}.xiaowukong-prompts button:hover{background:#fff0e8;border-color:#e9a99a}
+
+/* Cyber console sidebar theme. */
+body:not(:has(#app>.login)) aside{
+  isolation:isolate;
+  background:
+    radial-gradient(circle at 18% 4%,#2d6ee94a 0,transparent 28%),
+    radial-gradient(circle at 96% 72%,#7952d51c 0,transparent 31%),
+    linear-gradient(180deg,#091c39 0%,#0c2448 52%,#0a1934 100%);
+  border-right-color:#1c3d6c;
+  box-shadow:18px 0 38px #0718314d;
+  scrollbar-color:#41669c transparent;
+}
+body:not(:has(#app>.login)) aside::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  opacity:.18;
+  background:linear-gradient(120deg,transparent 0 35%,#83b3ff 35.2% 35.45%,transparent 35.7% 100%);
+  mask-image:linear-gradient(180deg,#000,transparent 70%);
+}
+body:not(:has(#app>.login)) aside>*{position:relative;z-index:1}
+body:not(:has(#app>.login)) aside .brand{color:#f4f8ff;border-bottom:1px solid #234873}
+body:not(:has(#app>.login)) aside .brand small{color:#8ca9d5}
+body:not(:has(#app>.login)) aside .nav{color:#a9bedf}
+body:not(:has(#app>.login)) aside .nav .ic{color:#7594bf}
+body:not(:has(#app>.login)) aside .nav:hover{background:#173b6b;color:#eaf3ff}
+body:not(:has(#app>.login)) aside .nav:hover .ic{color:#9ec8ff}
+body:not(:has(#app>.login)) aside .nav.active{
+  color:#fff;
+  background:linear-gradient(100deg,#1f62d9 0%,#3b49c6 100%);
+  box-shadow:0 8px 22px #2669db45, inset 0 1px 0 #ffffff32;
+}
+body:not(:has(#app>.login)) aside .nav.active .ic{background:transparent;color:#c9e5ff}
+body:not(:has(#app>.login)) aside .nav.active::before{
+  top:8px;
+  bottom:8px;
+  background:linear-gradient(#7ed8ff,#8c75ff);
+  box-shadow:0 0 11px #72c8ff;
+}
+body:not(:has(#app>.login)) aside .nav em{background:#ffc96b;color:#573300}
+body:not(:has(#app>.login)) aside .nav.active em{background:#fff1bf;color:#754900}
+body:not(:has(#app>.login)) aside .section-label{
+  color:#c6d7f1;
+  background:linear-gradient(105deg,#102f59b8,#10284ac7);
+  border-color:#2c527f;
+  box-shadow:inset 0 1px 0 #ffffff0b;
+}
+body:not(:has(#app>.login)) aside .section-label:hover{
+  color:#f3f8ff;
+  border-color:#4e7fc1;
+  background:linear-gradient(105deg,#16427abf,#263b82bf);
+}
+body:not(:has(#app>.login)) aside .section-label[aria-expanded=false]{color:#a5b9d8;background:#0e294b80}
+body:not(:has(#app>.login)) aside .section-label.is-current{
+  color:#f7fbff;
+  border-color:#4e8dff;
+  background:linear-gradient(105deg,#1857a5d4,#3b3b9bd4);
+  box-shadow:0 7px 22px #2668d52b,inset 0 1px 0 #ffffff1c;
+}
+body:not(:has(#app>.login)) aside .section-label.is-current::before{box-shadow:0 0 12px #7ed8ff}
+body:not(:has(#app>.login)) aside .section-label.is-current .section-icon{box-shadow:0 0 0 3px #0e2a51,0 0 16px #4595ff70}
+body:not(:has(#app>.login)) aside .section-label>.ic:last-child{color:#87a8d4}
+body:not(:has(#app>.login)) aside .section-label.is-current>.ic:last-child{color:#c6e4ff}
+body:not(:has(#app>.login)) aside .section-count{background:#1b3b66;color:#9cb8df}
+body:not(:has(#app>.login)) aside .section-label.is-current .section-count{background:#3268b8;color:#e9f4ff}
+body:not(:has(#app>.login)) aside .navgroup>div{border-left-color:#234a78}
+body:not(:has(#app>.login)) aside .navgroup .nav.active{background:linear-gradient(100deg,#1b56bd,#303da6)}
+body:not(:has(#app>.login)) aside .bottom{border-top:1px solid transparent}
+body:not(:has(#app>.login)) aside .local{border-top-color:#234873;color:#7898c4}
+body:not(:has(#app>.login)) aside .local .ic{color:#7ca8df}
+@media(min-width:901px){
+  body:not(:has(#app>.login)).compact aside .nav.active{box-shadow:0 6px 16px #2669db4d}
+  body:not(:has(#app>.login)).compact aside .section-label.is-current{box-shadow:0 6px 16px #2669db45}
+}
+
+/* Keep long module names fully readable inside the compact sidebar width. */
+body:not(:has(#app>.login)) aside .section-label>span:nth-child(2){flex:1}
+
+@media(min-width:901px) and (max-width:1040px){
+  body:not(:has(#app>.login)) aside .section-count{display:none}
+}

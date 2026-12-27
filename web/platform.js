@@ -1,5 +1,6 @@
 import {$,app,api,actions,btn,primary,link,icon,badge,tile,esc,roleName,pageHead,head,empty,table,dialog,formDialog,confirmAction,agree,closeAll,toast,field,input,select,area,notice,kv,filterbar,paginate,matches} from './ui.js'
 import {portals,workbench} from './workbench.js'
+import {contentCount} from './xiaowukong-content.js'
 export {workbench as work,workbench as moduleCards}
 const isAdmin=()=>app.home.grants.modules===2
 export function manage(m){
@@ -62,8 +63,8 @@ const xwSetting=(key,fallback)=>{
 }
 export function xiaowukongConfig(){
   const enabled=xwSetting('enabled','1')==='1',chat=xwSetting('chat','1')==='1'
-  return pageHead('小悟空配置','管理员设置员工可见的关怀内容、每日更新和聊天能力。')+
-    notice('小悟空是百宝箱里的J A R V I S 情绪陪伴智能体，员工从右下角入口打开。它不会占用应用卡片，也不会改变吐槽大会的消息提醒。')+
+  return pageHead('小悟空配置','管理员设置员工可见的关怀内容、每周轮换和聊天能力。')+
+    notice('小悟空是百宝箱里的J A R V I S 情绪陪伴智能体，员工从右下角入口打开。内置共'+contentCount()+'条情绪共鸣内容，每周自动换一组，漂浮话术每10分钟更新。它不会占用应用卡片，也不会改变吐槽大会的消息提醒。')+
     '<div class="xiaowukong-admin-grid">'+
     '<section class="box item xiaowukong-settings" data-wukong-settings><div class="row"><div><h2>基础设置</h2><p>控制入口和员工可用能力</p></div>'+badge(enabled?'已启用':'已停用',enabled?'teal':'gray')+'</div>'+
       '<label class="setting-line"><span><b>员工端显示小悟空</b><small>网页端和微信小程序都显示悬浮入口</small></span><input type="checkbox" name="enabled" '+(enabled?'checked':'')+'></label>'+
@@ -71,12 +72,12 @@ export function xiaowukongConfig(){
       '<label class="field"><span>每日更新时段</span><select name="refresh"><option>每天 09:00</option><option '+(xwSetting('refresh','')==='每天 12:00'?'selected':'')+'>每天 12:00</option><option '+(xwSetting('refresh','')==='每天 18:00'?'selected':'')+'>每天 18:00</option></select></label>'+
       '<label class="field"><span>陪伴语气</span><select name="tone"><option>温柔关怀</option><option '+(xwSetting('tone','')==='元气打气'?'selected':'')+'>元气打气</option><option '+(xwSetting('tone','')==='轻松幽默'?'selected':'')+'>轻松幽默</option></select></label>'+
       '<button class="btn primary" data-act="xiaowukongSave" type="button">保存小悟空配置</button></section>'+
-    '<section class="box item xiaowukong-library"><div><h2>每日内容库</h2><p>管理员维护内容，系统每天随机组合一条关怀、一句喜欢的话和一句打气语。</p></div>'+
+    '<section class="box item xiaowukong-library"><div><h2>每日内容库</h2><p>内置 ${contentCount()} 条情绪共鸣内容，每周自动换一组。漂浮话术每10分钟更换一次，管理员仍可补充自己的内容。</p></div>'+
       '<label class="field"><span>关怀话术</span><textarea name="care" rows="4" data-wukong-settings-text placeholder="每行一条">'+esc(xwSetting('care','师父，今天也辛苦了，先喝口水再继续。\n把肩膀放松一点，慢一点也没关系。'))+'</textarea></label>'+
-      '<label class="field"><span>喜欢的名言</span><textarea name="quotes" rows="4" data-wukong-settings-text placeholder="每行一条">'+esc(xwSetting('quotes','曾经有一份真诚的爱情放在我面前。\n我猜中了开头，却猜不中这结局。'))+'</textarea></label>'+
-      '<label class="field"><span>打鸡血语录</span><textarea name="boost" rows="4" data-wukong-settings-text placeholder="每行一条">'+esc(xwSetting('boost','你已经走了很远，今天再向前一步。\n先完成，再完美。你的努力会留下答案。'))+'</textarea></label>'+
+      '<label class="field"><span>喜欢的名言</span><textarea name="quotes" rows="4" data-wukong-settings-text placeholder="每行一条">'+esc(xwSetting('quotes','你不是走得慢，只是背着别人看不见的重量。\n请相信现在的坚持有意义。'))+'</textarea></label>'+
+      '<label class="field"><span>打鸡血语录</span><textarea name="boost" rows="4" data-wukong-settings-text placeholder="每行一条">'+esc(xwSetting('boost','你不需要燃烧自己，也可以稳稳地发光。\n把今天过好就已经很勇敢。'))+'</textarea></label>'+
       '<button class="btn" data-act="xiaowukongReset" type="button">恢复示例内容</button></section>'+
-    '<section class="box item xiaowukong-admin-preview"><div class="row"><div><h2>员工端预览</h2><p>入口保持轻量，打开后进入陪伴面板</p></div><span class="xiaowukong-mini-state">实时预览</span></div><div class="xiaowukong-preview-card"><img src="/assets/Xiaowukong.png" alt=""><div><b>小悟空</b><p>今天也辛苦了，先照顾好自己。<br>我可以陪你聊聊，给你一句喜欢的话。</p></div></div><div class="xiaowukong-preview-list"><span>今日关怀</span><b>把肩膀放松一点，慢一点也没关系。</b><span>今日一句</span><b>曾经有一份真诚的爱情放在我面前。</b><span>今日打气</span><b>先完成，再完美。你的努力会留下答案。</b></div></section></div>'
+    '<section class="box item xiaowukong-admin-preview"><div class="row"><div><h2>员工端预览</h2><p>入口保持轻量，打开后进入陪伴面板</p></div><span class="xiaowukong-mini-state">实时预览</span></div><div class="xiaowukong-preview-card"><img src="/assets/Xiaowukong.png" alt=""><div><b>小悟空</b><p>今天也辛苦了，先照顾好自己。<br>我可以陪你聊聊，给你一句喜欢的话。</p></div></div><div class="xiaowukong-preview-list"><span>今日关怀</span><b>把肩膀放松一点，慢一点也没关系。</b><span>今日一句</span><b>你不是走得慢，只是背着别人看不见的重量。</b><span>今日打气</span><b>先完成，再完美。你的努力会留下答案。</b></div></section></div>'
 }
 actions.xiaowukongSave=()=>{
   const root=document.querySelector('[data-wukong-settings]')?.closest('.xiaowukong-admin-grid')||document
@@ -87,7 +88,7 @@ actions.xiaowukongSave=()=>{
   toast('小悟空配置已保存')
 }
 actions.xiaowukongReset=()=>{
-  const values={care:'师父，今天也辛苦了，先喝口水再继续。\n把肩膀放松一点，慢一点也没关系。',quotes:'曾经有一份真诚的爱情放在我面前。\n我猜中了开头，却猜不中这结局。',boost:'你已经走了很远，今天再向前一步。\n先完成，再完美。你的努力会留下答案。'}
+  const values={care:'师父，今天也辛苦了，先喝口水再继续。\n如果心里很吵，先陪自己安静三分钟。',quotes:'你不是走得慢，只是背着别人看不见的重量。\n请相信现在的坚持有意义。',boost:'你不需要燃烧自己，也可以稳稳地发光。\n把今天过好就已经很勇敢。'}
   for(const [key,value] of Object.entries(values)){try{localStorage.setItem('ymf.xiaowukong.'+key,value)}catch{}}
   actions.nav('xiaowukongConfig')
   toast('已恢复示例内容')
