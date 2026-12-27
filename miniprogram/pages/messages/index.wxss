@@ -1,0 +1,2 @@
+.icon image{width:42rpx;height:42rpx}
+.notify{padding:24rpx;margin-bottom:20rpx}.notify button{margin-top:18rpx;margin-left:0}.notify.ok{border-color:#b9e6c4}

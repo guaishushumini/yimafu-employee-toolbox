@@ -1,0 +1,8 @@
+{
+  "id": "feedback",
+  "name": "吐槽大会",
+  "summary": "向全员、老板或指定同事表达建议与反馈",
+  "route": "/modules/feedback/index/index",
+  "pages": ["index/index"],
+  "version": "1.0.0"
+}

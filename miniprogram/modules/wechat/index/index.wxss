@@ -1,0 +1,1 @@
+.hero{background:linear-gradient(115deg,#163f9f,#2878f4);color:#fff;border-radius:26rpx;padding:38rpx;margin-bottom:20rpx}.big{font-size:40rpx;font-weight:650;margin-bottom:10rpx}.hero .sub{color:#e3edff}.item{padding:16rpx 0;border-bottom:1rpx solid #e9eef6}.item:last-child{border-bottom:0}.line{height:1rpx;background:#e7edf6;margin:20rpx 0}

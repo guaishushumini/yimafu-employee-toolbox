@@ -1,0 +1,127 @@
+const {ensure,uid}=require('./common.cjs')
+
+const templateKey={
+  feedback_new:'feedback',
+  feedback_comment:'feedback',
+  feedback_reward:'reward',
+  feedback_status:'status',
+  feedback_report:'feedback'
+}
+const now=()=>new Date().toISOString()
+
+function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
+  const raw=config.wechat||{}
+  const appid=raw.appid||config.appid||''
+  const secret=raw.secret||config.secret||''
+  const templates=raw.templates||config.subscribeTemplates||{}
+  const stateName=raw.miniprogramState||'formal'
+  let accessToken='',accessExpiry=0,running=false
+  const templateInfo=key=>{
+    const value=templates[key]
+    if(!value)return null
+    if(typeof value==='string')return {id:value,fields:{thing1:'title',thing2:'summary',time3:'createdAt'}}
+    return value.id?{id:value.id,fields:value.fields||{thing1:'title',thing2:'summary',time3:'createdAt'}}:null
+  }
+  const configured=()=>!!appid&&!!secret&&Object.keys(templates).some(key=>templateInfo(key))
+  async function token(){
+    if(accessToken&&accessExpiry>Date.now()+60000)return accessToken
+    ensure(appid&&secret,'微信订阅消息尚未配置 AppID 和 AppSecret',503)
+    const query=new URLSearchParams({grant_type:'client_credential',appid,secret})
+    const res=await fetchImpl('https://api.weixin.qq.com/cgi-bin/token?'+query,{signal:AbortSignal.timeout(8000)})
+    const body=await res.json()
+    ensure(!body.errcode&&body.access_token,'微信接口获取 access_token 失败：'+(body.errmsg||body.errcode||res.status),502)
+    accessToken=body.access_token;accessExpiry=Date.now()+Number(body.expires_in||7200)*1000
+    return accessToken
+  }
+  async function bindCode(code){
+    ensure(typeof code==='string'&&code.length>0,'缺少微信登录凭证')
+    if(demo)return 'demo-openid'
+    ensure(appid&&secret,'微信登录未配置 AppID 和 AppSecret',503)
+    const query=new URLSearchParams({appid,secret,js_code:code,grant_type:'authorization_code'})
+    const res=await fetchImpl('https://api.weixin.qq.com/sns/jscode2session?'+query,{signal:AbortSignal.timeout(8000)})
+    const body=await res.json()
+    ensure(!body.errcode&&body.openid,'微信登录凭证校验失败：'+(body.errmsg||body.errcode||res.status),401)
+    return body.openid
+  }
+  function bind(state,user,b,ctx){
+    return bindCode(String(b.code||'')).then(openid=>{
+      state.wechatBindings??={}
+      state.wechatBindings[user.id]={openid,updatedAt:now()}
+      ctx.changed=true
+      return {bound:true}
+    })
+  }
+  function subscribe(state,user,b,ctx){
+    const key=String(b.templateId||''),info=templateInfo(key)
+    ensure(info,'微信提醒模板未配置',404)
+    const status=['accept','reject','ban','filter'].includes(b.status)?b.status:'reject'
+    state.wechatSubscriptions??={}
+    state.wechatSubscriptions[user.id]??={}
+    state.wechatSubscriptions[user.id][key]={status,updatedAt:now()}
+    ctx.changed=true
+    return {templateId:key,status}
+  }
+  function queue(state,users,message){
+    state.feedback??={items:[],comments:[],reactions:[],reports:[],messages:[]}
+    state.feedback.deliveries??=[]
+    const key=templateKey[message.type]
+    if(!key)return
+    for(const userId of new Set(users.filter(Boolean))){
+      state.feedback.deliveries.push({id:uid(),messageId:message.id,userId,templateKey:key,feedbackId:message.feedbackId||'',status:'pending',attempts:0,nextAt:0,error:'',createdAt:now(),sentAt:''})
+    }
+    state.feedback.deliveries=state.feedback.deliveries.slice(-20000)
+  }
+  function values(delivery,message){
+    const info=templateInfo(delivery.templateKey)
+    if(!info)return null
+    const source={title:message?.title||'吐槽大会提醒',summary:message?.summary||'请打开小程序消息中心查看',createdAt:message?.createdAt||now()}
+    const data={}
+    for(const [field,name] of Object.entries(info.fields||{}))data[field]={value:String(source[name]??source.summary).slice(0,20)}
+    return {id:info.id,data}
+  }
+  async function sendOne(delivery,state){
+    const message=state.feedback?.messages?.find(x=>x.id===delivery.messageId)
+    const binding=state.wechatBindings?.[delivery.userId]
+    const consent=state.wechatSubscriptions?.[delivery.userId]?.[delivery.templateKey]
+    const selected=values(delivery,message)
+    if(!selected||!binding?.openid||consent?.status!=='accept'){
+      delivery.status='skipped';delivery.error=!selected?'template_not_configured':!binding?.openid?'openid_not_bound':'user_not_subscribed';return
+    }
+    try{
+      const access=await token()
+      const res=await fetchImpl('https://api.weixin.qq.com/cgi-bin/message/subscribe/send?access_token='+encodeURIComponent(access),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({touser:binding.openid,template_id:selected.id,page:delivery.feedbackId?'/modules/feedback/index/index?id='+encodeURIComponent(delivery.feedbackId):'/pages/messages/index',miniprogram_state:stateName,lang:'zh_CN',data:selected.data}),signal:AbortSignal.timeout(8000)})
+      const body=await res.json()
+      if(body.errcode){
+        if(body.errcode===40001){accessToken='';accessExpiry=0}
+        if(body.errcode===43101){consent.status='reject';delivery.status='skipped'}
+        else throw Error(body.errmsg||String(body.errcode))
+      }else{delivery.status='sent';delivery.sentAt=now();delivery.error=''}
+    }catch(error){
+      delivery.attempts++
+      delivery.error=String(error.message||error).slice(0,300)
+      if(delivery.attempts>=3)delivery.status='failed'
+      else{delivery.status='pending';delivery.nextAt=Date.now()+Math.min(300000,2**delivery.attempts*1000)}
+    }
+  }
+  async function process(){
+    if(running||!configured())return
+    running=true
+    try{
+      const state=structuredClone(store.get()),rows=state.feedback?.deliveries||[],due=rows.filter(x=>x.status==='pending'&&x.nextAt<=Date.now()).slice(0,20)
+      if(!due.length)return
+      for(const row of due)await sendOne(row,state)
+      // 发送期间可能有新的反馈写入。只合并本轮投递结果，避免覆盖并发请求的数据。
+      const latest=structuredClone(store.get()),updates=new Map(due.map(row=>[row.id,row]))
+      for(const row of latest.feedback?.deliveries||[]){const update=updates.get(row.id);if(update)Object.assign(row,update)}
+      store.save(latest)
+    }finally{running=false}
+  }
+  function processSoon(){setTimeout(()=>process().catch(()=>{}),0)}
+  function status(state,user){
+    const list=Object.entries(templates).map(([key,value])=>({key,id:templateInfo(key)?.id||'',configured:!!templateInfo(key)})).filter(x=>x.configured)
+    const subscriptions=state.wechatSubscriptions?.[user.id]||{}
+    return {enabled:configured(),bound:!!state.wechatBindings?.[user.id]?.openid,templates:list.map(x=>({...x,status:subscriptions[x.key]?.status||'unknown'})),channel:'微信服务通知'}
+  }
+  return {bind,subscribe,queue,processSoon,status,configured}
+}
+module.exports={createWechatNotifier}

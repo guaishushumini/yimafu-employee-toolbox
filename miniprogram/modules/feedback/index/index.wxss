@@ -1,0 +1,2 @@
+.hero{background:linear-gradient(115deg,#e5f1ff,#d8e8ff);border-radius:28rpx;padding:42rpx 30rpx;margin-bottom:22rpx}.big{font-size:40rpx;font-weight:700;color:#193968}.group button{font-size:24rpx;padding:10rpx;min-height:70rpx}.text{white-space:pre-wrap}.reward{background:#fff5df;border:1rpx solid #ffe0a3;border-radius:18rpx;padding:22rpx;margin:20rpx 0;color:#9b5a18}.reward button{background:#f19a2a;border-color:#f19a2a;color:white}
+.notify-link{display:block;margin-top:22rpx;color:#2464ee;font-size:26rpx}

@@ -3,6 +3,9 @@ const {ensure}=require('../../server/common.cjs')
 const gateway='https://openapi.alipay.com/gateway.do'
 const callback='https://yg.payymf.com/alipay/callback'
 const methods={
+  create:'alipay.open.mini.isv.create',order:'alipay.open.mini.isv.query',
+  categories:'alipay.open.mini.category.query',requirements:'alipay.open.mini.category.require.query',
+  experience:'alipay.open.mini.experience.create',preview:'alipay.open.mini.experience.query',
   redeem:'alipay.open.auth.token.app',check:'alipay.open.auth.token.app.query',
   upload:'alipay.open.mini.version.upload',build:'alipay.open.mini.version.build.query',
   detail:'alipay.open.mini.version.detail.query',audit:'alipay.open.mini.version.audit.apply',
@@ -58,19 +61,26 @@ async function call(config,op,biz,token,transport=fetch){
   const params={app_id:config.appId,method,format:'json',charset:'utf-8',sign_type:'RSA2',timestamp,version:'1.0'}
   if(token)params.app_auth_token=token
   // The SDK declares audit.apply as an upload request with top-level form fields.
-  if(op==='audit')Object.assign(params,biz)
+  if(op==='audit'){
+    const {files,...fields}=biz
+    Object.assign(params,fields)
+  }
   else params.biz_content=JSON.stringify(biz)
   const plain=Object.keys(params).sort().map(k=>k+'='+params[k]).join('&')
   params.sign=crypto.sign('RSA-SHA256',Buffer.from(plain),config.secret).toString('base64')
   const body=op==='audit'?new FormData():new URLSearchParams()
   for(const [k,v] of Object.entries(params))body.set(k,v)
+  // AlipayUploadRequest signs text fields. FileItem values are separate binary parts.
+  if(op==='audit')for(const [key,{type,value}] of Object.entries(biz.files||{})){
+    body.set(key,new Blob([Buffer.from(value,'base64')],{type:'image/'+type}),key+(type==='jpeg'?'.jpg':'.png'))
+  }
   const res=await transport(gateway,{method:'POST',body,redirect:'error',signal:AbortSignal.timeout(15000)})
   if(!res.ok)throw Error()
   const data=signedResult(await res.text(),method,config.pub)
   if(data.code!=='10000'){
     const code=/^[\w.-]{1,76}$/.test(data.sub_code||'')?data.sub_code:''
-    const detail=['check','redeem'].includes(op)?'':reason(data.sub_msg)
-    throw Object.assign(Error(),{refusal:['支付宝未受理',code,detail].filter(Boolean).join(' · ')})
+    const detail=['check','redeem','create','order','audit'].includes(op)?'':reason(data.sub_msg)
+    throw Object.assign(Error(),{subCode:code,uncertain:data.code==='20000',refusal:['支付宝未受理',code,detail].filter(Boolean).join(' · ')})
   }
   return data
 }

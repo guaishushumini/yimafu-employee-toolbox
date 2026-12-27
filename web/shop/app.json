@@ -1,0 +1,4 @@
+{
+  "pages":["pages/home/index"],
+  "window":{"defaultTitle":"门店选购","titleBarColor":"#FFFFFF","backgroundColor":"#f6f7f8"}
+}

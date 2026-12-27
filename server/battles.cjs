@@ -72,8 +72,28 @@ function summarize(campaign,today){
   for(let d=c.start;d<=c.end&&d<=today;d=shift(d,1))trend.push({date:d,values:(daily.get(d)||zero()).map(format),reported:daily.has(d)})
   return {...c,teams:convert(byTeam.values()),members:convert(byMember.values()),trend,latest:rows.slice(0,20).map(({date,team,member,values})=>({date,team,member,values})),totals:totals.map(format),added:added.map(format),targets:c.metrics.map((m,i)=>sum(c.teams.map(t=>t.targets[i]))),rowCount:rows.length}
 }
+// A company display link includes a bearer token. Release it only on an
+// authorized click, never in the home payload, static assets or audit log.
+function companyScreen(state,user){
+  return !user.agencyId&&user.role!=='agent'&&user.role!=='merchant'&&!!state.battleScreen
+}
 function battles(state,user,op,b,log){
   const today=day(),root=user.role==='admin',manager=root||user.grants?.battle===2
+  if(op==='setScreen'){
+    allow(root)
+    ensure(b.agree===true,'请确认大屏的使用范围')
+    const url=typeof b.url==='string'?b.url.trim():''
+    ensure(b.reset===true&&!url||!b.reset&&/^https:\/\/admin\.payymf\.com\/n5-screen\/#[-_a-zA-Z0-9]{43}$/.test(url),
+      '请粘贴完整的易码付 N5 大屏链接，包含 # 后的访问码')
+    if(url)state.battleScreen=url
+    else delete state.battleScreen
+    log(url?'更新公司战役大屏链接':'恢复自定义战役大屏')
+    return {configured:!!url}
+  }
+  if(op==='screen'){
+    allow(companyScreen(state,user))
+    return {url:state.battleScreen}
+  }
   const all=(state.battles||[]).filter(c=>root||(c.agencyId||'')===(user.agencyId||''))
   const agencies=root?(state.agencies||[]).filter(a=>!a.disabled&&a.grants.battle).map(({id,name})=>({id,name})):[]
   if(op==='view'){
@@ -130,4 +150,4 @@ function battles(state,user,op,b,log){
   c.version++
   return {id:c.id}
 }
-module.exports={battles}
+module.exports={battles,companyScreen}

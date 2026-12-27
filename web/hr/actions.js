@@ -64,8 +64,10 @@ function record(id,tab='report'){
   const facts=r.hits.map(({row:x,kind})=>`<section class="item card">${head(esc(x.type),badge(kind,kind==='仅同名'?'orange':'blue'))}${kv({'来源':x.source,'核实日期':x.date,'案号或编号':x.ref,'摘要':x.note})}</section>`).join('')
   const opinions=r.review?kv({'处理进度':r.review.outcome,'核实结果':r.review.finding,'复核意见':r.review.note,'经办人':r.review.by+' · '+r.review.time}):r.followup?notice(esc(r.followup)):''
   const official=r.manual.map(m=>`<div class="item card">${head(esc(m.channel),badge(m.result))}${m.execAreas?.length?'<p>'+esc(m.execAreas.join('、'))+'</p>':''}${kv({'核实日期':m.date,'经办人':m.by,'案号或编号':m.ref,'核验依据':m.note})}${m.attached?link('file','下载脱敏附件',r.id+'|'+m.id,'Paperclip'):''}</div>`).join('')
+  const evidenceChannels=[...channels.slice(0,4),['个人征信','中国人民银行征信中心','FileText','cyan','https://www.pbccrc.org.cn/']]
+  const evidence=evidenceChannels.map(c=>{const m=r.manual.find(x=>x.channel===c[0]);const review=r.review?.outcome||((m?.result==='待复核')?'待人工复核':'未复核');return `<div class="evidence-row"><div><b>${esc(c[0])}</b><small>${m?.note?esc(m.note):m?.date?'已登记查询结果':'尚未上传材料'}</small></div><span>${badge(m?.result||'待上传')} ${badge(review,review==='已复核'?'teal':review==='待人工复核'?'orange':'gray')}</span><div class="actions">${m?.attached?link('file','查看材料',r.id+'|'+m.id,'Paperclip'):''}${m?link('official','编辑结果',evidenceChannels.indexOf(c)+'|'+r.id,'Pencil'):''}</div></div>`}).join('')
   const tabs=[['report','核验报告'],['all','本地比对'],['official','官网核实'],['task','征信自查']]
-  const body=`<div class="row profile">${person(r)}${badge(r.state)}</div>${kv({'证件号':r.masked,'发起人':r.by+' · '+r.time})}
+  const body=`<div class="row profile">${person(r)}${badge(r.state)}</div>${kv({'证件号':r.masked,'发起人':r.by+' · '+r.time})}<section class="box evidence-panel"><div class="row"><h3>逐项核验材料</h3><small>上传材料、查询结果和复核状态</small></div>${evidence}</section>
     <div class="tabs">${tabs.map(([k,v])=>btn('tab',v,'',k===tab?'active':'',r.id+'|'+k)).join('')}</div>
     ${r.invalid?notice('部分核验依据已移除，请重新核验。','orange'):''}
     ${tab==='report'?report(r):tab==='all'?`${opinions}${head('本地比对','<small>共比对 '+r.scope+' 条资料</small>')}${facts||notice(r.scope?'本地未匹配，不代表没有其他记录。':'核验时资料库为空，请登记官网核实结果。')}${facts?notice('仅同名或部分号码相符时，请核实身份与后续履行情况。','orange'):''}${official?head('官网登记')+official:''}`:
@@ -145,24 +147,26 @@ actions.file=async token=>{
 export const steps=`<ol class="steps"><li>确认岗位用途、查阅范围、授权与保存期限。</li><li>在本人设备上通过官方渠道查询，登录和验证由本人完成。</li><li>只向经办人出示约定事项。无需上传完整报告、账户或验证码。</li><li>如需更正或撤回，请从本人任务反馈或联系人事。</li></ol>`
 actions.guide=()=>dialog('员工征信自查指引',`<div class="row guide"><img src="/assets/guide.png" alt="征信中心官方查询渠道二维码"><div><b>扫码查看官方查询说明</b><p>中国人民银行征信中心</p></div></div>${steps}<div class="actions wrap">${open(channels[4][4],'征信中心官网')}${open('https://ipcrs.pbccrc.org.cn/','个人服务平台')}${btn('printGuide','打印指引','Printer')}</div>`)
 actions.startTask=token=>{
-  const [staffId,recordId]=token.split('|'),o=app.h.options
+  const [staffId,recordId,mode]=token.split('|'),o=app.h.options
   const id=staffId||$('#subject')?.value
   const options=app.h.staff.filter(s=>!recordId||s.id===id).map(s=>[s.id,s.name+' · '+s.no+' · '+s.dept])
   if(!options.length)return actions.newStaff()
-  formDialog('发起征信自查',notice('任务将出现在该工号绑定的员工端。仅登记授权范围，不收取征信报告。')+
+  const full=mode==='full'
+  formDialog(full?'全量核验并回传档案':'发起征信自查',notice(full?'系统会自动比对核验资料库中的全部可查项，并把初筛结果回传员工档案。官网渠道仍需授权后核实。':'任务将出现在该工号绑定的员工端。仅登记授权范围，不收取征信报告。')+
     field('关联员工',select('staffId',[['','请选择员工'],...options],id,'required'))+
     field('岗位及具体目的',input('purpose','填写岗位、核验原因及约定时段',100))+
-    field('授权范围',select('scope',[['','请选择约定事项'],...o.scopes],'','required'))+
+    field('授权范围',select('scope',[['','请选择约定事项'],...(full?[['全部可查项','全部可查项 · 自动回传档案']]:[]),...o.scopes],full?'全部可查项':'','required'))+
     field('书面授权编号',input('proof','内部凭据编号，勿填证件号'))+
     '<div class="two">'+field('授权起始日',date('start',app.h.today))+field('授权截止日',date('expiry','',''))+'</div>'+
     agree('已告知查阅人、期限和更正渠道，取得本人单独书面授权'),'建立任务',async b=>{
       const result=await latest('startTask',{...b,recordId});actions.task(result.id)
     })
 }
+actions.startFullTask=token=>actions.startTask((token||'')+'|full')
 actions.task=id=>{
   const t=get('tasks',id)
-  dialog('征信自查任务',`<div class="row profile">${person(t)}${badge(t.state)}</div>`+kv({'核对目的':t.purpose,'授权范围':t.scope,'书面凭据':t.proof,'有效期':t.start+' 至 '+t.expiry,'经办人':t.by,'更新于':t.time,'本人反馈':t.feedback,'人事回复':t.reply,'办理渠道':t.method,'出具日期':t.date,'核实情况':t.result})+
-    notice('仅限授权范围内核对。请勿留存完整报告或无关的个人信息。'),
+  dialog('征信自查任务',`<div class="row profile">${person(t)}${badge(t.state)}</div>`+kv({'核对目的':t.purpose,'授权范围':t.scope,'书面凭据':t.proof,'有效期':t.start+' 至 '+t.expiry,'经办人':t.by,'更新于':t.time,'本人反馈':t.feedback,'人事回复':t.reply,'办理渠道':t.method,'出具日期':t.date,'核实情况':t.result,'档案回传':t.autoArchive})+
+    notice(t.autoCheck?'已自动完成资料库比对并回传员工档案。官网渠道结果仍需授权后核实。':'仅限授权范围内核对。请勿留存完整报告或无关的个人信息。'),
     btn('guide','自查指引','BookOpen')+(t.closed?btn('removeTask','清理记录','Trash2','link danger',id):primary('progress','更新进度','ClipboardCheck',id)))
 }
 actions.removeTask=id=>confirmAction('清理自查任务','将删除这条授权登记和办理记录。','确认清理',()=>latest('removeTask',{id},'已清理'))

@@ -8,6 +8,10 @@
   <text class="label">经办人</text>{{item.by}}
   <view wx:if="{{item.feedback}}" class="info">我的反馈 · {{item.feedback}}</view>
   <view wx:if="{{item.reply}}" class="info">人事回复 · {{item.reply}}</view>
+  <view class="upload-title">查询后逐项上传</view>
+  <view class="upload-hint">先打开查询网址，按官方流程完成查询，再上传结果。每份材料会自动回传员工档案。</view>
+  <view class="upload-item" wx:for="{{channels}}" wx:key="name"><view class="row"><view class="grow title">{{item.name}}</view><button size="mini" bindtap="openChannel" data-url="{{item.url}}">打开网址</button></view><button bindtap="upload" data-channel="{{item.name}}" disabled="{{busy}}">上传查询结果</button></view>
+  <view wx:for="{{item.attachments}}" wx:key="id" class="uploaded">{{item.channel}} · {{item.date}} · 已回传员工档案</view>
  </view>
  <view class="card">
   <view class="title">本人办理指引</view>

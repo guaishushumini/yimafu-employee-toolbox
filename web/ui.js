@@ -25,14 +25,36 @@ export const empty=(title='暂无记录',desc='')=>`<div class="empty">${icon('F
 export const table=(cols,rows)=>rows.length?`<div class="tablewrap"><table><thead><tr>${cols.map(t=>'<th>'+t+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>'<tr>'+row.map(cell=>'<td>'+cell+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`:empty('没有符合条件的记录')
 export const actions={}
 export const submitters={}
-export const app={phone:new URLSearchParams(location.search).has('phone'),page:location.hash.slice(1),filter:'',query:'',index:1}
+export const app={lists:{},phone:new URLSearchParams(location.search).has('phone'),page:location.hash.slice(1),filter:'',query:'',index:1}
 const sk=app.phone?'miniSession':'webSession'
-export function setSession(v){if(v)sessionStorage.setItem(sk,v);else sessionStorage.removeItem(sk)}
+let sessionVersion=0
+export function setSession(v){
+  sessionVersion++
+  if(v)sessionStorage.setItem(sk,v)
+  else sessionStorage.removeItem(sk)
+  app.lists={}
+}
+function responseError(status){
+  if(status===401)return '登录已过期，请重新登录'
+  if(status===429)return '操作过于频繁，请稍后再试'
+  if(status===413)return '上传内容过大，请缩小文件后再试'
+  return '服务暂时不可用，请稍后刷新'
+}
 export async function api(path,data={}){
+  const version=sessionVersion
   const token=sessionStorage.getItem(sk)||(app.phone&&!app.demo&&sessionStorage.getItem('webSession'))||''
-  const res=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)})
-  const value=await res.json()
-  if(!res.ok)throw Object.assign(Error(value.error),{status:res.status})
+  const timed=['mode','home','session','logout'].includes(path)&&globalThis.AbortSignal?.timeout
+  let res,value
+  try{
+    res=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
+      body:JSON.stringify(data),signal:timed?AbortSignal.timeout(path==='logout'?5000:18000):undefined})
+    value=await res.json().catch(()=>null)
+  }catch(e){
+    if(version===sessionVersion)throw Error(e.name==='TimeoutError'?'连接超时，请稍后再试':'网络连接中断，请检查网络后刷新确认')
+  }
+  // Responses from a previous sign-in must never update the next account.
+  if(version!==sessionVersion)throw Object.assign(Error('登录账号已切换'),{stale:true})
+  if(!res.ok||!value)throw Object.assign(Error(value?.error||responseError(res.status)),{status:res.status})
   return value
 }
 export const hr=(op,b)=>api('hr/'+op,b)
@@ -67,6 +89,7 @@ export function formDialog(title,body,save,submit,extra='',cls=''){
 export function confirmAction(title,note,save,fn){return formDialog(title,notice(note,'orange'),save,fn)}
 export const values=form=>({...Object.fromEntries(new FormData(form)),agree:!!form.elements.agree?.checked})
 export function fail(err){
+  if(err.stale)return
   if(err.status===401){setSession('');return actions.login?.()}
   toast(err.message||'操作未完成')
 }
@@ -101,4 +124,9 @@ export function paginate(rows,cols,row,limit=9){
 }
 export function matches(...fields){return fields.filter(Boolean).join(' ').toLowerCase().includes(app.query.trim().toLowerCase())}
 export function download(url,name){const a=document.createElement('a');a.download=name;a.href=url;a.click()}
-export const roleName={admin:'管理员',agent:'代理商',employee:'员工',hr:'人事专员'}
+export const roleName={admin:'最高管理员',manager:'管理员',agent:'代理商',employee:'员工',hr:'人事专员'}
+export const canOpenSystem=id=>{
+  const {user,catalog}=app.home
+  if(user.role==='agent')return id==='merchants'&&catalog.some(m=>['verify','launch'].includes(m.id))
+  return user.role==='admin'||(user.canDelegate&&['members','agencies'].includes(id))
+}

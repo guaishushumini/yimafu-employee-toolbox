@@ -1,6 +1,6 @@
 const {api,page,tip}=require('../../../api')
 page({
- data:{item:null,feedback:'',busy:false},
+ data:{item:null,feedback:'',busy:false,channels:[{name:'司法执行',url:'https://zxgk.court.gov.cn/gkw/html/zhzxgk/index.html'},{name:'裁判文书',url:'https://wenshu.court.gov.cn/'},{name:'法院公告',url:'https://rmfygg.court.gov.cn/'},{name:'公共信用',url:'https://www.creditchina.gov.cn/'},{name:'个人征信',url:'https://www.pbccrc.org.cn/'}]},
  async refresh(){
    if(!this.query.id){wx.setNavigationBarTitle({title:'自查指引'});return}
    const tasks=await api('hr/mine')
@@ -10,6 +10,15 @@ page({
  },
  input(e){this.setData({feedback:e.detail.value})},
  copy(){wx.setClipboardData({data:'https://www.pbccrc.org.cn/zxfw/gr/cx/20241029/6bb3ada5b92641779ee33e06c30f1e4c.html'})},
+ openChannel(e){wx.setClipboardData({data:e.currentTarget.dataset.url});tip('查询网址已复制，请在浏览器打开')},
+ upload(e){
+  const channel=e.currentTarget.dataset.channel,t=this.data.item
+  if(!t||this.data.busy)return
+  wx.chooseMessageFile({count:1,type:'file',extension:['pdf','png','jpg','jpeg'],success:res=>{
+   const file=res.tempFiles[0];if(file.size>2*1024*1024)return tip('文件请控制在 2 MB 内')
+   this.setData({busy:true});wx.getFileSystemManager().readFile({filePath:file.path,encoding:'base64',success:async r=>{try{const ext=(file.name||'pdf').split('.').pop().toLowerCase(),mime=ext==='pdf'?'application/pdf':ext==='png'?'image/png':'image/jpeg';const item=await api('hr/taskAttachment',{id:t.id,channel,file:'data:'+mime+';base64,'+r.data});this.setData({item});tip('材料已上传并回传员工档案')}catch(err){tip(err)}finally{this.setData({busy:false})}},fail:()=>{this.setData({busy:false});tip('文件读取失败')}})
+  }})
+ },
  respond(e){
    const state=e.currentTarget.dataset.state,t=this.data.item
    if(this.data.busy||!t)return

@@ -13,6 +13,34 @@ const cfg={name:'动销月',start:past(5),end:today,primary:1,rank:'rate',publis
  teams:[{name:'一队',targets:[100,510]},{name:'二队',targets:[10,12]}]}
 const r={team:'一队',member:'队员甲',date:today,values:[7,.1]}
 
+test('公司大屏按需读取，只有最高管理员能设置，代理商、无权账号与演示站均不能读取',()=>{
+  const {state,call}=create()
+  const url='https://admin.payymf.com/n5-screen/#'+'Example_Token-'.repeat(3)+'x'
+  const save={url,agree:true}
+  const agent={role:'agent',agencyId:'external',grants:{battle:2}}
+  const staff={role:'employee',grants:{battle:1}}
+  const off={role:'employee',grants:{battle:0}}
+  const query=(u,path,demo=false)=>dispatch(state,u,path,{}, {users:[],demo})
+  call('save',cfg)
+  assert.throws(()=>call('setScreen',save,'employee'),{status:403})
+  assert.throws(()=>call('setScreen',{url}),{status:400})
+  for(const bad of [url.replace('https:','http:'),url.replace('.com/','.com.example.org/'),url.replace('#','?'),url+'/',url+'?token=1','javascript:alert(1)'])
+    assert.throws(()=>call('setScreen',{url:bad,agree:true}),{status:400})
+  call('setScreen',save)
+  assert.equal(query(staff,'home').hasBattleScreen,true)
+  assert(!JSON.stringify([state.logs,query(staff,'home'),query(staff,'battle/view')]).includes(url))
+  assert.equal(query(staff,'battle/screen').url,url)
+  for(const u of [agent,off]){
+    assert.equal(query(u,'home').hasBattleScreen,false)
+    assert.throws(()=>query(u,'battle/screen'),{status:403})
+  }
+  assert.throws(()=>query(staff,'battle/screen',true),{status:403})
+  assert.throws(()=>dispatch(state,{role:'manager',grants:{battle:2}},'battle/setScreen',save,{}),{status:403})
+  call('setScreen',{agree:true,reset:true})
+  assert.throws(()=>query(staff,'battle/screen'),{status:403})
+  assert.equal(call('view').board.name,cfg.name)
+})
+
 test('无可见战役时仅显示示例，草稿隔离，发布后允许查看，撤回后隐藏',()=>{
   const {state,call}=create()
   assert.equal(call('view').board.sample,true)

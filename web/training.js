@@ -4,6 +4,7 @@ const pad=n=>String(n).padStart(2,'0')
 const time=n=>pad(Math.floor(n/60))+':'+pad(n%60)
 const type=i=>i<10?'单选题':i<15?'判断题':'情景应用题'
 const textAnswers=i=>i<10?'ABCD':['对','错']
+const statusLabel=c=>({published:'已发布',draft:'草稿',archived:'已归档',scheduled:'待生效',expired:'已过期'}[c.availability||c.publishStatus]||'已发布')
 const subitems=[['learn','课程学习','BookOpen'],['exams','四科考试','ClipboardList'],['resources','学习资料','FolderOpen'],['people','学习进度','UsersRound'],['grading','阅卷中心','PencilLine']]
 let tab='learn',n=1,query='',group=-1,user='',school=null
 const course=()=>school.courses.find(c=>c.n===n)
@@ -28,7 +29,7 @@ export function training(){
  if(!school)return empty('培训中心','请使用公司电脑端的正式站点，当前开发副本不含内部培训资料。')
  const todo=(school.attempts||[]).filter(a=>a.total==null&&a.student!==app.home.user.id).length
  const secs=school.courses.reduce((s,c)=>s+c.sec,0)
- return `<section class="schooltop row"><div><h1>王牌军精英培训</h1><p>${school.groups.length} 个专题 · ${school.courses.length} 节课 · ${Math.floor(secs/3600)} 小时 ${Math.round(secs%3600/60)} 分钟</p></div><div class="myprogress"><div class="row"><span>我的学习进度</span><b id="completed">${summary()}</b></div><progress id="courseprogress" max="${school.courses.length}" value="${school.me.done.length}"></progress></div></section>
+ return `<section class="schooltop row"><div><h1>王牌军精英培训</h1><p>${school.groups.length} 个专题 · ${school.courses.length} 节课 · ${Math.floor(secs/3600)} 小时 ${Math.round(secs%3600/60)} 分钟</p><small>最近学习 ${esc(school.me.lastTitle||'尚未开始')} · ${esc(school.me.updated||'尚未学习')}</small></div><div class="myprogress"><div class="row"><span>我的学习进度</span><b id="completed">${summary()}</b></div><progress id="courseprogress" max="${school.courses.length}" value="${school.me.done.length}"></progress></div></section>
  <div class="schoolnav tabs">${subitems.slice(0,school.canGrade?5:3).map(([id,t,ic])=>btn('schoolTab',t+(id==='grading'&&todo?' ('+todo+')':''),ic,id===tab?'active':'',id)).join('')}</div>
  <section id="training">${({learn:player,exams:exams,resources,people,grading})[tab]()}</section>`
 }
@@ -45,17 +46,18 @@ actions.schoolTab=async id=>{
 function courses(){
  const q=query.trim().toLowerCase()
  return school.groups.map((name,g)=>{
-   const all=school.courses.filter(c=>c.g===g),selected=all.filter(c=>[c.title,name,pad(c.n),...c.topics.map(m=>m[1])].join(' ').toLowerCase().includes(q))
+   const all=school.courses.filter(c=>c.g===g),selected=all.filter(c=>[c.title,c.changeNote||'',name,pad(c.n),...c.topics.map(m=>m[1])].join(' ').toLowerCase().includes(q))
    if(!selected.length)return ''
    const active=g===group||q
-   return `<button class="row topic" data-act="topic" data-id="${g}"><b>${name}</b><small>${all.filter(done).length}/${all.length}</small>${icon(active?'ChevronUp':'ChevronDown',16)}</button>${active?selected.map(c=>`<button class="lesson ${c.n===n?'playing':''}" data-act="lesson" data-id="${c.n}"><span>${done(c)?icon('CircleCheck',16):pad(c.n)}</span><span>${esc(c.title)}</span><small>${c.length}</small></button>`).join(''):''}`
+   return `<button class="row topic" data-act="topic" data-id="${g}"><b>${name}</b><small>${all.filter(done).length}/${all.length}</small>${icon(active?'ChevronUp':'ChevronDown',16)}</button>${active?selected.map(c=>`<button class="lesson ${c.n===n?'playing':''}" data-act="lesson" data-id="${c.n}"><span>${done(c)?icon('CircleCheck',16):pad(c.n)}</span><span>${esc(c.title)}</span><small>${esc(c.length||'')} · ${esc(c.version||'1.0.0')} · ${statusLabel(c)}</small></button>`).join(''):''}`
  }).join('')||empty('未找到课程')
 }
 function player(){
  const c=course()
- return `<div class="studygrid"><div class="stack"><section class="box viewer"><video id="movie" controls playsinline controlslist="nodownload" preload="none" poster="/study/${pad(n)}.jpg" src="/study/${pad(n)}.mp4"></video>
- <div class="item"><div class="row"><div class="learnname"><small>第 ${pad(c.n)} 课 · ${school.groups[c.g]} · ${esc(c.variant)}</small><h2>${esc(c.title)}</h2></div><div class="actions">${btn('complete',done(c)?'已学完':'标记学完',done(c)?'CircleCheck':'Check',done(c)?'btn':'btn primary')}${n<school.courses.length?btn('lesson','下一节','ArrowRight','btn',n+1):''}</div></div>
- <p>${esc(c.summary)}</p><div class="taskhint">${icon('ClipboardCheck',18)}<b>课后练习</b><span>${esc(c.task)}</span></div>
+ const lifecycle=c.availability==='expired'?notice('本课有效期已结束，请以最新月度活动课为准。','orange'):c.availability==='scheduled'?notice('本课尚未到生效日期，当前内容仅供预览。','orange'):c.publishStatus==='draft'?notice('本课处于草稿状态，请以正式发布内容为准。','orange'):''
+ return `<div class="studygrid"><div class="stack"><section class="box viewer"><video id="movie" aria-label="培训课程视频" controls playsinline controlslist="nodownload" preload="none" poster="/study/${pad(n)}.jpg" src="/study/${pad(n)}.mp4"></video>
+ <div class="item"><div class="row"><div class="learnname"><small>第 ${pad(c.n)} 课 · ${school.groups[c.g]} · ${esc(c.variant)} · ${esc(c.version||'1.0.0')} · 更新 ${esc(c.updatedAt||'—')}</small><h2>${esc(c.title)}</h2></div><div class="actions">${btn('complete',done(c)?'已学完':'标记学完',done(c)?'CircleCheck':'Check',done(c)?'btn':'btn primary')}${n<school.courses.length?btn('lesson','下一节','ArrowRight','btn',n+1):''}</div></div>
+ <p>${esc(c.summary)}</p><p class="hint">${esc(c.changeNote||'')}</p>${lifecycle}<div class="taskhint">${icon('ClipboardCheck',18)}<b>课后练习</b><span>${esc(c.task)}</span></div>
  ${[20,21].includes(n)?notice('本课激励和薪资为内部培训案例，实际结算请核对最新正式文件。','orange'):''}
  <div id="movieerror" class="error"></div></div></section>
  <section class="box item"><h2>课程片段</h2><div class="actions wrap">${c.topics.map(([s,t])=>btn('seek','<span>'+time(s)+'</span>'+esc(t),'','chapter',s)).join('')}</div></section></div>
@@ -135,14 +137,15 @@ function exams(){
 }
 const attemptTable=(rows,staff)=>!rows.length?empty('暂无答卷'):table([...(staff?['员工']:[]),'科目','交卷时间','客观题 / 60','情景题 / 40','总分','操作'],rows.map(a=>[...(staff?[esc(a.name)]:[]),esc(school.exams[a.exam].title),a.time,a.score,a.total==null?'—':a.total-a.score,a.total==null?badge('待阅卷','orange'):badge(a.total+' 分','teal'),link('paper',staff&&a.total==null&&a.student!==user?'阅卷':'查看',a.id)]))
 function people(){
- return `<section class="box">${head('学员进度','<small>按每科最近一次交卷显示</small>')}${table(['员工','工号','已学课程',...school.exams.map(e=>esc(e.title)),'最近学习'],school.people.map(p=>[esc(p.name),esc(p.no||'—'),link('learned',p.done.length+' / '+school.courses.length,p.id),...school.exams.map((_,i)=>{
+ return `<section class="box">${head('学员进度','<small>按课程完成数、观看时长和最近学习记录显示</small>')}${table(['员工','工号','已学课程',...school.exams.map(e=>esc(e.title)),'最近学习'],school.people.map(p=>[esc(p.name),esc(p.no||'—'),link('learned',p.done+' / '+school.courses.length+'（'+p.progressPercent+'%）',p.id),...school.exams.map((_,i)=>{
   const a=school.attempts.find(v=>v.student===p.id&&v.exam===i)
   return a?link('paper',a.total==null?'待阅卷':a.total+' 分',a.id):'—'
- }),p.updated||'未开始']))}</section>`
+ }),p.lastTitle?esc(p.lastTitle)+' · '+(p.updated||'未开始'):(p.updated||'未开始')]))}</section>`
 }
 actions.learned=id=>{
  const p=school.people.find(p=>p.id===id)
- dialog(esc(p.name)+' · 已学课程',school.courses.filter(c=>p.done.includes(c.n)).map(c=>`<div class="row entry">${pad(c.n)}　${esc(c.title)}${badge('已完成','teal')}</div>`).join('')||empty('暂无已完成课程'))
+ const rows=(p.progress||[]).filter(x=>x.done||x.seconds>0).map(x=>{const c=school.courses.find(c=>c.n===x.n);return `<div class="row entry">${pad(c.n)}　${esc(c.title)}${x.done?badge('已完成','teal'):`<small>已学习 ${time(x.seconds)}</small>`}</div>`}).join('')
+ dialog(esc(p.name)+' · 学习详情',rows||empty('暂无学习记录'))
 }
 function grading(){
  return `<section class="box">${head('阅卷中心','<small>客观题自动计分，情景题按评分细则评阅。本人不能批阅自己的答卷。</small>')}${attemptTable([...school.attempts].sort((a,b)=>Number(a.total!=null)-Number(b.total!=null)),true)}</section>`

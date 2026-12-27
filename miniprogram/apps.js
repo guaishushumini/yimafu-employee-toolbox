@@ -1,0 +1,25 @@
+const {tip}=require('./api')
+const built={
+  hr:{icon:'ShieldCheck'},
+  verify:{icon:'ScanSearch',summary:'查看门店核验、设备状态和会员到访'},
+  launch:{icon:'Boxes',summary:'跟踪支付宝小程序审核与上架进度'},
+  wechat:{icon:'Boxes',summary:'查看微信体验版、上架版本和最新设计同步状态'},
+  training:{icon:'BookOpen',summary:'课程学习、视频进度、学习资料与考试入口'},
+  feedback:{icon:'MessageSquare',summary:'向全员、老板或指定同事表达建议与反馈'}
+}
+const logoClass={feedback:'feedback',hr:'hr',launch:'launch',wechat:'wechat',verify:'verify',training:'training'}
+function apps(home){
+  const result=home.catalog.map(m=>{
+    const info=m.native&&built[m.id]
+    return {id:m.id,name:m.name,summary:info&&info.summary||m.summary,
+      icon:'/assets/'+(info?info.icon:m.native?'Boxes':'BookOpen')+'.png',
+      logo:logoClass[m.id]||'custom',
+      url:m.native?m.route:'/pages/module/index?id='+encodeURIComponent(m.id)}
+  })
+  return result
+}
+function open(e){
+  const m=this.data.catalog.find(x=>x.id===e.currentTarget.dataset.id)
+  if(m)wx.navigateTo({url:m.url,fail:()=>tip('请更新小程序后再试')})
+}
+module.exports={apps,open}

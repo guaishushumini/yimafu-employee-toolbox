@@ -12,3 +12,67 @@
 @media(max-width:1180px){.vf-split{grid-template-columns:1fr}.vf-state{display:grid;grid-template-columns:repeat(3,1fr);gap:0 20px}.vf-tabs{gap:16px}.acc-metric{padding:18px 14px;gap:10px}.vf-hero img{right:-2%}}
 @media(max-width:760px){.acc-metric strong{font-size:22px}.acc-metric small{font-size:12px}.acc-metric .tile{width:37px;height:37px}.vf-metrics{grid-template-columns:1fr 1fr;gap:10px}.vf-hero{padding:19px 16px;min-height:150px}.vf-copy h1{font-size:21px}.vf-copy p{font-size:12px;max-width:200px;margin-bottom:10px}.vf-copy .btn{padding:6px 8px;min-height:31px;gap:4px;font-size:12px}.vf-copy .actions{gap:6px}.vf-dot{font-size:10px;padding:3px 6px}.vf-hero img{width:56%;right:-10%;top:-8%}.vf-tabs{justify-content:space-between;width:100%;gap:6px}.vf-tabs button{font-size:13px;white-space:nowrap;padding:5px 1px 9px}.vf-tabs .ic{display:none}.vf-state{display:block}.vf-chart{gap:1px;height:175px;margin:0 9px 16px}.vf-day b{font-size:9px}.vf-day small{font-size:10px}.vf-day:nth-child(odd) small{visibility:hidden}.vf-bar .actions{padding:0 0 7px}.vf-tools{padding:0 12px 14px;gap:6px}.vf-tools input[name=q],.vf-tools input[type=date],.vf-tools select{width:45%;flex:1 1 43%;font-size:12px}.vf-tools .btn{font-size:13px}.vf-page{gap:13px}.vf-page .head{padding:16px}.vf-page .head h2{font-size:16px}.perm-line{grid-template-columns:1fr repeat(3,31px);padding:10px 8px}.perm-line small{font-size:10px}.acc-modal .two{grid-template-columns:1fr}.acc-filter .with{width:100%}}
 
+.vf-tabs{overflow-x:auto;max-width:100%;scrollbar-width:thin}
+.vf-tabs button{white-space:nowrap}
+.vf-bar>.actions{min-width:0}
+.vf-bar select{max-width:min(280px,78vw)}
+.vf-admin{gap:12px}
+.vf-uri{overflow-wrap:anywhere;font-size:13px}
+@media(max-width:760px){.vf-tabs{gap:16px}.vf-tabs button{flex-shrink:0}.vf-bar>.actions{padding-bottom:10px}.vf-admin{gap:7px}.vf-admin .btn{font-size:12px;padding:6px 9px}}
+
+/* Directory filters and compact list views */
+.merchant-counts .acc-metric{text-align:left;transition:background .15s,border-color .15s}
+.merchant-counts .acc-metric:hover{border-color:#b3ccff}
+.merchant-counts .acc-metric[aria-pressed=true]{border-color:#588bf4;box-shadow:0 0 0 1px #588bf4 inset;background:#f6faff;color:#205cd2}
+.merchant-counts .acc-metric[aria-pressed=true] small{color:inherit}
+.merchant-directory,.acc-filter{scroll-margin-top:86px}
+:is(.merchant-directory,.account-directory) td .link+.link{margin-left:0}
+:is(.merchant-directory,.account-directory) td .actions{gap:8px 14px}
+:is(.merchant-directory,.account-directory) td:not(:last-child){max-width:235px;white-space:normal;overflow-wrap:anywhere}
+.merchant-directory td:last-child{width:238px}
+.merchant-directory td:first-child{min-width:125px}
+.merchant-directory td:nth-child(4){min-width:135px}
+:is(.merchant-directory,.account-directory) .acc-filter .link{min-height:36px}
+@media(max-width:1080px){
+  .merchant-directory td:last-child{width:160px}
+}
+@media(max-width:760px){
+  :is(.merchant-directory,.account-directory) .acc-filter{display:flex;flex-wrap:wrap;gap:8px}
+  :is(.merchant-directory,.account-directory) .acc-filter .with{flex-basis:100%;width:100%}
+  :is(.merchant-directory,.account-directory) .acc-filter select{min-width:0;flex:1;max-width:none}
+  :is(.merchant-directory,.account-directory) :is(table,tbody){display:block}
+  :is(.merchant-directory,.account-directory) thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  :is(.merchant-directory,.account-directory) tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:14px 16px 8px;border-top:1px solid var(--border)}
+  :is(.merchant-directory,.account-directory) tr td:nth-child(n){display:block;width:auto;max-width:none;min-width:0;height:auto;padding:0;border:none;overflow-wrap:anywhere;white-space:normal;grid-column:1/-1}
+  :is(.merchant-directory,.account-directory) tr td:first-child{grid-row:1;grid-column:1;font-size:15px}
+  :is(.merchant-directory,.account-directory) tr td:nth-last-child(2){grid-row:1;grid-column:2;justify-self:end}
+  :is(.merchant-directory,.account-directory) tr td:last-child{margin-top:5px;border-top:1px dashed var(--border);padding-top:4px}
+  :is(.merchant-directory,.account-directory) tr td .link{min-height:36px}
+  .merchant-directory tr td:nth-child(2)::before{content:"登录账号　";color:#65748d}
+  .merchant-directory tr td:nth-child(3){grid-row:3;grid-column:2;justify-self:end}
+  .merchant-directory tr td:nth-child(4){grid-row:3;grid-column:1}
+  .account-directory tr:has(td:nth-child(6)) td:nth-child(2)::before{content:"商家范围　";color:#65748d}
+  .account-directory tr:has(td:nth-child(6)) td:nth-child(3)::before{content:"关联账号　";color:#65748d}
+  .dbody form:has([name=merchantType]) .two{grid-template-columns:1fr;gap:16px}
+  :is(.merchant-directory,.account-directory) .pager{padding:10px 14px}
+}
+
+.dbody form:has([name=merchantType]) .formfoot{position:sticky;bottom:-22px;padding:12px 0;background:white;z-index:1}
+.dbody:has([name=merchantType]){scroll-padding-bottom:90px}
+@media(max-width:720px){
+  .dbody form:has([name=merchantType]) .formfoot{bottom:-15px}
+  .dbody form:has([name=merchantType]){gap:12px}
+  .merchant-directory tr td:nth-child(4){overflow-wrap:anywhere}
+}
+.vf-legend i:nth-of-type(3),.vf-error-bar{background:#e96779}
+.vf-error-bar{display:block;width:min(65%,24px);border-radius:4px 4px 0 0}
+.vf-page .tablewrap td{vertical-align:middle}
+.vf-page .tablewrap td .acc-sub{font-size:12px;white-space:nowrap;margin-top:4px}
+.vf-page .tablewrap .actions{flex-wrap:nowrap}
+.vf-page .vf-bar>.actions{flex-wrap:wrap}
+@media(max-width:500px){.vf-page .vf-legend{font-size:11px;gap:4px}.vf-page .vf-legend i+i{margin-left:1px}.vf-page .head{gap:8px;flex-wrap:wrap}}
+.metrics.merchant-counts{grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:12px}
+.merchant-counts .acc-metric{gap:10px;padding:16px 12px}
+.merchant-counts small{font-size:13px}
+@media(min-width:761px) and (max-width:1250px){.metrics.merchant-counts:has(>:nth-child(6)){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.metrics.merchant-counts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}

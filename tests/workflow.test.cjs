@@ -3,14 +3,16 @@ const assert=require('node:assert/strict')
 const {mkdtempSync,rmSync,readFileSync}=require('node:fs')
 const os=require('node:os'),path=require('node:path')
 const {createServer}=require('../server/start.cjs')
-const {createHash}=require('node:crypto')
+const {initAdmin}=require('../scripts/init-admin.cjs')
 const {day,maskCard}=require('../modules/hr/matching.cjs')
 const tmp=()=>mkdtempSync(path.join(os.tmpdir(),'toolbox-'))
 const {once}=require('node:events')
 async function open(t,demo=true){
   const dir=tmp()
-  const token='a'.repeat(45)
-  const s=createServer({demo,dir,config:{users:[{id:'test',name:'管理员',role:'admin',tokenHash:createHash('sha256').update(token).digest('hex')}]}})
+  const admin={id:'test',name:'管理员',role:'admin'}
+  const password='sample-test-pass-01'
+  if(!demo)await initAdmin(dir,admin,{username:'admin',phone:'13800000100',password})
+  const s=createServer({demo,dir,config:{users:[admin]}})
   s.listen(0,'127.0.0.1')
   await once(s,'listening')
   t.after(()=>{s.close();rmSync(dir,{recursive:true,force:true})})
@@ -20,11 +22,12 @@ async function open(t,demo=true){
     assert.equal(res.status,status,JSON.stringify(r.error))
     return r
   }
-  const client=async (demoUser,secret)=>{
-    const {session}=await api('session',{demoUser,token:secret})
+  const client=async (name,initial=false)=>{
+    const {session}=await api('session',demo?{demoUser:name}:{username:name,password:initial?'a'+name:password})
+    if(initial)await api('access/password',{password},session)
     return (url,b,status)=>api(url,b,session,status)
   }
-  return {api,client,dir,admin:await client('admin',demo?undefined:token)}
+  return {api,client,dir,admin:await client('admin')}
 }
 test('员工隔离、异议、版本冲突和撤回',async t=>{
   const {admin,client}=await open(t)
@@ -55,8 +58,8 @@ test('生产空库、角色开通、停用与加密保存',async t=>{
   const staff=(await admin('hr/dashboard')).staff[0]
   assert.equal(staff.masked,maskCard(card))
   assert(!('card' in staff))
-  const m=await admin('issue',{staffId:staff.id,role:'employee'})
-  const employee=await client(null,m.token)
+  const m=await admin('issue',{phone:'13800000101',staffId:staff.id,role:'employee'})
+  const employee=await client('13800000101',true)
   await employee('hr/dashboard',{},403)
   const task=await admin('hr/startTask',{staffId:staff.id,purpose:'测试岗位',proof:'TEST',scope:h.options.scopes[0],start:day(),expiry:day(),agree:true})
   const [mine]=await employee('hr/mine')
@@ -101,9 +104,9 @@ test('独立模块，草稿与线上版本隔离，管理员审核和下架',asy
   await admin('decide',{id,rev:1,action:'通过'})
   await other('save',{id,rev:2,...draft},403)
   await owner('save',{id,rev:2,...draft,body:'待审核'})
-  assert.equal((await other('home')).catalog[1].body,'员工自建')
+  assert.equal((await other('home')).catalog.find(x=>x.body).body,'员工自建')
   await admin('toggle',{id,active:false})
-  assert.equal((await other('home')).catalog.length,1)
+  assert(!(await other('home')).catalog.some(x=>x.id===id))
   await admin('toggle',{id:'hr',active:false})
   await owner('hr/mine',{},403)
 })

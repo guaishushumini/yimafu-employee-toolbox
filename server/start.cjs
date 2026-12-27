@@ -6,6 +6,7 @@ const crypto=require('node:crypto')
 const {ensure,allow}=require('./common.cjs')
 const {createStore}=require('./store.cjs')
 const access=require('./access.cjs')
+const {setupFor,upgradeProviders,entryFor}=require('./provider.cjs')
 const {dispatch}=require('./platform.cjs')
 const root=path.join(__dirname,'..')
 const web=path.join(root,'web')
@@ -16,43 +17,129 @@ const demoUsers=[
   {id:'member2',name:'许静怡',role:'employee',no:'YM1004'},
   {id:'hr',name:'江宁',role:'hr'}
 ]
+const trainingSyncFile=/^(?:\d{2}\.(?:mp4|jpg)|doc\d+\.pdf|catalog\.json|grading\.json)$/
+const trainingSyncChunkLimit=5*1024*1024
+function trainingSyncToken(config){
+  const seed=config.trainingSyncToken||config.users?.find(x=>x.tokenHash)?.tokenHash||''
+  return seed?crypto.createHmac('sha256',String(seed)).update('employee-box-training-sync-v1').digest('hex'):''
+}
+function authorizeTrainingSync(req,token){
+  const presented=(req.headers.authorization||'').replace(/^Bearer\s+/i,'')||req.headers['x-training-sync-token']||''
+  ensure(token&&presented&&presented.length===token.length&&crypto.timingSafeEqual(Buffer.from(presented),Buffer.from(token)),'同步凭证无效',401)
+}
+async function requestBody(req,limit){
+  const chunks=[]
+  let size=0
+  for await(const chunk of req){
+    size+=chunk.length
+    ensure(size<=limit,'同步分片过大',413)
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks)
+}
+function parseTrainingRange(value){
+  const m=/^bytes (\d+)-(\d+)\/(\d+)$/.exec(value||'')
+  ensure(m,'缺少有效的 Content-Range',400)
+  const start=Number(m[1]),end=Number(m[2]),total=Number(m[3])
+  ensure(Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&Number.isSafeInteger(total)&&start>=0&&end>=start&&end<total&&total>0&&end-start+1<=trainingSyncChunkLimit,'同步分片范围无效',400)
+  return {start,end,total}
+}
 function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live'),config={}}={}){
   const users=demo?demoUsers:config.users
-  if(!demo && !(Array.isArray(users)&&users.length&&users.every(u=>u.id&&u.name&&['admin','employee','hr'].includes(u.role)&&(!u.tokenHash||/^[0-9a-f]{64}$/.test(u.tokenHash)))&&['id','no','openid','tokenHash'].every(k=>{
+  if(!demo && !(Array.isArray(users)&&users.length&&users.every(u=>u.id&&u.name&&['admin','employee','hr'].includes(u.role))&&['id','no','openid'].every(k=>{
     const values=users.map(u=>u[k]).filter(Boolean);return new Set(values).size===values.length
   })))throw Error('请检查正式环境的账号配置')
   const store=createStore(dir,demo),sessions=new Map()
+  const wechatNotifier=require('./wechat-notify.cjs').createWechatNotifier({config,store,demo})
+  // The reviewed template is now released. Upgrade only this exact template and
+  // only when the saved binding is older, so a newer administrator choice stays.
+  if(!demo&&dir==='/data/employee-box/data'){
+    const state=structuredClone(store.get()),cfg=state.launch?.config
+    const current=String(cfg?.shopTemplateVersion||'0.0.0').split('.').map(Number)
+    const released=[1,1,1]
+    const older=cfg?.shopTemplateId==='2021007137615161'&&current.length===3&&
+      current.every(Number.isFinite)&&current.some((part,i)=>part<released[i]&&current.slice(0,i).every((v,j)=>v===released[j]))
+    if(older){cfg.shopTemplateVersion='1.1.1';store.save(state)}
+  }
   const recent=new Map(),screen=require("../modules/hr/screening.cjs")
-  const school=require("./training.cjs").training(path.resolve(dir,"../training"))
+  const sourceTraining=path.resolve(dir,'../training')
+  const trainingDir=demo?sourceTraining:path.join(dir,'training')
+  if(!demo&&trainingDir!==sourceTraining&&fs.existsSync(sourceTraining)&&!fs.existsSync(path.join(trainingDir,'catalog.json'))){
+    fs.mkdirSync(trainingDir,{recursive:true})
+    for(const name of fs.readdirSync(sourceTraining)){
+      if(trainingSyncFile.test(name))fs.copyFileSync(path.join(sourceTraining,name),path.join(trainingDir,name))
+    }
+  }
+  const school=require("./training.cjs").training(trainingDir)
+  const syncToken=trainingSyncToken(config)
+  async function trainingSyncStatus(req){
+    authorizeTrainingSync(req,syncToken)
+    const files={}
+    if(fs.existsSync(trainingDir)){
+      for(const name of fs.readdirSync(trainingDir)){
+        if(!trainingSyncFile.test(name))continue
+        const target=path.join(trainingDir,name)
+        const stat=fs.statSync(target)
+        if(!stat.isFile())continue
+        const hash=crypto.createHash('sha256')
+        for await(const chunk of fs.createReadStream(target))hash.update(chunk)
+        files[name]={bytes:stat.size,sha256:hash.digest('hex')}
+      }
+    }
+    return {files}
+  }
+  async function receiveTrainingChunk(req,name){
+    authorizeTrainingSync(req,syncToken)
+    ensure(req.method==='PUT','同步接口只接受 PUT',405)
+    ensure(trainingSyncFile.test(name),'同步文件名无效',400)
+    const range=parseTrainingRange(req.headers['content-range'])
+    const digest=String(req.headers['x-training-sync-digest']||'').toLowerCase()
+    ensure(/^[a-f0-9]{64}$/.test(digest),'缺少同步文件校验值',400)
+    const body=await requestBody(req,trainingSyncChunkLimit)
+    ensure(body.length===range.end-range.start+1,'同步分片长度不匹配',400)
+    fs.mkdirSync(trainingDir,{recursive:true})
+    const temp=path.join(trainingDir,'.sync-'+name)
+    if(range.start===0)fs.writeFileSync(temp,Buffer.alloc(0),{flag:'w',mode:0o640})
+    else ensure(fs.existsSync(temp),'同步分片缺少起始分片',409)
+    const handle=await fs.promises.open(temp,'r+')
+    try{await handle.write(body,0,body.length,range.start)}finally{await handle.close()}
+    const stat=await fs.promises.stat(temp)
+    ensure(stat.size===range.total||range.end+1<range.total,'同步文件大小异常',409)
+    let complete=false
+    if(range.end+1===range.total){
+      const hash=crypto.createHash('sha256')
+      for await(const chunk of fs.createReadStream(temp))hash.update(chunk)
+      ensure(hash.digest('hex')===digest,'同步文件校验失败',422)
+      await fs.promises.rename(temp,path.join(trainingDir,name))
+      if(name==='catalog.json'||name==='grading.json')school.reload()
+      complete=true
+    }
+    return {name,received:range.end+1,total:range.total,complete}
+  }
   const actors=()=>[...users,...(store.get().accounts||[])]
+  upgradeProviders(store,actors())
+  const verify=require('../modules/verify/service.cjs').createVerify({store,demo,config:config.verification})
   const launch=require('../modules/launch/index.cjs').createLaunch({store,actors,demo})
-  const credentials=token=>typeof token==='string'&&token.length>=32&&token.length<=256&&
-    actors().find(u=>u.tokenHash===crypto.createHash('sha256').update(token).digest('hex')&&access.enabled(store.get(),u))
+  const passwords=require('./passwords.cjs').passwords({store,actors,sessions})
   async function login(b){
     let u
-    if(demo) u=b.token?credentials(b.token):users.find(x=>x.id===(b.demoUser||'admin'))
+    ensure(b.token===undefined,'请使用账号和密码登录',401)
+    if(b.portal==='merchant')ensure(typeof b.username==='string'&&typeof b.password==='string','商户请使用账号密码登录',401)
+    if(b.username!==undefined||b.password!==undefined)u=await passwords.login(b)
+    else if(demo)u=users.find(x=>x.id===(b.demoUser||'admin'))
     else if(b.code){
-      ensure(config.appid&&config.secret,'微信登录未配置',503)
+      ensure(config.appid&&config.secret,'请使用编号或手机号和密码登录',503)
       const params=new URLSearchParams({appid:config.appid,secret:config.secret,js_code:b.code,grant_type:'authorization_code'})
       const answer=await fetch('https://api.weixin.qq.com/sns/jscode2session?'+params,{signal:AbortSignal.timeout(8000)})
       const result=await answer.json()
       ensure(result.openid,'微信登录未成功，请重新进入',401)
-      u=actors().find(x=>x.openid===result.openid)
-      if(!u&&b.token){
-        const candidate=credentials(b.token)
-        ensure(candidate&&!candidate.openid&&candidate.managed,'凭证无效或已绑定',401)
-        const next=structuredClone(store.get())
-        u=next.accounts.find(x=>x.id===candidate.id)
-        u.openid=result.openid
-        store.save(next)
-      }
-    }else if(typeof b.token==='string'&&b.token.length>=32){
-      u=credentials(b.token)
+      u=actors().find(x=>x.openid===result.openid&&x.role!=='merchant')
     }
-    ensure(access.enabled(store.get(),u),'请使用已绑定的微信账号或有效登录凭证',401)
+    ensure(access.enabled(store.get(),u),'请使用编号或手机号和密码登录',401)
     for(const [key,x] of sessions)if(x.exp<Date.now())sessions.delete(key)
     const session=crypto.randomBytes(32).toString('hex')
-    sessions.set(session,{id:u.id,exp:Date.now()+4*3600000})
+    const lifetime=b.client==='miniprogram'&&b.remember===true?30*24*3600000:4*3600000
+    sessions.set(session,{id:u.id,exp:Date.now()+lifetime})
     return {session,demo}
   }
   async function api(req,res,route){
@@ -75,13 +162,37 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     const actor=actors().find(u=>u.id===auth.id)
     ensure(access.enabled(store.get(),actor),'账号已停用',401)
     const user=access.identity(store.get(),actor)
+    const setup=!demo&&setupFor(store.get(),actor)
+    if(setup){
+      if(route==='home')return {demo,setup,user:{role:'provider',username:setup==='activate'?'':user.username,phone:setup==='register'?user.phone:''}}
+      ensure(route==='access/password'&&(!b.id||b.id===user.id),'请先在服务商网页完善登录信息',403)
+    }
+    if(route==='access/password')return passwords.change(user,b,token)
+    if(user.role==='merchant')allow(route==='home'||route.startsWith(user.business+'/'))
+    if(route==='access/merchant'&&!b.id)return passwords.provision(user,b,token)
     if(route.startsWith('launch/'))return launch.handle(user,route.slice(7),b)
     const {id,no}=user
-    const ctx={demo,users:actors(),changed:false,allowSearch(){
+    const ctx={demo,users:actors(),wechat:wechatNotifier,changed:false,allowSearch(){
       const times=(recent.get(id)||[]).filter(t=>Date.now()-t<60000)
       ensure(times.length<8,'查询频率过高，请稍后再试',429)
       recent.set(id,[...times,Date.now()])
     }}
+    let temporaryPassword
+    if(['issue','access/reset','access/enable'].includes(route)){
+      access.checkAccess(store.get(),user,route,b)
+      const target=ctx.users.find(x=>x.id===b.id)
+      if(route==='issue'||target?.managed&&target.role!=='merchant'){
+        const old=entryFor(store.get(),b.id)
+        const phone=route==='issue'?b.phone:old?.phone||b.phone
+        const manager=route==='issue'?b.role==='manager':target.role==='manager'
+        if(manager)temporaryPassword=crypto.randomBytes(15).toString('base64url')
+        ctx.initial=await passwords.initial({phone},temporaryPassword)
+        ensure(sessions.get(token)===auth&&auth.exp>Date.now(),'登录已过期，请重新登录',401)
+        const latest=entryFor(store.get(),b.id)
+        ensure(old?.hash===latest?.hash&&old?.phone===latest?.phone,'账号已更新，请刷新后重试',409)
+        ctx.users=actors()
+      }
+    }
     const state=structuredClone(store.get())
     const staffId=no&&state.hr.staff.find(x=>x.no===no)?.id
     if(route.startsWith('training/')){
@@ -96,13 +207,18 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     }
     if(route.startsWith('verify/')){
       allow(user.grants.verify>0&&!state.disabled.includes('verify'))
-      const answer=await require('../modules/verify/index.cjs').handle(state,user,route.slice(7),b,config.verification)
-      ensure(sessions.get(token)===auth&&auth.exp>Date.now(),'账号权限已变更，请重新登录',401)
-      allow(!store.get().disabled.includes('verify'))
+      const check=()=>{
+        ensure(sessions.get(token)===auth&&auth.exp>Date.now(),'账号权限已变更，请重新登录',401)
+        allow(!store.get().disabled.includes('verify'))
+      }
+      const answer=await verify(user,route.slice(7),b,check)
+      check()
       return answer
     }
     const result=dispatch(state,{...user,staffId},route,b,ctx)
     if(ctx.changed)store.save(state)
+    // 微信订阅消息是异步发送。先把站内消息和发送队列落盘，再由后台重试队列处理。
+    if(ctx.wechat)ctx.wechat.processSoon()
     if(ctx.query){
       const q=ctx.query
       await screen.complete(store,q.id,q.card,q.key)
@@ -116,6 +232,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       const revoked=new Set(ctx.revoke)
       for(const [k,s] of sessions)if(revoked.has(s.id))sessions.delete(k)
     }
+    if(temporaryPassword&&result.username)return {...result,temporaryPassword}
     return result
   }
   const server=http.createServer(async(req,res)=>{
@@ -125,7 +242,13 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       res.end(body)
     }
     try{
-      if(demo)allow(/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host||''))
+      if(demo){
+        const host=String(req.headers.host||'')
+        const localOnly=/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)
+        const lanDemo=process.env.TOOLBOX_DEMO_LAN==='1'&&/^(10|192\.168)\.\d{1,3}\.\d{1,3}(?::\d+)?$/.test(host)
+        const publicDemo=process.env.TOOLBOX_DEMO_PUBLIC==='1'&&/^[a-z0-9-]+\.app\.lhr\.life(?::\d+)?$/i.test(host)
+        allow(localOnly||lanDemo||publicDemo)
+      }
       const url=new URL(req.url,'http://localhost')
       if(req.method==='GET'&&url.pathname==='/alipay/callback'){
         const ok=await launch.callback(url.searchParams)
@@ -135,11 +258,23 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       const origin=req.headers.origin
       if(origin)allow(origin==='http://'+req.headers.host&&demo||origin==='https://'+req.headers.host)
       const uri=url.pathname
-      if(uri.startsWith('/api/'))return send(200,JSON.stringify(await api(req,res,uri.slice(5))))
+      if(uri==='/internal/training-sync/status'&&req.method==='GET')return send(200,JSON.stringify(await trainingSyncStatus(req)))
+      if(uri.startsWith('/internal/training-sync/')){
+        const name=decodeURIComponent(uri.slice('/internal/training-sync/'.length))
+        return send(200,JSON.stringify(await receiveTrainingChunk(req,name)))
+      }
+      if(uri.startsWith('/api/')){
+        const result=await api(req,res,uri.slice(5))
+        if(uri.startsWith('/api/verify/')&&Buffer.isBuffer(result?.csv)){
+          res.setHeader('Content-Disposition','attachment; filename="verification.csv"')
+          return send(200,result.csv,'text/csv; charset=utf-8')
+        }
+        return send(200,JSON.stringify(result))
+      }
       if(uri.startsWith('/study/')&&['GET','HEAD'].includes(req.method))return school.media(req,res,uri,sessions)
       const target=uri==='/'?'/index.html':uri
       const file=path.resolve(web,'.'+target)
-      const type=mime[path.extname(file)]
+      const type=['/shop/shops.jpg','/shop/devices.jpg','/shop/services.jpg'].includes(target)?'image/jpeg':target==='/assets/alipay-shop.zip'?'application/zip':mime[path.extname(file)]
       ensure(['GET','HEAD'].includes(req.method)&&file.startsWith(web+path.sep)&&type&&fs.existsSync(file)&&fs.statSync(file).isFile(),'找不到页面',404)
       send(200,fs.readFileSync(file),type)
     }catch(e){

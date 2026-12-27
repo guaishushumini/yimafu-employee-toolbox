@@ -70,3 +70,4 @@
 .execSelect .actions{gap:15px;margin:9px 0}
 .execSelect small{font-size:12px;line-height:1.5;color:#536982}
 .reportBlock a.btn{text-decoration:none;font-size:13px;min-height:35px;height:auto}
+.evidence-panel{padding:16px 20px;margin:14px 0}.evidence-panel h3{font-size:15px;margin:0}.evidence-panel .row>small{color:var(--muted)}.evidence-row{display:grid;grid-template-columns:minmax(160px,1fr) auto auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--border)}.evidence-row:first-of-type{margin-top:10px}.evidence-row b{display:block}.evidence-row small{display:block;color:var(--muted);font-size:12px;margin-top:4px}.evidence-row .actions{gap:5px}.evidence-row .link{font-size:12px}@media(max-width:700px){.evidence-row{grid-template-columns:1fr}.evidence-row .actions{justify-content:flex-start}}

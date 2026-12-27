@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>培训内容工作台</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="/assets/brand.svg" alt="易码付百宝箱"><div><h1>易码付百宝箱 · 培训工作台</h1><p>按正式网站培训中心管理课程视频、封面、目录和月度活动</p></div></div>
+    <div class="toolbar"><button id="refresh">刷新</button><button id="preflight">检查内容</button><button id="package">生成同步包</button><button class="primary" id="sync">同步到服务器</button></div>
+  </header>
+  <main>
+    <section class="statusbar">
+      <div><b id="count">—</b><span>节课程</span></div>
+      <div><b id="groups">—</b><span>个专题</span></div>
+      <div><b id="duration">—</b><span>总时长</span></div>
+      <div><b id="resources">—</b><span>考试 / 资料</span></div>
+      <div><b id="preflightStatus">—</b><span>内容检查</span></div>
+      <div><b id="lastSync">本地优先</b><span>同步状态</span></div>
+      <label class="switch"><input id="autoSync" type="checkbox"><span>保存后自动同步</span></label>
+    </section>
+    <section class="layout">
+      <aside class="listpanel">
+        <div class="listhead"><input id="search" placeholder="搜索课程或专题"><button id="add">新增课程</button></div>
+        <div id="courses"></div>
+      </aside>
+      <section class="editor" id="editor"><div class="empty">从左侧选择课程，或新增一节课程</div></section>
+    </section>
+  </main>
+  <div id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

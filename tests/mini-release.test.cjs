@@ -1,0 +1,185 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path')
+const {once}=require('node:events')
+const {createServer}=require('../server/start.cjs')
+const {initAdmin}=require('../scripts/init-admin.cjs')
+const dir=process.env.WX_PACKAGE||path.join(__dirname,'../miniprogram')
+const base='https://yg.payymf.com/api/'
+const event=value=>({detail:{value}})
+const tap=dataset=>({currentTarget:{dataset}})
+const specs={},events=[]
+global.wx={
+ getDeviceInfo:()=>({platform:'ios'}),stopPullDownRefresh(){},pageScrollTo(){},
+ showToast({title}){events.push(title)},reLaunch({url}){events.push(url)},
+ navigateTo({url}){events.push(url)}
+}
+global.App=spec=>{specs.app=spec}
+require(path.join(dir,'app.js'))
+const api=require(path.join(dir,'api.js'))
+const config=require(path.join(dir,'app.json'))
+for(const name of [...config.pages,...config.subPackages.flatMap(m=>m.pages.map(p=>m.root+'/'+p))]){
+ global.Page=spec=>{specs[name]=spec}
+ require(path.join(dir,name+'.js'))
+ const wxml=fs.readFileSync(path.join(dir,name+'.wxml'),'utf8')
+ for(const m of wxml.matchAll(/(?:catch|bind)\w+="([a-zA-Z]+)"/g))assert.equal(typeof specs[name][m[1]],'function',name+' '+m[1])
+}
+async function open(name){
+ const spec=specs[name+'/index']
+ const page={...spec,data:structuredClone(spec.data),setData(data){Object.assign(this.data,data)}}
+ page.onLoad({});await page.onShow()
+ return page
+}
+test('正式模式从空会话开始，独立验证编号登录、首次修改密码、撤销会话和已过期返回',async t=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'mini-provider-'))
+ const admin={id:'top',name:'测试管理员',role:'admin'}
+ const password='only-for-unit-tests'
+ await initAdmin(tmp,admin,{username:'testadmin',phone:'13800000201',password})
+ const server=createServer({dir:tmp,demo:false,config:{users:[admin]}})
+ server.listen(0,'127.0.0.1');await once(server,'listening')
+ t.after(()=>{server.close();fs.rmSync(tmp,{recursive:true,force:true});api.clear()})
+ const routes=[]
+ let token
+ const request=async(route,data={},authorization=token)=>fetch('http://127.0.0.1:'+server.address().port+'/api/'+route,{
+   method:'POST',headers:{'Content-Type':'application/json',authorization:authorization||''},body:JSON.stringify(data)})
+ wx.request=async o=>{
+   assert(o.url.startsWith(base))
+   const route=o.url.slice(base.length)
+   routes.push(route)
+   if(route==='session'){assert.equal(o.data.portal,'provider');assert(!o.header.Authorization)}
+   if(route==='home')token=o.header.Authorization
+   const response=await request(route,o.data,o.header.Authorization||'')
+   o.success({statusCode:response.status,data:await response.json()})
+ }
+ assert(!api.local)
+ const login=await open('pages/home')
+ assert(login.data.signIn&&!login.data.error)
+ await open('pages/create')
+ assert.equal(events.at(-1),'/pages/home/index')
+ assert.deepEqual(routes,[])
+ await login.bind(event({username:'',password:''}))
+ assert(login.data.notice&&!routes.length)
+ await login.bind(event({username:'testadmin',password:'invalid-login'}))
+ assert(login.data.signIn&&login.data.notice)
+ await login.bind(event({username:' testadmin ',password}))
+ assert.equal(login.data.home.user.role,'admin')
+ assert(!JSON.stringify(login.data).includes(password))
+ const phone='13900000205'
+ const issue=await request('issue',{name:'测试员工',username:'FWS909',phone,independent:true,grants:{verify:1}})
+ assert.equal(issue.status,200)
+ const me=await open('pages/me')
+ await me.exit()
+ assert.equal(routes.at(-1),'logout')
+ assert.equal((await request('home')).status,401)
+ const initial=await open('pages/home')
+ await initial.bind(event({username:phone,password:'a'+phone}))
+ assert.equal(initial.data.setup,'activate')
+ await initial.bind(event({password,repeat:'different'}))
+ assert(initial.data.notice&&!routes.includes('access/password'))
+ await initial.bind(event({password,repeat:password}))
+ assert.equal(initial.data.setup,'')
+ assert.deepEqual(initial.data.catalog.map(x=>x.id),['wechat','verify'])
+ assert(!initial.data.showTasks)
+ const center=await open('pages/create')
+ assert(!center.data.canCreate)
+ assert.equal(center.data.matches.length,2)
+ center.search(event('人事'))
+ assert.equal(center.data.matches.length,0)
+ center.search(event('核验'))
+ center.open(tap({id:'verify'}))
+ assert.equal(events.at(-1),'/modules/verify/index/index')
+ await request('logout')
+ await center.retry()
+ assert(!api.ready()&&!center.data.catalog.length&&!center.data.matches.length)
+ assert.equal(events.at(-1),'/pages/home/index')
+})
+test('代理开户先校验授权及确认，限制上送字段，查询角色看不到管理页',async t=>{
+ api.clear()
+ t.after(()=>api.clear())
+ let permission=false,confirm=false,submissions=0
+ wx.showModal=o=>o.success({confirm})
+ wx.request=o=>{
+   const route=o.url.slice(base.length)
+   let data
+   if(route==='session')data={session:'local-test'}
+   else if(route==='verify/stats')data={status:'unbound',manager:false,admin:false}
+   else if(route==='home')data={user:{role:'agent',canOpenVerify:permission},grants:{verify:1},demo:false}
+   else if(route==='verify/openMerchant'){
+     assert.deepEqual(Object.keys(o.data).sort(),['agree','contact','name','phone'])
+     submissions++
+     data={shopId:'123'}
+   }else assert.fail('unexpected route')
+   o.success({statusCode:200,data})
+ }
+ await api.login({username:'test',password:'unittest'})
+ const p=await open('modules/verify/index')
+ const form=event({name:'虚构门店',phone:'13900000111',contact:'',agree:['ok'],sn:'ignore',agentId:'ignore'})
+ p.begin();assert(!p.data.opening)
+ permission=true
+ await p.retry()
+ assert.equal(p.data.tabs.length,1)
+ p.begin();assert(p.data.opening)
+ await p.submit(event({...form.detail.value,agree:[]}))
+ assert(p.data.problem)
+ await p.submit(form)
+ assert.equal(submissions,0)
+ confirm=true
+ await Promise.all([p.submit(form),p.submit(form)])
+ assert.equal(submissions,1)
+ assert(!p.data.opening)
+ p.onUnload()
+})
+test('最高管理员可在小程序核验通新增商户并可选绑机和会员卡',async t=>{
+ api.clear()
+ t.after(()=>api.clear())
+ const calls=[]
+ wx.showModal=o=>o.success({confirm:true})
+ wx.request=o=>{
+   const route=o.url.slice(base.length)
+   calls.push({route,data:o.data})
+   if(route==='session')return o.success({statusCode:200,data:{session:'admin-mini'}})
+   if(route==='home')return o.success({statusCode:200,data:{user:{role:'admin',name:'最高管理员'},grants:{verify:2},demo:false}})
+   if(route==='verify/stats')return o.success({statusCode:200,data:{status:'live',admin:true,manager:true,scopes:['merchants.read','merchants.write','devices.bind'],choices:[],shop:'',data:{today:{total:0,pass:0,deny:0,error:0,issued:0},devices:{online:0,total:0},cards:0,members:0,shops:0,days:[]}}})
+   if(route==='verify/create'){
+     assert.deepEqual(o.data,{external:'star-bar',name:'星遇酒吧',phone:'15617677756',contact:'陈生',min_age:18,card_enabled:true,sns:['MGDF6EQ022AJHKTGA6D'],agree:true})
+     return o.success({statusCode:200,data:{ok:true,created:true}})
+   }
+   assert.fail('unexpected route '+route)
+ }
+ await api.login({username:'admin',password:'not-used'})
+ const page=await open('modules/verify/index')
+ assert.equal(page.data.canManage,true)
+ page.begin();assert.equal(page.data.openMode,'admin')
+ await page.submit(event({external:'star-bar',name:'星遇酒吧',phone:'15617677756',contact:'陈生',min_age:'18',sn:'MGDF6EQ022AJHKTGA6D',card_enabled:['yes'],agree:['ok']}))
+ assert.equal(calls.filter(x=>x.route==='verify/create').length,1)
+ assert.equal(page.data.opening,false)
+ page.onUnload()
+})
+test('百宝箱商户独立入口、后台超时回收、旧请求不能清空新会话',async t=>{
+ api.clear()
+ t.after(()=>api.clear())
+ const routes=[]
+ let late
+ wx.request=o=>{
+   const route=o.url.slice(base.length)
+   routes.push(route)
+   if(route==='pending'){late=o;return}
+   if(route==='session')assert.equal(o.data.portal,'merchant')
+   const home={user:{role:'merchant',name:'测试'},grants:{verify:1},tasks:[],catalog:[{id:'verify',native:true,route:'/modules/verify/index/index'}]}
+   o.success({statusCode:200,data:route==='session'?{session:'demo'+routes.length}:home})
+ }
+ const page=await open('pages/home')
+ page.portal(tap({type:'merchant'}))
+ await page.bind(event({username:'shop',password:'example'}))
+ assert.equal(page.data.home.user.role,'merchant')
+ const pending=api.api('pending')
+ await api.logout()
+ await api.login({username:'shop',password:'example',portal:'merchant'})
+ late.success({statusCode:401,data:{error:'旧凭证过期'}})
+ await assert.rejects(pending,e=>e.status===0)
+ assert(api.ready())
+ specs.app.hiddenAt=Date.now()-16*60*1000
+ specs.app.onShow()
+ assert(!api.ready())
+ assert.equal(routes.at(-1),'logout')
+})

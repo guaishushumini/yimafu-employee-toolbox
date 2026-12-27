@@ -1,10 +1,14 @@
 const {ensure,allow,find,field,uid,pick}=require('./common.cjs')
 const access=require('./access.cjs')
+const {battles,companyScreen}=require('./battles.cjs')
 const hr=require('../modules/hr/index.cjs')
 const {stamp,day}=require('../modules/hr/matching.cjs')
 const native=require('../miniprogram/catalog.json')
+const feedback=require('../modules/feedback/index.cjs')
+const wechat=require('../modules/wechat/index.cjs')
+const notifications=require('./notifications.cjs')
 function initial(demo){
-  return {hr:require('../modules/hr/seed.cjs')(demo),logs:[],modules:[],disabled:[]}
+  return {hr:require('../modules/hr/seed.cjs')(demo),feedback:feedback.seed(),notifications:notifications.seed(),logs:[],modules:[],disabled:[],layouts:{}}
 }
 const admin=user=>user.role==='admin'
 function dispatch(state,user,route,b,context){
@@ -16,24 +20,73 @@ function dispatch(state,user,route,b,context){
   }
   const g=user.grants||access.defaults(user.role)
   const moduleManager=g.modules===2
+  if(route.startsWith('feedback/')){
+    allow(!state.disabled.includes('feedback'))
+    const op=route.slice(9)
+    if(['list','detail','people','messages','read','create','comment','react','report','claimReward'].includes(op))return feedback.handle(state,user,op,b,context)
+    allow(['admin','manager','hr'].includes(user.role))
+    return feedback.handle(state,user,op,b,context)
+  }
+  if(route.startsWith('wechat/')){
+    return wechat.handle(state,user,route.slice(7),b,context)
+  }
+  if(route.startsWith('notifications/')){
+    const op=route.slice(14)
+    allow(op==='list'||op==='read'||['admin','manager'].includes(user.role))
+    return notifications.handle(state,user,op,b,context)
+  }
   if(route.startsWith('battle/')){
     allow(g.battle>0)
-    return require('./battles.cjs').battles(state,user,route.slice(7),b,log)
+    if(route==='battle/setScreen'||route==='battle/screen')allow(!demo)
+    return battles(state,user,route.slice(7),b,log)
   }
   const built=native.map(m=>({...m,active:!state.disabled.includes(m.id),native:true}))
   const live=(g.modules?state.modules:[]).filter(m=>m.live&&m.active).map(m=>({...m.live,active:true,id:m.id,owner:m.owner,version:m.version}))
   const hrOn=!!g.hr&&!state.disabled.includes('hr')
+  const catalogFor=()=>{
+    const visible=built.filter(m=>m.active&&(m.id!=='feedback'||user.staffId||g.hr>0||['admin','manager','hr'].includes(user.role))&&(m.id!=='training'||(!demo&&user.role!=='agent'))&&
+      (user.role==='merchant'?m.id===user.business&&g[m.id]>0:(g[m.id]??!user.agencyId)))
+    const training=visible.filter(m=>m.id==='training')
+    return [...visible.filter(m=>m.id!=='training'),...live,...training]
+  }
+  const layoutFor=()=>{
+    const saved=state.layouts?.[user.id]
+    return {order:Array.isArray(saved?.order)?saved.order:[],columns:saved?.version>=2&&saved?.columns===2?2:3,version:2}
+  }
+  if(route==='layout/get')return layoutFor()
+  if(route==='layout/save'){
+    const catalog=catalogFor(),ids=new Set(catalog.map(m=>m.id))
+    ensure(Array.isArray(b.order)&&b.order.length<=catalog.length,'布局顺序无效')
+    const order=[]
+    for(const id of b.order){
+      ensure(typeof id==='string'&&ids.has(id),'布局包含不可用应用')
+      if(!order.includes(id))order.push(id)
+    }
+    for(const m of catalog)if(!order.includes(m.id))order.push(m.id)
+    ensure(b.columns===2||b.columns===3,'布局列数无效')
+    state.layouts??={}
+    state.layouts[user.id]={order,columns:b.columns,version:2}
+    context.changed=true
+    return state.layouts[user.id]
+  }
   if(route==='home'){
     const tasks=hrOn?hr.mine(state.hr,user):[]
-    const visible=built.filter(m=>m.active&&(g[m.id]??!user.agencyId))
-    return {demo,user,grants:g,canHR:hr.authorized(user)&&hrOn,today:day(),tasks,
-      catalog:[...visible,...live],
-      built:admin(user)?built:visible,
+    // 培训中心面向员工端。代理商仍可通过已授予的培训接口完成阅卷和进度管理，
+    // 但不把员工学习入口混入代理商的业务模块列表。吐槽大会在演示环境也保持可见，
+    // 方便直接在微信体验版查看匿名评论和口令红包流程。
+    const catalog=catalogFor()
+    const messageCount=(state.feedback?.messages||[]).filter(x=>x.userId===user.id&&!x.readAt).length
+    const notificationCount=(state.notifications?.items||[]).filter(x=>!x.archived&&(!x.expiresAt||Date.parse(x.expiresAt)>=Date.now())&&(x.audience==='all'||(x.audience==='staff'&&user.role!=='merchant')||(x.audience==='hr'&&['admin','manager','hr'].includes(user.role)))&&!state.notifications?.reads?.[user.id]?.[x.id]).length
+    return {demo,user,grants:g,canHR:hr.authorized(user)&&hrOn,today:day(),tasks,messageCount,notificationCount,
+      hasBattleScreen:!demo&&g.battle>0&&companyScreen(state,user),
+      catalog,
+      layout:layoutFor(),
+      built:admin(user)?built:catalog.filter(m=>m.native),
       modules:g.modules?state.modules.filter(m=>moduleManager||m.ownerId===user.id):[],
-      demoUsers:demo?users.filter(x=>!x.managed).map(({id,name,role})=>({id,name,role})):[]}
+      demoUsers:demo&&user.role!=='merchant'?users.filter(x=>!x.managed).map(({id,name,role})=>({id,name,role})):[]}
   }
   if(route.startsWith('hr/')){
-    allow(hrOn&&(g.hr===2||['mine','respond'].includes(route.slice(3))))
+    allow(hrOn&&(g.hr===2||['mine','respond','taskAttachment'].includes(route.slice(3))))
     return hr.handle(state.hr,user,route.slice(3),b,log,context)
   }
   if(route==='logs'){
@@ -83,8 +136,8 @@ function dispatch(state,user,route,b,context){
     log((b.active?'启用':'下架')+'模块',b.id)
     return {}
   }
+  if(['accounts','issue','disable'].includes(route)||route.startsWith('access/'))return access.accounts(state,user,route,b,context,log)
   allow(admin(user))
-  if(['accounts','issue','disable'].includes(route)||route.startsWith('access/'))return access.accounts(state,route,b,context,log)
   ensure(false,'无此功能',404)
 }
 module.exports={initial,dispatch}

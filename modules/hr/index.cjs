@@ -14,9 +14,9 @@ const options={
 const status=r=>r.invalid?'需重新核验':screen.waiting(r.batch)?'查询中':r.review?.outcome||(r.batch?[r.batch.notice,r.batch.vendor].some(a=>['empty','list','data'].includes(a.status))||r.hits.length||r.manual.length?'待复核':'待补充资料':r.hits.length||r.manual.length?'待复核':r.scope?'未匹配':'待补充资料')
 const taskState=t=>['已复核','已撤回','已取消'].includes(t.state)?t.state:t.expiry<day()?'授权已到期':t.state
 const closed=t=>['已复核','已撤回','已取消','授权已到期'].includes(taskState(t))
-const employeeTask=t=>({id:t.id,scope:t.scope,purpose:t.purpose,start:t.start,expiry:t.expiry,state:taskState(t),time:t.time,by:t.by,version:t.version,feedback:t.feedback,reply:t.reply,closed:closed(t)})
+const employeeTask=t=>({id:t.id,scope:t.scope,purpose:t.purpose,start:t.start,expiry:t.expiry,state:taskState(t),time:t.time,by:t.by,version:t.version,feedback:t.feedback,reply:t.reply,recordId:t.recordId,autoCheck:!!t.autoCheck,autoArchive:t.autoArchive,attachments:(t.attachments||[]).map(({file,...x})=>({...x,attached:!!file})),closed:closed(t)})
 const mine=(hr,user)=>hr.tasks.filter(t=>user.staffId && t.staffId===user.staffId).map(employeeTask)
-const authorized=user=>['admin','hr'].includes(user.role)
+const authorized=user=>['admin','hr'].includes(user.role)||user.role==='manager'&&user.grants?.hr===2
 function dashboard(hr) {
   const lib=new Map(hr.lib.map(x=>[x.id,x]))
   const staff=hr.staff.map(({card,...s})=>({...s,masked:maskCard(card),hasCard:!!card}))
@@ -72,6 +72,25 @@ function handle(hr,user,op,b,log,ctx={}) {
     if(challenge)t.feedback=field(b.feedback,180)
     t.time=time
     log('员工反馈 · '+t.state,t.id)
+    return employeeTask(t)
+  }
+  if(op==='taskAttachment'){
+    const t=find(hr.tasks,b.id)
+    allow(t.staffId===user.staffId||authorized(user))
+    ensure(!closed(t),'任务已结束，无法上传材料')
+    const channel=pick(b.channel,[...options.channels,'个人征信'])
+    const file=attach(b.file)
+    const note=field(b.note,180,true)
+    const item={id:uid(),channel,note,date:day(),time,by,file}
+    t.attachments??=[]
+    t.attachments.unshift(item)
+    if(t.recordId){
+      const r=find(hr.records,t.recordId)
+      r.manual.unshift({id:item.id,channel,date:item.date,by,result:'待复核',note,file,time})
+      r.review=null;r.version++
+    }
+    t.time=time
+    log('上传核验材料 · '+channel,t.id)
     return employeeTask(t)
   }
   allow(authorized(user))
@@ -147,7 +166,18 @@ function handle(hr,user,op,b,log,ctx={}) {
     ensure(!hr.tasks.some(t=>t.staffId===s.id&&!closed(t)),'此员工已有进行中的任务')
     const start=validDate(b.start),expiry=validDate(b.expiry,true)
     ensure(expiry>=day(),'授权已过期')
-    const t={id:uid(),staffId:s.id,recordId:b.recordId||'',scope:pick(b.scope,options.scopes),purpose:field(b.purpose),proof:field(b.proof,60),start,expiry,state:'待本人办理',time,by,version:1}
+    const scope=pick(b.scope,[...options.scopes,'全部可查项'])
+    let recordId=b.recordId||''
+    let autoArchive=''
+    if(scope==='全部可查项'){
+      const hits=matchRecords(hr.lib,s.name,s.card)
+      const record={id:uid(),staffId:s.id,name:s.name,masked:maskCard(s.card),time,scope:hr.lib.length,hits,manual:[],review:null,by,version:1,autoCheck:true,autoArchive:'已回传员工档案',autoChannels:options.channels}
+      hr.records.unshift(record)
+      recordId=record.id
+      autoArchive=record.autoArchive
+      log('全量核验并回传员工档案',record.id)
+    }
+    const t={id:uid(),staffId:s.id,recordId,scope,purpose:field(b.purpose),proof:field(b.proof,60),start,expiry,state:'待本人办理',time,by,version:1,autoCheck:scope==='全部可查项',autoArchive}
     hr.tasks.unshift(t)
     log('发起征信自查',t.id)
     return {id:t.id}

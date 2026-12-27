@@ -1,22 +1,107 @@
-const {page,api,tip,login}=require('../../api')
+const {page,api,ready,login,tip}=require('../../api')
+const {apps,open}=require('../../apps')
+function ordered(list,layout){
+  const order=Array.isArray(layout?.order)?layout.order:[]
+  const byId=new Map(list.map(item=>[item.id,item]))
+  const result=order.map(id=>byId.get(id)).filter(Boolean)
+  for(const item of list)if(!result.includes(item))result.push(item)
+  return result
+}
 page({
-  data:{home:null,tasks:[],count:0,busy:false},
+  public:true,
+  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),setup:'',notice:'',wukongOpen:false,wukongQuote:'曾经有一份真诚的爱情放在我面前。',wukongMessages:[]},
   async refresh(){
-    const home=await api('home')
+    if(!ready()){
+      this.setData({home:null,catalog:[],tasks:[],count:0,setup:'',signIn:true})
+      return
+    }
+    this.setData({signIn:false})
+    const home=await api('home',{},true)
+    if(home.setup){
+      this.setData({home:null,setup:home.setup,phone:home.user.phone||'',catalog:[],tasks:[]})
+      return
+    }
+    const catalog=ordered(apps(home),home.layout)
     const tasks=home.tasks.filter(t=>!t.closed)
-    this.setData({home,tasks:tasks.slice(0,3),count:tasks.length})
+    const quotes=['曾经有一份真诚的爱情放在我面前。','如果上天能够给我一个再来一次的机会。','我希望是：一万年。','我猜中了开头，却猜不中这结局。']
+    this.setData({home:{user:{name:home.user.name,role:home.user.role},demo:home.demo},setup:'',catalog,messageCount:home.messageCount||0,
+      columns:home.layout?.columns===2?2:3,
+      showTasks:!!home.grants.hr,tasks:tasks.slice(0,3),count:tasks.length,wukongQuote:quotes[new Date().getDate()%quotes.length]})
   },
-  open(e){
-    const m=this.data.home.catalog.find(x=>x.id===e.currentTarget.dataset.id)
-    const url=m.native?m.route:'/pages/module/index?id='+m.id
-    wx.navigateTo({url,fail:()=>tip('请更新小程序后再试')})
+  open,
+  toggleLayout(){
+    if(!this.data.layoutBusy)this.setData({layoutEditing:!this.data.layoutEditing})
+  },
+  async saveLayout(order,columns=this.data.columns){
+    if(this.data.layoutBusy)return
+    this.setData({layoutBusy:true})
+    try{
+      await api('layout/save',{order:order,columns})
+      const byId=new Map(this.data.catalog.map(item=>[item.id,item]))
+      const catalog=order.map(id=>byId.get(id)).filter(Boolean)
+      this.setData({catalog,columns,layoutEditing:false})
+      tip('布局已保存')
+    }catch(err){tip(err)}finally{this.setData({layoutBusy:false})}
+  },
+  move(e){
+    if(this.data.layoutBusy)return
+    const index=Number(e.currentTarget.dataset.index),delta=Number(e.currentTarget.dataset.delta),order=this.data.catalog.map(item=>item.id),target=index+delta
+    if(!Number.isInteger(index)||!Number.isInteger(target)||target<0||target>=order.length)return
+    ;[order[index],order[target]]=[order[target],order[index]]
+    this.saveLayout(order)
+  },
+  columns(e){
+    if(this.data.layoutBusy)return
+    const columns=Number(e.currentTarget.dataset.columns)
+    if(columns===2||columns===3)this.saveLayout(this.data.catalog.map(item=>item.id),columns)
+  },
+  openWukong(){this.setData({wukongOpen:true})},
+  closeWukong(){this.setData({wukongOpen:false})},
+  stopTap(){},
+  refreshWukong(){
+    const quotes=['曾经有一份真诚的爱情放在我面前。','如果上天能够给我一个再来一次的机会。','我希望是：一万年。','我猜中了开头，却猜不中这结局。']
+    const index=(quotes.indexOf(this.data.wukongQuote)+1)%quotes.length
+    this.setData({wukongQuote:quotes[index]})
+  },
+  sendWukong(e){
+    const text=(e.detail.value.message||'').trim()
+    if(!text)return
+    const messages=this.data.wukongMessages.concat([{mine:true,text},{mine:false,text:'我听到了。先给自己一点空间，再决定下一步。'}])
+    this.setData({wukongMessages:messages})
+  },
+  promptWukong(e){
+    const topic=e.currentTarget.dataset.prompt
+    const reply=topic==='紫霞仙子'?'紫霞仙子既浪漫又勇敢。她相信自己的选择，也愿意为选择承担后果。我们可以聊她的爱情、自由，或者那份带着遗憾的坚持。':'可以。大话西游借至尊宝和紫霞仙子的相遇，讲一个人从逃避到承担。月光宝盒、紫青宝剑和爱情交织在一起，最后留下的是错过、选择和成长。'
+    this.setData({wukongMessages:this.data.wukongMessages.concat([{mine:true,text:topic},{mine:false,text:reply}])})
+  },
+  portal(e){
+    if(!this.data.busy)this.setData({merchant:e.currentTarget.dataset.type==='merchant',notice:''})
   },
   async bind(e){
     if(this.data.busy)return
-    this.setData({busy:true})
+    this.setData({busy:true,notice:''})
     try{
-      await login(e.detail.value.token.trim())
+      const b=e.detail.value,mode=this.data.setup
+      if(mode){
+        const args={}
+        if(mode!=='activate'){
+          args.phone=(b.phone||'').trim()
+          if(!/^1[3-9]\d{9}$/.test(args.phone))throw Error('请填写有效的 11 位手机号')
+        }
+        if(mode!=='phone'||b.password||b.current||b.repeat){
+          if(mode==='phone'){
+            if(!b.current)throw Error('请先填写当前密码')
+            args.current=b.current
+          }
+          if(!b.password||b.password.trim().length<10)throw Error('新密码至少需要 10 个字符')
+          if(b.password!==b.repeat)throw Error('两次输入的新密码不一致')
+          args.password=b.password
+        }
+        await api('access/password',args)
+        this.setData({setup:'',phone:''})
+        tip('账号设置已保存')
+      }else await login({...b,portal:this.data.merchant?'merchant':'provider'})
       await this.retry()
-    }catch(err){tip(err)}finally{this.setData({busy:false})}
+    }catch(err){this.setData({notice:err.message})}finally{this.setData({busy:false})}
   }
 })

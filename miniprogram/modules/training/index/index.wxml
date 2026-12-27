@@ -1,0 +1,49 @@
+<view class="wrap">
+  <view wx:if="{{error}}" class="error" bindtap="backHome">{{error}} · 返回首页</view>
+  <block wx:elif="{{school}}">
+    <view class="trainingHero">
+      <view class="heroKicker">易码付学习中心</view>
+      <view class="heroTitle">培训中心</view>
+      <view class="heroSub">课程视频、学习资料和考试进度集中管理</view>
+      <view class="progressRow"><text>我的学习进度</text><text>{{school.me.done.length}} / {{school.courses.length}} 节 · {{school.me.progressPercent}}%</text></view>
+      <view class="progressTrack"><view class="progressValue" style="width:{{school.me.progressPercent}}%;"></view></view>
+    </view>
+    <view class="tabBar">
+      <view class="tab {{tab==='courses'?'active':''}}" data-tab="courses" bindtap="switchTab">课程学习</view>
+      <view class="tab {{tab==='resources'?'active':''}}" data-tab="resources" bindtap="switchTab">学习资料</view>
+      <view class="tab {{tab==='exams'?'active':''}}" data-tab="exams" bindtap="switchTab">考试概览</view>
+    </view>
+    <block wx:if="{{tab==='courses'}}">
+      <view class="card selectedCourse" wx:if="{{selected}}">
+        <view class="courseMeta">第 {{selected.n}} 课 · {{school.groups[selected.g]}} · {{selected.length}}</view>
+        <view class="title">{{selected.title}}</view>
+        <view class="sub">{{selected.variant}}</view>
+        <view class="info">{{selected.summary}}</view>
+        <video wx:if="{{video}}" class="video" src="{{video}}" controls show-center-play-btn enable-progress-gesture bindtimeupdate="timeUpdate" bindended="ended"></video>
+        <button wx:else class="primary" bindtap="play" loading="{{videoLoading}}" disabled="{{videoLoading}}">{{videoLoading?'正在加载课程视频':'播放本节课程'}}</button>
+        <view class="courseActions"><button class="plain miniButton" bindtap="markDone" disabled="{{busy}}">{{selected.completed?'取消学完标记':'标记为已学完'}}</button><text class="hint">更新 {{selected.updatedAt||'—'}}</text></view>
+        <view class="taskBox"><text class="taskTitle">课后练习</text><text>{{selected.task}}</text></view>
+      </view>
+      <view class="groupScroll"><scroll-view scroll-x="true" show-scrollbar="false"><view class="groups"><view wx:for="{{school.groups}}" wx:key="*this" class="groupChip {{group===index?'chosen':''}}" data-group="{{index}}" bindtap="chooseGroup">{{item}}</view></view></scroll-view></view>
+      <input class="search" value="{{query}}" bindinput="search" placeholder="搜索课程、专题或片段" confirm-type="search" />
+      <view class="courseList">
+        <view class="courseRow {{item.n===selected.n?'selectedRow':''}}" wx:for="{{courses}}" wx:key="n" data-n="{{item.n}}" bindtap="chooseCourse">
+          <view class="num {{item.completed?'finished':''}}">{{item.completed?'✓':item.n}}</view>
+          <view class="grow"><view class="title">{{item.title}}</view><view class="sub">{{item.length}} · {{item.variant}}</view></view>
+          <image class="arrow" src="/assets/ChevronRight.png" />
+        </view>
+        <view wx:if="{{!courses.length}}" class="empty">没有符合条件的课程</view>
+      </view>
+    </block>
+    <block wx:elif="{{tab==='resources'}}">
+      <view class="card resourceCard" wx:for="{{resources}}" wx:key="name" data-file="{{item.name}}" bindtap="openResource">
+        <view class="icon"><image src="/assets/FileText.png" /></view><view class="grow"><view class="title">{{item.title}}</view><view class="sub">PDF 学习资料 · 点击打开</view></view><image class="arrow" src="/assets/ChevronRight.png" />
+      </view>
+      <view wx:if="{{!resources.length}}" class="empty">暂无学习资料</view>
+    </block>
+    <block wx:else>
+      <view class="card examCard" wx:for="{{exams}}" wx:key="title"><view class="icon"><image src="/assets/ClipboardCheck.png" /></view><view class="grow"><view class="title">{{item.title}}</view><view class="sub">17 题 · 满分 100 分</view><view class="sub">{{item.scope}}</view></view></view>
+      <view class="info">考试与答卷功能已接入培训中心，电脑端可继续完成答题和阅卷。</view>
+    </block>
+  </block>
+</view>

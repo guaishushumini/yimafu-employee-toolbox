@@ -5,6 +5,14 @@ const {stamp}=require('../modules/hr/matching.cjs')
 
 function training(dir){
   const json=name=>JSON.parse(fs.readFileSync(path.join(dir,name+'.json'),'utf8'))
+  const availability=(course,date=stamp().slice(0,10))=>{
+    if(course.publishStatus==='draft')return 'draft'
+    if(course.publishStatus==='archived')return 'archived'
+    if(course.activeFrom&&date<course.activeFrom)return 'scheduled'
+    if(course.activeUntil&&date>course.activeUntil)return 'expired'
+    return 'published'
+  }
+  const decorate=course=>({...course,availability:availability(course)})
   let catalog,grading
   function load(){
     if(catalog)return
@@ -12,9 +20,14 @@ function training(dir){
     grading=json('grading')
     catalog=json('catalog')
   }
+  function reload(){
+    catalog=undefined
+    grading=undefined
+  }
   const attemptView=({answers,marks,...a})=>a
   function handle(state,user,op,b,users){
     load()
+    const courses=catalog.courses.map(decorate)
     state.school??={students:{},attempts:[]}
     const {students,attempts}=state.school
     const {id,name,no,role}=user
@@ -29,18 +42,20 @@ function training(dir){
       state.logs=state.logs.slice(0,10000)
     }
     if(op==='catalog'){
-      const result={...catalog,me,canGrade,mine:mine.map(attemptView)}
+      const result={...catalog,courses,me:{...me,lastTitle:courses.find(c=>c.n===me.last)?.title||'',progressPercent:Math.round(me.done.length/Math.max(1,courses.length)*100)},canGrade,mine:mine.map(attemptView)}
       if(canGrade){
         result.attempts=attempts.filter(a=>allowed.has(a.student)).map(attemptView)
         result.people=scoped.filter(x=>!x.disabled).map(u=>{
           const m=students[u.id]
-          return {id:u.id,name:u.name,no:u.no||'',done:m?.done||[],last:m?.last,updated:m?.updated}
+          const progress=courses.map(c=>({n:c.n,done:(m?.done||[]).includes(c.n),seconds:Math.min(Math.max(0,Number(m?.positions?.[c.n]||0)),Number(c.sec)||0)}))
+          const done=progress.filter(x=>x.done).length
+          return {id:u.id,name:u.name,no:u.no||'',done,progress,progressPercent:Math.round(done/Math.max(1,courses.length)*100),last:m?.last,lastTitle:courses.find(c=>c.n===m?.last)?.title||'',updated:m?.updated}
         })
       }
       return result
     }
     if(op==='watch'){
-      const c=catalog.courses.find(c=>c.n===b.n)
+      const c=courses.find(c=>c.n===b.n)
       ensure(c&&Number.isFinite(b.seconds)&&b.seconds>=0,'课程或播放进度无效')
       me.positions[c.n]=Math.min(Math.floor(b.seconds),c.sec)
       me.last=c.n
@@ -98,7 +113,12 @@ function training(dir){
   }
 
   function media(req,res,uri,sessions){
-    const token=(req.headers.cookie||'').split(/; */).find(e=>e.startsWith('courseAccess='))?.slice(13)
+    let token=(req.headers.cookie||'').split(/; */).find(e=>e.startsWith('courseAccess='))?.slice(13)
+    if(!token){
+      const bearer=(req.headers.authorization||'').replace(/^Bearer\s+/i,'')
+      const session=sessions.get(bearer)
+      if(session?.media&&session.exp>Date.now())token=session.media
+    }
     allow(token&&Array.from(sessions.values()).some(s=>s.media===token&&s.exp>Date.now()))
     load()
     const file=uri.slice('/study/'.length)
@@ -124,6 +144,6 @@ function training(dir){
     res.on('close',()=>stream.destroy())
     stream.on('error',()=>res.destroy()).pipe(res)
   }
-  return {handle,media}
+  return {handle,media,reload}
 }
 module.exports={training}

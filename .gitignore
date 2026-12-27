@@ -1,4 +1,5 @@
 .private/
+交付/微信小程序/
 *.log
 .DS_Store
 project.private.config.json

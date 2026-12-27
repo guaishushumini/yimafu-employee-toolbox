@@ -93,5 +93,22 @@ test('模拟微信运行环境并通过本地服务验证员工与人事跨端�
   assert.equal(verify.data.result.data.rows.length,20)
   await verify.move({currentTarget:{dataset:{step:1}}})
   assert.equal(verify.data.result.data.page,2)
+  const requests=[]
+  const shop={id:'17',name:'模拟门店',readOnly:true,syncId:53}
+  wx.request=o=>{
+    requests.push(o.data)
+    const grouped=!o.data.shop
+    const counters={today:{total:3,pass:3,deny:0,error:0,issued:1},devices:{online:1,total:2},cards:1,shops:1}
+    o.success({statusCode:200,data:{status:'live',admin:true,manager:true,canMembers:true,canCompare:true,
+      choices:[shop],shop:o.data.shop,grouped,data:{...counters,page:1,pages:1,total:1,rows:grouped?[shop]:[{code:'****3344',visits:2}]}}})
+  }
+  const live=await open('modules/verify/index/index')
+  assert.equal(live.data.options[0].label,'按门店汇总')
+  assert(live.data.tabs.some(([k])=>k==='members'))
+  await live.openTab({currentTarget:{dataset:{op:'members'}}})
+  await live.drill({currentTarget:{dataset:{id:'17'}}})
+  assert.equal(requests.at(-1).syncId,53)
+  assert.equal(live.data.result.data.rows[0].code,'****3344')
+  live.onUnload()
   delete global.pending
 })

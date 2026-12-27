@@ -1,0 +1,17 @@
+const {page,api,tip}=require('../../../api')
+page({
+  data:{rows:[],people:[],tab:'all',form:false,busy:false,claiming:false,password:'',commentMode:'real',audience:'all',category:'吐槽',authorMode:'real',targetName:'',targetUserId:'',content:'',detail:null},
+  async refresh(){const [rows,people]=await Promise.all([api('feedback/list',{status:this.data.tab==='all'?'':this.data.tab}),api('feedback/people')]);this.setData({rows,people});if(this.query&&this.query.id){const detail=await api('feedback/detail',{id:this.query.id});this.setData({detail,form:false})}},
+  showForm(){this.setData({form:true,detail:null})}, hideForm(){this.setData({form:false})},
+  choose(e){const k=e.currentTarget.dataset.k,v=e.currentTarget.dataset.v;this.setData({[k]:v})},
+  input(e){this.setData({[e.currentTarget.dataset.k]:e.detail.value})},
+  person(e){const p=this.data.people[Number(e.detail.value)];if(p)this.setData({targetUserId:p.id,targetName:p.name})},
+  async submit(){if(this.data.busy)return;this.setData({busy:true});try{await api('feedback/create',{audienceType:this.data.audience,category:this.data.category,authorMode:this.data.authorMode,targetUserId:this.data.targetUserId,content:this.data.content});tip('已发布');this.setData({form:false,content:''});await this.retry()}catch(e){tip(e)}finally{this.setData({busy:false})}},
+  async open(e){const detail=await api('feedback/detail',{id:e.currentTarget.dataset.id});this.setData({detail,form:false})},
+  async comment(e){const content=e.detail.value.content;if(!content)return;await api('feedback/comment',{id:this.data.detail.id,content,authorMode:this.data.commentMode});tip('已评论');this.open({currentTarget:{dataset:{id:this.data.detail.id}}})},
+  async react(){await api('feedback/react',{id:this.data.detail.id});this.open({currentTarget:{dataset:{id:this.data.detail.id}}})},
+  claimOpen(){this.setData({claiming:true,password:''})},
+  claimInput(e){this.setData({password:e.detail.value})},
+  async claim(){try{await api('feedback/claimReward',{id:this.data.detail.id,password:this.data.password});tip('领取成功');this.setData({claiming:false});this.open({currentTarget:{dataset:{id:this.data.detail.id}}})}catch(e){tip(e)}},
+  async report(){await api('feedback/report',{id:this.data.detail.id,reason:'其他',note:'员工端提交举报'});tip('已提交举报')}
+})

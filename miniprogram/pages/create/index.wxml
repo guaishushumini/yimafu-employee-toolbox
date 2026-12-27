@@ -12,6 +12,16 @@
     </view>
   </block>
   <block wx:else>
+    <input value="{{keyword}}" bindinput="search" maxlength="60" placeholder="搜索应用名称或功能" confirm-type="search"/>
+    <view class="head">已开通应用 · {{matches.length}}</view>
+    <view class="card row" wx:for="{{matches}}" wx:key="id" bindtap="open" data-id="{{item.id}}">
+      <view class="icon"><image src="{{item.icon}}"/></view>
+      <view class="grow"><view class="title">{{item.name}}</view><view class="sub">{{item.summary}}</view></view>
+      <image class="arrow" src="/assets/ChevronRight.png"/>
+    </view>
+    <view wx:if="{{!matches.length}}" class="empty">{{keyword?'换个关键词试试':'暂无已开通应用，请联系管理员'}}</view>
+    <block wx:if="{{canCreate}}">
+    <view class="head">创作中心</view>
     <view class="card"><view class="row"><view class="icon"><image src="/assets/CodeXml.png"/></view><view class="grow"><view class="title">创建自己的模块</view><view class="sub">编写图文指引，审核后全员可用。</view></view></view><button class="primary" bindtap="editor">＋ 创建模块</button></view>
     <view class="head">我的模块</view>
     <view class="card" wx:for="{{modules}}" wx:key="id">
@@ -20,5 +30,6 @@
       <button wx:if="{{item.status!=='待审核'}}" data-id="{{item.id}}" bindtap="editor">编辑模块</button>
     </view>
     <view wx:if="{{!modules.length}}" class="empty">暂无自建模块</view>
+    </block>
   </block>
 </view>

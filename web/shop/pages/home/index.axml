@@ -1,0 +1,55 @@
+<text a:if="{{!ready}}" class="empty">门店资料暂不可用，请稍后重试。</text>
+<view a:else class="shop">
+  <view a:if="{{example}}" class="previews">
+    <text a:for="{{designs}}" a:key="id" data-id="{{item.id}}" onTap="previewTheme" class="preview {{item.id===theme.id?theme.id:''}}">{{item.name}}</text>
+  </view>
+  <view class="line">
+    <view class="brand"><text class="brandName">{{name}}</text><text class="address">{{shop.address}}</text></view>
+    <text class="contact" onTap="call">{{service?'电话预约':'联系门店'}}</text>
+  </view>
+  <block a:if="{{!cart}}">
+    <view class="hero {{theme.id}}Hero">
+      <view class="copy"><text class="title {{theme.id}}Title">{{shop.heading}}</text><text class="subtitle {{theme.id}}Title">{{shop.subtitle}}</text></view>
+      <view class="photo cover {{theme.id}}Cover"><image class="sprite" src="{{src}}" style="{{cover}}"/></view>
+    </view>
+    <input class="search" placeholder="{{service?'搜索服务或项目内容':theme.kind==='硬件商城'?'搜索设备、接口或规格':'搜索商品或分类'}}"  onInput="search" value="{{search}}"/>
+    <scroll-view scroll-x="{{true}}" class="tabs">
+      <view class="tabRow">
+        <text a:for="{{categories}}" a:key="*this" class="tab {{item===filter?theme.id:''}}" onTap="filter" data-category="{{item}}">{{item}}</text>
+      </view>
+    </scroll-view>
+    <text class="section">{{theme.section}}</text>
+  </block>
+  <text a:else class="section">{{service?'我的咨询清单':'我的选购清单'}}</text>
+  <view class="{{cart?'list':theme.layout}}">
+    <view a:for="{{visible}}" a:key="i" class="goods {{cart?'list':theme.layout}}Goods">
+      <view class="photo {{cart?'list':theme.layout}}Photo"><image class="sprite" src="{{item.src}}" style="{{item.picture}}"/></view>
+      <view class="body">
+        <text class="name">{{item.title}}</text>
+        <text a:if="{{item.detail}}" class="detail">{{item.detail}}</text>
+        <view class="line">
+          <text class="price">{{item.label}}</text>
+          <text a:if="{{service}}" class="choose {{item.quantity?'chosen':theme.id}}" onTap="change" data-i="{{item.i}}">{{item.quantity?'移除':'选入'}}</text>
+          <view a:else class="stepper">
+            <block a:if="{{item.quantity}}">
+              <text class="minus" onTap="change" data-i="{{item.i}}" data-delta="-1">−</text>
+              <text class="quantity">{{item.quantity}}</text>
+            </block>
+            <text class="plus {{theme.id}}" onTap="change" data-i="{{item.i}}" data-delta="1">+</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+  <view a:if="{{!visible.length}}" class="empty">暂无匹配结果　<text class="contact" onTap="reset">清除筛选</text></view>
+  <view a:if="{{cart}}" class="tips">
+    <text a:if="{{service}}">清单仅用于咨询，请致电确认服务范围、时间和报价。选入清单不会提交预约。</text>
+    <text a:else>请联系门店确认库存和价格，到店付款。清单仅保存在当前页面。</text>
+    <text a:if="{{!example}}" class="number">{{shop.phone}}</text>
+    <view class="line buttons"><text class="contact" onTap="copy">复制清单</text><text class="contact" onTap="call">{{service?'电话预约':'致电门店'}}</text></view>
+  </view>
+  <view class="bar line">
+    <view class="summary"><text>已选 {{count}} {{service?'项':'件'}}</text><text a:if="{{count}}" class="sum">{{estimate}}</text></view>
+    <text class="action {{theme.id}}" onTap="toggle">{{cart?'继续选择':service?'咨询清单':'查看清单'}}</text>
+  </view>
+</view>

@@ -2,7 +2,7 @@
   "description":"易码付百宝箱",
   "projectname":"易码付百宝箱",
   "miniprogramRoot":"miniprogram/",
-  "appid":"touristappid",
+  "appid":"wx63fe1c1eb7c9eb4d",
   "compileType":"miniprogram",
   "setting":{"es6":true,"minified":true,"urlCheck":true,"postcss":true,"enhance":true},
   "packOptions":{"ignore":[]}

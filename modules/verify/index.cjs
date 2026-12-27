@@ -1,7 +1,7 @@
 const {ensure,allow,field,pick}=require('../../server/common.cjs')
-const {agencyOf}=require('../../server/access.cjs')
+const {verificationShops}=require('../../server/access.cjs')
 const {day,dateValue,stamp}=require('../hr/matching.cjs')
-const paths=['stats','records','devices','shops']
+const paths=['stats','records','temporary','devices','shops']
 const count=x=>{if(!Number.isSafeInteger(x)||x<0)throw Error('incomplete');return x}
 const text=x=>String(x??'').slice(0,80)
 const label=x=>text(x).replace(/\d{8,}/g,'****')
@@ -13,17 +13,18 @@ function summary(d){
  const t=d.today
  return {today:{total:count(t.total),pass:count(t.pass),deny:count(t.deny),error:count(t.error),issued:count(t.issued)},
    devices:{online:count(d.devices.online),total:count(d.devices.total)},cards:count(d.cards),members:count(d.members),
-   shops:d.shops==null?1:count(d.shops),days:d.days.slice(-14).map(x=>({date:dateValue(text(x.date)),pass:count(x.pass_),deny:count(x.deny)}))}
+   shops:d.shops==null?1:count(d.shops),days:d.days.slice(-14).map(x=>({date:dateValue(text(x.date)),pass:count(x.pass_),deny:count(x.deny),error:count(x.error??0)}))}
 }
 function list(op,d,shop,b){
  if(!Array.isArray(d.rows))throw Error('no rows')
  const data=d.rows.filter(r=>!shop||String(op==='shops'?r.id:r.shop_id)===shop)
- if(op==='records'){
+ if(op==='records'||op==='temporary'){
    if(data.length!==d.rows.length)throw Error('scope')
    return {total:count(d.total),pages:count(d.pages),page:count(d.page),rows:data.map(x=>({
     time:time(x.created_at),shop:label(x.shop_name),device:label(x.device_name),sn:text(x.device_sn),
     result:Object.hasOwn(resultNames,x.result)?resultNames[x.result]:'未知',
-    card:Object.hasOwn(cardNames,x.card_status)?cardNames[x.card_status]:'—'
+    card:Object.hasOwn(cardNames,x.card_status)?cardNames[x.card_status]:'—',
+    ...(op==='temporary'?{adultCheck:[true,1].includes(x.is_adult)?'满18岁':[false,0].includes(x.is_adult)?'未满18岁':'无法确认'}:{})
    }))}
  }
  const rows=data.map(x=>op==='shops'?{id:text(x.id),name:label(x.name),status:x.active?'启用':'停用',
@@ -47,33 +48,20 @@ function example(op,b){
     result:step<23?'deny':step<31?'error':'pass',card_status:step<31?'skipped':step<96?'issued':'exists'}
  }).filter(r=>(!b.result||r.result===b.result)&&(!b.date_from||r.created_at.slice(0,10)>=b.date_from)&&(!b.date_to||r.created_at.slice(0,10)<=b.date_to)&&
    [r.device_name,r.device_sn,r.shop_name].some(v=>v.toLowerCase().includes(b.q.toLowerCase())))
+ if(op==='temporary')return {rows:all.slice(0,20).map((r,i)=>({...r,verification_type:'temporary',is_adult:r.result==='pass'})),page:b.page,total:all.length,pages:Math.max(1,Math.ceil(all.length/20))}
  return {rows:all.slice((b.page-1)*20,b.page*20),page:b.page,total:all.length,pages:Math.max(1,Math.ceil(all.length/20))}
 }
-async function read(config,op,b,shop){
- const url=new URL('/api/fv/'+op,'https://wx.payymf.com')
- if(op==='records')for(const [k,v] of Object.entries(b))if(v)url.searchParams.set(k,v)
- if(shop)url.searchParams.set('shop_id',shop)
- const res=await fetch(url,{headers:{Authorization:'Bearer '+config.token,Accept:'application/json'},signal:AbortSignal.timeout(8000),redirect:'error'})
- if(!res.ok||!res.headers.get('content-type')?.includes('application/json'))throw Error('upstream')
- let size=0,chunks=[]
- for await(const c of res.body){
-   size+=c.length
-   if(size>4*1024*1024)throw Error('oversize')
-   chunks.push(c)
- }
- return JSON.parse(Buffer.concat(chunks).toString())
-}
-async function handle(state,user,op,input,config,request=read){
+async function handle(state,user,op,input,config,request){
  ensure(paths.includes(op),'无此功能',404)
  const manager=user.grants.verify===2
  allow(manager||op==='stats')
- const scoped=!!user.agencyId,ids=scoped?(agencyOf(state,user)?.shops||[]):[]
+ const scoped=!!user.agencyId,ids=scoped?verificationShops(state,user):[]
  const preview=input.preview===true
  const shop=scoped?String(input.shop||ids[0]||''):''
  if(scoped&&shop)allow(ids.includes(shop))
  const base={op,ids,shop,manager,scope:scoped?user.agencyName:'公司',preview,updated:stamp()}
  if(!preview&&scoped&&!shop)return {...base,status:'unbound'}
- if(!preview&&!(config?.enabled===true&&typeof config.token==='string'&&config.token.trim()))return {...base,status:'pending'}
+ if(!preview&&!(request&&config?.enabled===true&&typeof config.token==='string'&&config.token.trim()))return {...base,status:'pending'}
  const page=input.page??1
  ensure(Number.isInteger(page)&&page>0&&page<=1000000,'页码无效')
  const b={page,q:field(input.q,60,true),result:pick(input.result||'',['','pass','deny','error'])}
@@ -89,4 +77,4 @@ async function handle(state,user,op,input,config,request=read){
    return {...base,status:preview||d.mode==='mock'?'sample':'live',data:op==='stats'?summary(d):list(op,d,preview?'':shop,b)}
  }catch{return {...base,status:'offline'}}
 }
-module.exports={handle}
+module.exports={handle,summary,list,online,label,time,count,resultNames}

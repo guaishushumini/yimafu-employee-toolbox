@@ -1,5 +1,13 @@
 [
   {
+    "id": "feedback",
+    "name": "吐槽大会",
+    "summary": "向全员、老板或指定同事表达建议与反馈",
+    "route": "/modules/feedback/index/index",
+    "pages": ["index/index"],
+    "version": "1.0.0"
+  },
+  {
     "id": "hr",
     "name": "人事百宝箱",
     "summary": "员工风险排查、本人自查与异议处理",
@@ -15,7 +23,7 @@
   {
     "id": "launch",
     "name": "支付宝小程序上架",
-    "summary": "商户扫码授权，提交审核，通过后自动上架",
+    "summary": "选择硬件商城、服务、超市或商城模板，代创建、授权、提审并跟踪上架",
     "route": "/modules/launch/index/index",
     "pages": [
       "index/index"
@@ -23,10 +31,28 @@
     "version": "1.0.0"
   },
   {
+    "id": "wechat",
+    "name": "微信小程序上架",
+    "summary": "查看微信体验版、上架版本和最新设计同步状态",
+    "route": "/modules/wechat/index/index",
+    "pages": ["index/index"],
+    "version": "2.0.0"
+  },
+  {
     "id": "verify",
     "name": "易码付核验通",
     "summary": "门店刷脸核验统计、核验记录、设备与商家",
     "route": "/modules/verify/index/index",
+    "pages": [
+      "index/index"
+    ],
+    "version": "1.0.0"
+  },
+  {
+    "id": "training",
+    "name": "培训中心",
+    "summary": "课程学习、视频进度、学习资料与考试入口",
+    "route": "/modules/training/index/index",
     "pages": [
       "index/index"
     ],

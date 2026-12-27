@@ -1,0 +1,12 @@
+<view class="wrap">
+  <view wx:if="{{error}}" class="error">{{error}}<button catchtap="retry">重新连接</button></view>
+  <block wx:elif="{{status}}">
+    <view class="hero"><view class="big">微信小程序上架</view><view class="sub">当前体验版与产品设计同步状态</view></view>
+    <view class="card"><view class="row"><view class="grow"><view class="title">{{status.projectName}}</view><view class="sub">AppID：{{status.appId}}</view></view><view class="badge">{{status.release.status}}</view></view><view class="line"/><view class="sub">版本 {{status.release.version}} · 代码包 {{status.release.packageSize}} · {{status.release.updatedAt}}</view></view>
+    <view class="head">最新设计</view>
+    <view class="card"><view class="row"><view class="grow"><view class="title">{{status.design.name}}</view><view class="sub">{{status.design.version}} · {{status.design.status}}</view></view><view class="badge">已同步</view></view><view class="text">{{status.design.summary}}</view><view class="item" wx:for="{{status.design.features}}" wx:key="*this">✓ {{item}}</view><button class="primary" bindtap="openFeedback">打开吐槽大会</button></view>
+    <view class="head">上架检查</view>
+    <view class="card"><view class="item" wx:for="{{status.checks}}" wx:key="name"><view class="row"><view class="grow">{{item.name}}</view><view class="badge">{{item.status}}</view></view><view class="sub">{{item.note}}</view></view><button bindtap="refreshStatus" loading="{{busy}}">重新读取设计</button></view>
+  </block>
+  <view wx:else class="empty">正在读取微信上架信息…</view>
+</view>

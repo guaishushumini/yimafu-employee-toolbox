@@ -1,7 +1,7 @@
 {
   "id":"launch",
   "name":"支付宝小程序上架",
-  "summary":"商户扫码授权，提交审核，通过后自动上架",
+  "summary":"选择硬件商城、服务、超市或商城模板，代创建、授权、提审并跟踪上架",
   "route":"/modules/launch/index/index",
   "pages":["index/index"],
   "version":"1.0.0"

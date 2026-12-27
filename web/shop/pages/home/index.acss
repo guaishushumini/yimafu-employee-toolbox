@@ -1,0 +1,87 @@
+.shop{padding:32rpx 28rpx 210rpx;font-size:28rpx;background:#f6f7f8;color:#1c2b30;display:flex;flex-direction:column}
+.line,.stepper,.listGoods,.hero,.grid,.tabRow{display:flex;flex-direction:row;align-items:center;justify-content:space-between}
+.previews{padding:8rpx;background:white;border-radius:20rpx;margin-bottom:26rpx}
+.preview{flex:1;text-align:center;font-size:25rpx;line-height:60rpx;border-radius:14rpx}
+.brand,.copy,.body{display:flex;flex-direction:column;flex:1}
+.brand{margin-right:18rpx}
+.brandName{font-size:36rpx;font-weight:bold}
+.address,.tips,.empty{font-size:24rpx;line-height:40rpx;color:#647079}
+.empty{text-align:center;padding:100rpx 20rpx}
+.contact,.tab{font-size:26rpx;padding:12rpx 22rpx;background:white;border-radius:35rpx}
+.hero{border-radius:30rpx;overflow:hidden;margin:28rpx 0;position:relative}
+.copy{padding-left:34rpx}
+.subtitle{font-size:24rpx}
+.title{font-size:44rpx;line-height:55rpx;margin-bottom:15rpx;font-weight:700}
+.freshHero{background:#dce9bf}
+.freshTitle{color:#17472a}
+.dailyHero{background:#ffe0b9;border-radius:10rpx}
+.dailyTitle{color:#8a3803}
+.livingHero{background:#e0c3ad;border-radius:0}
+.livingTitle{color:#482c1e}
+.digitalHero{background:#22213f}
+.digitalTitle{color:white}
+.photo{position:relative;overflow:hidden}
+.cover{width:285rpx;height:285rpx}
+.digitalCover{border-radius:145rpx;margin:18rpx}
+.sprite{width:400%;height:400%;position:absolute}
+.search{background:white;border-radius:45rpx;padding:0 30rpx;height:80rpx;font-size:28rpx}
+.tabs{margin:24rpx 0}
+.tabRow{justify-content:flex-start}
+.tab{margin-right:14rpx;flex-shrink:0}
+.section{margin:30rpx 0 18rpx;font-weight:bold;font-size:34rpx}
+.grid{flex-wrap:wrap;align-items:stretch}
+.goods{background:white;border-radius:20rpx;overflow:hidden;margin-bottom:22rpx}
+.gridGoods{width:48.5%;display:flex;flex-direction:column}
+.gridPhoto{width:100%;height:330rpx}
+.listPhoto{width:192rpx;height:192rpx}
+.body{padding:20rpx}
+.name{font-weight:bold;margin-bottom:15rpx}
+.price{font-weight:bold;font-size:30rpx}
+.quantity{margin:0 10rpx}
+.minus,.plus{width:46rpx;text-align:center;border-radius:23rpx;background:#eceff3;line-height:46rpx;font-size:36rpx}
+.buttons{margin-top:18rpx}
+.bar{position:fixed;bottom:0;left:0;right:0;padding:22rpx 32rpx 44rpx;background:white}
+.action{border-radius:50rpx;padding:20rpx 36rpx}
+.fresh{background:#11744f;color:white}
+.daily{background:#cc4906;color:white}
+.living{background:#714831;color:white}
+.digital{background:#593be1;color:white}
+.previews{display:flex;flex-direction:row;flex-wrap:wrap}
+.preview{flex:none;width:25%;font-size:23rpx}
+.counterHero{background:#172f55;border-radius:12rpx}
+.counterTitle{color:#fff}
+.counter{background:#165bc2;color:white}
+.scannerHero{background:#c6eff4}
+.scannerTitle{color:#074b50}
+.scanner{background:#04707c;color:white}
+.printHero{background:#fae0d6;border-radius:8rpx}
+.printTitle{color:#742f25}
+.print{background:#ae4332;color:white}
+.officeHero{background:#dce1fc}
+.officeTitle{color:#313571}
+.office{background:#4546af;color:white}
+.installHero{background:#174c43}
+.installTitle{color:white}
+.installCover,.counterCover{border-radius:16rpx;margin:20rpx}
+.install{background:#117059;color:white}
+.repairHero{background:#ffe6b7;border-radius:12rpx}
+.repairTitle{color:#5a380a}
+.repair{background:#975000;color:white}
+.studioHero{background:#f5d6c4;border-radius:70rpx 12rpx}
+.studioTitle{color:#6d3924}
+.studio{background:#984830;color:white}
+.trainingHero{background:#c9e1f6}
+.trainingTitle{color:#153c65}
+.training{background:#225787;color:white}
+.body,.brand,.copy,.summary{min-width:0;word-break:break-all}
+.body{justify-content:space-between}
+.detail{font-size:24rpx;line-height:34rpx;color:#5b6b78;margin-bottom:18rpx;flex:1}
+.choose{padding:8rpx 14rpx;font-size:24rpx;border-radius:14rpx}
+.chosen{color:#36506a;background:#ebf1f7}
+.price{font-size:28rpx;flex:1}
+.stepper{flex-shrink:0}
+.number{display:block;font-weight:bold;color:#233e58;margin-top:14rpx}
+.summary{display:flex;align-items:center;flex-wrap:wrap;gap:16rpx}
+.sum{font-size:32rpx;font-weight:bold}
+.bar{z-index:1;padding-bottom:calc(30rpx + env(safe-area-inset-bottom))}
+.action{flex-shrink:0}

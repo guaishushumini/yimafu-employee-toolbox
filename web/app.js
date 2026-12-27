@@ -1,31 +1,41 @@
+import {merchantPage} from './merchants.js'
+import {loginFields,syncPortal,setupLogin,maskPhone} from './password.js'
 import {loadLaunch,launchPage} from './launch.js'
 import {loadVerify,verifyPage} from './verify.js'
 import {accessPage} from './access.js'
 import {loadBattle,battle,bindBattle,leaveBattle} from './battle.js'
 import {loadTraining,training,bindTraining} from './training.js'
+import {loadFeedback,feedback} from './feedback.js'
+import {loadWechat,wechatPage} from './wechat.js'
+import {loadNotifications,notificationsPage} from './notifications.js'
 const pcTraining=['training','培训中心','GraduationCap']
-import {$,app,actions,api,hr,btn,link,primary,icon,tile,badge,esc,roleName,dialog,closeAll,toast,fail,input,setSession,empty,formDialog,area,agree,notice,kv} from './ui.js'
-import {nav,riskPage,pageList,listRows,sources,pending} from './hr/pages.js'
+import {$,app,actions,api,hr,btn,link,primary,icon,tile,badge,esc,canOpenSystem,roleName,dialog,closeAll,toast,fail,input,setSession,empty,formDialog,area,agree,notice,kv} from './ui.js'
+import {nav,riskPage,pageList,listRows,sources,pending,channels} from './hr/pages.js'
+import {insurancePage} from './hr/insurance.js'
 import {steps} from './hr/actions.js'
-import {work,modules,logs,logRows,moduleCards,manage} from './platform.js'
-const main=[['work','工作台','LayoutDashboard'],['modules','模块中心','Boxes']]
+import {work,modules,logs,logRows,moduleCards,manage,appVisibility,xiaowukongConfig} from './platform.js'
+const main=[['work','工作台','LayoutDashboard'],['modules','模块中心','Boxes'],['notifications','重要通知','Bell']]
 const services=[['verify','易码付核验通','ScanFace'],['launch','支付宝小程序上架','Rocket']]
-const business=[['battle','战役数据大屏','Activity']]
-const admin=[['members','账号权限','UsersRound'],['agencies','代理商管理','Landmark'],['logs','操作日志','History']]
-const current=()=>[...main,...services,...business,...nav,...admin,pcTraining].find(x=>x[0]===app.page)
+const business=[['battle','战役数据大屏','Activity'],['feedback','吐槽大会','MessageSquare']]
+const campaigns=['campaigns','自定义战役','Activity']
+const isBattle=k=>k==='battle'||k==='campaigns'
+const admin=[['members','账号权限','UsersRound'],['merchants','商户管理','House'],['agencies','代理商管理','Landmark'],['wechat','微信小程序上架','Smartphone'],['appDisplay','应用显示','PanelsTopLeft'],['logs','操作日志','History'],['demoTool','演示工具','UsersRound'],['xiaowukongConfig','小悟空配置','Sparkles']]
+const sectionIcons={services:'WalletCards',business:'Activity',hr:'BriefcaseBusiness',system:'ShieldCheck'}
+const current=()=>[...main,...services,...business,...nav,...admin,pcTraining,campaigns].find(x=>x[0]===app.page)
 const isHr=()=>nav.some(x=>x[0]===app.page)
-const permitted=k=>services.some(([id])=>id===k)?app.home.catalog.some(m=>m.id===k):!['training','battle'].includes(k)||app.home.grants[k]>0
+const permitted=k=>k==='feedback'?app.home.user.role!=='merchant'&&app.home.catalog.some(m=>m.id==='feedback'):services.some(([id])=>id===k)?app.home.catalog.some(m=>m.id===k):isBattle(k)?app.home.grants.battle>0:k!=='training'||app.home.grants.training>0
 function sections(){
-  const {canHR,user}=app.home
+  const {canHR}=app.home
   return [
     ['services','商户服务',services],
     ['business','业务运营',business],
     ['hr',canHR?'人事百宝箱':'员工学习',canHR?[nav[0],pcTraining,...nav.slice(1)]:[pcTraining]],
-    ['system','系统管理',user.role==='admin'?admin:[]]
+    ['system','系统设置',admin.filter(([id])=>id==='demoTool'?app.home.demo:canOpenSystem(id))]
   ]
 }
-const folded=new Set(['hr'])
-function resetSidebar(){folded.clear();folded.add('hr')}
+// 侧栏默认保持清爽，点击分组标题后再展开具体功能。
+const folded=new Set(['services','business','hr','system'])
+function resetSidebar(){folded.clear();for(const key of ['services','business','hr','system'])folded.add(key)}
 actions.section=(key,el)=>{
   const hidden=!folded.has(key)
   if(hidden)folded.add(key)
@@ -36,6 +46,7 @@ actions.section=(key,el)=>{
 function sidebar(){
   const {home,h}=app
   const items=rows=>rows.filter(([k])=>permitted(k)).map(([k,title,ic])=>{
+    if(k==='battle'&&home.hasBattleScreen)return btn('nav','<span>'+title+'</span>'+icon('ArrowUpRight',15),ic,'nav',k,'title="战役数据大屏（新标签页打开）"')
     const count=k==='review'&&h?h.records.filter(pending).length:0
     return btn('nav','<span>'+title+'</span>'+(count?'<em>'+count+'</em>':''),ic,'nav '+(k===app.page?'active':''),k,'title="'+title+'"')
   }).join('')
@@ -44,7 +55,7 @@ function sidebar(){
     const links=items(rows)
     if(!links)return ''
     const hidden=folded.has(key)
-    return `<section class="navgroup"><button class="section-label" data-act="section" data-id="${key}" title="${title}" aria-label="${title}" aria-expanded="${!hidden}" aria-controls="nav-${key}"><span>${title}</span>${icon('ChevronDown',16)}</button><div id="nav-${key}" ${hidden?'hidden':''}>${links}</div></section>`
+    return `<section class="navgroup navgroup-${key}"><button class="section-label" data-act="section" data-id="${key}" title="${title}，点击${hidden?'展开':'收起'}" aria-label="${title}，点击${hidden?'展开':'收起'}" aria-expanded="${!hidden}" aria-controls="nav-${key}"><span class="section-icon">${icon(sectionIcons[key]||'Folder',17)}</span><span>${title}</span>${icon('ChevronDown',16)}</button><div id="nav-${key}" ${hidden?'hidden':''}>${links}</div></section>`
   }).join('')}</nav>
   <div class="bottom">${btn('dev','<span>开发指南</span>','CodeXml','nav')}${btn('help','<span>使用帮助</span>','CircleHelp','nav')}
   <div class="local">${icon('LockKeyhole',15)}<span>${home.demo?'本机演示':'易码付'} · 加密存储</span></div></div></aside>
@@ -54,13 +65,27 @@ function top(){
   const {home,h}=app
   const count=h?.records.filter(pending).length||home.tasks.filter(t=>!t.closed).length
   return `<header class="row"><div class="actions">${btn('collapse','','PanelLeft','ico')}<i class="line"></i><div class="crumb">${sections().find(([, ,rows])=>rows.some(([id])=>id===app.page))?.[1]||'易码付百宝箱'}${icon('ChevronRight',15)}</div><b>${current()[1]}</b></div>
-    <div class="actions userbar">${btn('preview','小程序预览','Smartphone','btn preview')}<div class="bell">${btn('inbox','','Bell','ico')}${count?'<i></i>':''}</div><i class="line"></i>
-    <button data-act="profile" class="actions profilebtn"><img src="/assets/avatar.svg" alt=""><b>${esc(home.user.name)}</b>${icon('ChevronDown',15)}</button></div></header>`
+    <div class="actions userbar">${home.demo?btn('demoTool','演示工具','UsersRound','btn demo-switch'):''}${btn('preview','小程序预览','Smartphone','btn preview')}<div class="bell ${home.notificationCount?'has-unread':''}">${btn('inbox','','Bell','ico')}${(count||home.notificationCount)?'<i></i>':''}</div><i class="line"></i>
+    <button data-act="profile" aria-label="我的账号" class="actions profilebtn"><img src="/assets/avatar.svg" alt=""><b>${esc(home.user.name)}</b>${icon('ChevronDown',15)}</button></div></header>`
+}
+function merchantHome(){
+  const u=app.home.user
+  const body=!permitted(u.business)?notice('所属业务暂未开放，请联系服务商。','orange'):u.business==='verify'?verifyPage():launchPage()
+  $('#app').innerHTML=`<div class="merchant-shell"><div class="merchant-head row">
+    <div class="actions"><img width="36" src="/assets/brand.svg" alt=""><b>${esc(u.name)}</b>${badge(u.typeName,'blue')}</div>
+    <div class="actions">${btn('merchantProfile','我的账号','UserRound')}${btn('logout','退出','LogOut')}</div></div>
+    <main>${body}</main></div>`
+}
+actions.merchantProfile=()=>{
+  const u=app.home.user
+  dialog('商户账号',kv({'商户':u.name,'商户编号':u.code,'登录账号':u.username,'商户类型':u.typeName,'业务平台':u.business==='verify'?'易码付核验通':'支付宝小程序上架'}),
+    btn('password','修改密码','LockKeyhole')+btn('logout','退出登录','LogOut'))
 }
 function render(){
+  if(app.home.user.role==='merchant')return merchantHome()
   if(app.phone)return mobile()
-  if(app.page==='battle'){ $('#app').innerHTML=battle();bindBattle();return }
-  const fn=({work,modules,sources,risk:riskPage,members:accessPage,agencies:accessPage,verify:verifyPage,launch:launchPage,logs,training})[app.page]||pageList
+  if(isBattle(app.page)){ $('#app').innerHTML=battle();bindBattle();return }
+  const fn=({work,modules,notifications:notificationsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback})[app.page]||pageList
   $('#app').innerHTML=sidebar()+'<div class="shell">'+top()+'<main>'+fn()+'</main></div>'
   if(app.page==='training')bindTraining()
 }
@@ -69,28 +94,86 @@ actions.refresh=async()=>{
   const v=++version
   const home=await api('home')
   if(v!==version)return
+  const merchant=home.user.role==='merchant'
+  if(!app.home&&!app.phone&&merchant!==merchantPortal()){
+    setSession('')
+    return actions.login()
+  }
   app.home=home
-  if((app.phone&&['training','battle'].includes(app.page))||!current()||!permitted(app.page)||(isHr()&&!home.canHR)||(admin.some(x=>x[0]===app.page)&&home.user.role!=='admin'))app.page='work'
-  if(app.page==='battle'){await loadBattle();if(v===version)render();return}
+  if(home.setup){
+    closeAll()
+    return setupLogin(home)
+  }
+  if(merchant){
+    app.page=app.view=home.user.business
+    if(!app.phone&&location.hash!=='#'+app.page)history.replaceState(null,'','#'+app.page)
+    if(permitted(app.page))await (app.page==='verify'?loadVerify():loadLaunch())
+    if(v===version)render()
+    return
+  }
+  if((app.phone&&(app.page==='training'||isBattle(app.page)))||!current()||!permitted(app.page)||(isHr()&&!home.canHR)||(admin.some(x=>x[0]===app.page)&&!canOpenSystem(app.page)))app.page='work'
+  if(!app.phone&&location.hash!=='#'+app.page)history.replaceState(null,'','#'+app.page)
+  if(app.page==='battle'&&home.hasBattleScreen){
+    const {url}=await api('battle/screen')
+    if(v===version)location.replace(url)
+    return
+  }
+  if(isBattle(app.page)){await loadBattle();if(v===version)render();return}
+  if(app.page==='feedback'){await loadFeedback();if(v===version)render();return}
+  if(app.page==='wechat'){await loadWechat();if(v===version)render();return}
+  if(app.page==='notifications'){await loadNotifications();if(v===version)render();return}
   if(app.phone&&((['verify','launch'].includes(app.view)&&!permitted(app.view))||(!home.grants.modules&&app.view==='create')||(!home.catalog.some(x=>x.id==='hr')&&['hr','desk','guide'].includes(app.view))))app.view='home'
   if((app.phone?app.view:app.page)==='launch')await loadLaunch()
-  if(app.phone?app.view==='verify':app.page==='verify')await loadVerify()
+  else if((app.phone?app.view:app.page)==='verify')await loadVerify()
+  else if((app.phone?app.view:app.page)==='feedback')await loadFeedback()
+  else if(app.phone&&app.view==='messages')app.messages=await api('feedback/messages')
   if(v!==version)return
-  app.h=home.canHR&&(!['verify','launch'].includes(app.phone?app.view:app.page)&&!['members','agencies'].includes(app.page))?await hr('dashboard'):null
+  const dashboard=home.canHR&&(!['verify','launch'].includes(app.phone?app.view:app.page)&&!['members','merchants','agencies'].includes(app.page))?await hr('dashboard'):null
+  if(v!==version)return
+  const extra={h:dashboard}
   if(!app.phone&&app.page==='training')await loadTraining()
-  if(app.page==='logs')app.logs=await api('logs')
-  if(['members','agencies'].includes(app.page))app.access=await api('access/list')
-  if(v===version)render()
+  else if(app.page==='logs')extra.logs=await api('logs')
+  else if(app.page==='merchants')extra.access=await api('access/merchants')
+  else if(['members','agencies'].includes(app.page))extra.access=await api('access/list')
+  if(v!==version)return
+  Object.assign(app,extra)
+  render()
 }
 actions.nav=async(k,el)=>{
+  if(k==='demoTool'){
+    closeAll();actions.demoTool();return
+  }
+  if(k==='battle'&&el&&app.home.hasBattleScreen){
+    const tab=window.open('about:blank','_blank')
+    if(tab)tab.opener=null
+    try{
+      const {url}=await api('battle/screen')
+      if(tab)tab.location.replace(url)
+      else location.assign(url)
+    }catch(e){tab?.close();throw e}
+    return
+  }
   const group=sections().find(([, ,rows])=>rows.some(([id])=>id===k))
   if(group)folded.delete(group[0])
-  if(app.page==='battle'&&k!=='battle')leaveBattle()
+  if(isBattle(app.page)&&!isBattle(k))leaveBattle()
   closeAll();document.body.classList.remove('expanded')
+  if(el?.dataset.filter&&k==='members')delete app.lists.members
   Object.assign(app,{page:k,filter:el?.dataset.filter||'',query:'',index:1})
   if(app.phone){app.view='desk';app.page=k}
-  else history.replaceState(null,'','#'+k)
-  await actions.refresh();window.scrollTo(0,0)
+  else if(location.hash!=='#'+k&&app.home.user.role!=='merchant')history.pushState(null,'','#'+k)
+  // Keep the previous page from accepting edits under the new route.
+  const main=$('main'),navigation=version+1
+  if(main){main.inert=true;main.setAttribute('aria-busy','true')}
+  try{
+    await actions.refresh()
+    if(navigation===version)window.scrollTo(0,0)
+  }catch(e){
+    if(navigation!==version||e.stale)return
+    if(!main||e.status===401)throw e
+    main.innerHTML=notice(esc(e.message),'orange')+'<div class="actions">'+btn('reload','重新加载','RefreshCw')+btn('nav','返回工作台','House','btn','work')+'</div>'
+  }finally{
+    if(main&&navigation===version){main.inert=false;main.removeAttribute('aria-busy')}
+  }
 }
 actions.collapse=()=>document.body.classList.toggle(innerWidth<901?'expanded':'compact')
 function repaint(){
@@ -105,6 +188,7 @@ document.addEventListener('change',e=>{
 actions.paginate=id=>{app.index=Number(id);repaint()}
 actions.inbox=()=>{
   const entries=[]
+  if(app.home.notificationCount)entries.push(['notifications','重要通知',app.home.notificationCount])
   if(app.home.canHR&&app.h){
     const review=app.h.records.filter(pending).length
     const count=app.h.tasks.filter(t=>['本人已办理','异议处理中','已出示待复核'].includes(t.state)).length
@@ -115,62 +199,196 @@ actions.inbox=()=>{
   if(n&&app.home.grants.modules===2)entries.push(['modules','待审核的模块',n])
   dialog('待办提醒',entries.map(([page,label,count])=>`<button class="row pick" data-act="nav" data-id="${page}"><b>${label}</b>${count} 项 ${icon('ChevronRight')}</button>`).join('')||empty('暂无待办'))
 }
-actions.profile=()=>dialog('当前账号',kv({'姓名':app.home.user.name,'角色':roleName[app.home.user.role],'工号':app.home.user.no})+switches(),btn('logout','退出登录','LogOut'))
+actions.profile=()=>dialog('当前账号',kv({'登录编号':app.home.user.username||'未设置','手机号':maskPhone(app.home.user.phone),'姓名':app.home.user.name,'角色':roleName[app.home.user.role],'工号':app.home.user.no})+switches(),(!app.home.demo?btn('password','账号密码','LockKeyhole'):'')+btn('logout','退出登录','LogOut'))
 function switches(){
   return app.home.demo?'<h3>切换演示身份</h3>'+app.home.demoUsers.map(u=>`<button class="pick row" data-act="switch" data-id="${u.id}">${u.name} · ${roleName[u.role]}${u.id===app.home.user.id?icon('Check'):icon('ChevronRight')}</button>`).join(''):''
+}
+actions.demoTool=()=>{
+  if(!app.home?.demo)return
+  const current=app.home.user.id
+  const cards=app.home.demoUsers.map(u=>`<button class="demo-switch-card ${u.id===current?'active':''}" data-act="switch" data-id="${esc(u.id)}">
+    <span class="demo-switch-avatar ${u.role}">${esc(u.name.slice(0,1))}</span>
+    <span class="demo-switch-copy"><b>${esc(u.name)}</b><small>${esc(roleName[u.role]||u.role)} · ${esc(u.no||'演示账号')}</small></span>
+    <span class="demo-switch-state">${u.id===current?'当前视角':icon('ChevronRight',18)}</span>
+  </button>`).join('')
+  dialog('演示工具',`<div class="demo-switch-intro"><span class="demo-switch-mark">${icon('UsersRound',21)}</span><div><b>切换员工视角</b><p>用于查看不同角色的页面、应用权限和消息提醒。</p></div></div><div class="demo-switch-note">仅使用虚构演示身份，不会访问正式员工数据。</div><div class="demo-switch-grid">${cards}</div>`,'','demo-switch-dialog')
 }
 actions.switch=async id=>{
   const {session}=await api('session',{demoUser:id})
   setSession(session);resetSidebar();closeAll();app.view='home';app.page='';await actions.refresh()
 }
-actions.logout=async()=>{await api('logout');setSession('');actions.login()}
+const merchantPortal=()=>new URLSearchParams(location.search).get('portal')==='merchant'
+actions.logout=async()=>{
+  let message=''
+  try{await api('logout')}catch(e){
+    if(e.stale)return
+    if(e.status!==401)message='已清除本页登录信息，网络异常，未能确认服务器退出状态'
+  }
+  setSession('')
+  syncPortal(app.home?.user.role==='merchant',true)
+  actions.login()
+  if(message)toast(message)
+}
 actions.login=()=>{
+  version++
+  document.body.classList.remove('expanded','compact')
   leaveBattle()
-  resetSidebar();app.launch=null;app.home=null;app.h=null;app.access=null
+  const merchant=app.home?app.home.user.role==='merchant':merchantPortal()
+  syncPortal(merchant)
+  $('#toast').classList.remove('show')
+  resetSidebar()
+  Object.assign(app,{launch:null,home:null,h:null,access:null,logs:null,lists:{},query:'',filter:'',index:1})
   closeAll()
-  $('#app').innerHTML=`<div class="login box"><img src="/assets/brand.svg" width="56" alt=""><h1>易码付百宝箱</h1><p>内部工作台</p><form class="stack">${app.demo?'':input('token','请输入个人登录凭证',256,'','type="password" required')}<div class="error"></div><button class="btn primary">${app.demo?'进入演示':'登录'}</button></form></div>`
-  $('form').onSave=async b=>{
+  $('#app').innerHTML=`<div class="login box"><img src="/assets/brand.svg" width="56" alt=""><h1>易码付百宝箱</h1><p>业务管理平台</p><form class="stack"><div id="login-fields">${loginFields(merchant?'merchant':'provider')}</div><div class="error" role="alert"></div><button class="btn primary">${app.demo&&!merchant?'进入服务商演示':'登录'}</button></form></div>`
+  $('form').onSave=async (b,form)=>{
+    const submit=$('.primary',form),label=submit.textContent
+    submit.textContent='登录中…'
+    form.setAttribute('aria-busy','true')
     try{
-      const {session}=await api('session',{...b,demoUser:app.phone?'member':'admin'})
+      const {session}=await api('session',b.portal==='merchant'?{portal:'merchant',username:b.username,password:b.password}:app.demo?{demoUser:app.phone?'member':'admin'}:{portal:'provider',username:b.username,password:b.password})
       setSession(session);app.page=location.hash.slice(1);await actions.refresh()
-    }catch(e){$('.error').textContent=e.message}
+    }catch(e){
+      if(e.stale)return
+      $('.error',form).textContent=e.status===401?'登录未成功，请核对登录入口、账号和密码，或联系管理员确认账号状态。':e.message
+      const secret=$('input[name=password]',form)
+      if(e.status===401&&secret){secret.type='password';secret.value='';secret.focus()
+        const toggle=$('[data-act=revealPassword]',form)
+        toggle.setAttribute('aria-label','显示'+secret.getAttribute('aria-label'))
+        toggle.innerHTML=icon('Eye')
+      }
+    }finally{
+      form.removeAttribute('aria-busy')
+      submit.textContent=label
+    }
   }
 }
 actions.preview=id=>{
-  const d=dialog('小程序预览',`<iframe title="员工小程序" src="/?phone=1${id==='hr'?'&page=hr':['verify','launch'].includes(app.page)?'&page='+app.page:''}"></iframe>`,'','phonebox')
+  const d=dialog('小程序预览',`<iframe title="员工小程序" src="/?phone=1&mini=1&v=2.1.7${id==='hr'?'&page=hr':['verify','launch'].includes(app.page)?'&page='+app.page:''}"></iframe>`,'','phonebox')
+  const frame=$('iframe',d)
+  const sync=()=>frame?.contentWindow?.postMessage({type:'ymf-preview-session',token:sessionStorage.getItem('webSession')||''},location.origin)
+  frame?.addEventListener('load',sync)
+  setTimeout(sync,300)
   d.addEventListener('cancel',()=>actions.refresh().catch(fail))
   $('.dtop button',d).addEventListener('click',()=>actions.refresh().catch(fail))
 }
-const taskRow=t=>`<button class="mrow" data-act="myTask" data-id="${t.id}">${tile('FileCheck2','blue')}<span><b>个人征信自查</b><small>截止 ${t.expiry}</small></span>${badge(t.state)}${icon('ChevronRight',15)}</button>`
-const pages={launch:'支付宝小程序上架',verify:'易码付核验通',home:'易码付百宝箱',hr:'人事百宝箱',create:'创作中心',me:'我的',desk:'风险排查',guide:'自查指引'}
+const taskRow=t=>`<button class="mrow" data-act="myTask" data-id="${t.id}">${tile('FileCheck2','blue')}<span><b>${t.autoCheck?'全量核验':'个人征信自查'}</b><small>截止 ${t.expiry}</small></span>${badge(t.state)}${icon('ChevronRight',15)}</button>`
+const pages={launch:'支付宝小程序上架',verify:'易码付核验通',feedback:'吐槽大会',home:'易码付百宝箱',hr:'人事百宝箱',create:'创作中心',me:'我的',desk:'风险排查',guide:'自查指引'}
+function miniIcon(id){return ({feedback:'MessageSquare',hr:'ShieldCheck',launch:'Boxes',verify:'ScanSearch',training:'BookOpen'}[id]||'LayoutGrid')}
+function miniLogo(id){return ({feedback:'feedback',hr:'hr',launch:'launch',wechat:'wechat',verify:'verify',training:'training'}[id]||'custom')}
+function mobileCatalog(){
+  const catalog=[...(app.home?.catalog||[])],order=app.home?.layout?.order||[],byId=new Map(catalog.map(m=>[m.id,m]))
+  const result=order.map(id=>byId.get(id)).filter(Boolean)
+  for(const m of catalog)if(!result.includes(m))result.push(m)
+  return result
+}
+function miniCard(m,index,editing,total){return `<div class="mini-app-card logo-${miniLogo(m.id)}"><button class="mini-app-open" data-act="mobile" data-id="${esc(m.id)}"><span class="mini-app-icon">${icon(miniIcon(m.id),25)}</span><span class="mini-app-copy"><b>${esc(m.name)}</b><small>${esc(m.summary)}</small></span></button>${editing?`<div class="mini-layout-controls"><button data-act="layoutMove" data-id="${index}|-1" ${index?'':'disabled'}>上移</button><button data-act="layoutMove" data-id="${index}|1" ${index===total-1?'disabled':''}>下移</button></div>`:''}</div>`}
+function miniMessage(m){return `<button class="mini-message" data-act="mobile" data-id="feedback"><span class="mini-message-icon">${icon('Bell',21)}</span><span><b>${esc(m.title)}</b><small>${esc(m.summary)} · ${esc(m.createdAt)}</small></span>${m.readAt?'':'<em>未读</em>'}</button>`}
+const wukongQuotes=[
+  '曾经有一份真诚的爱情放在我面前。',
+  '如果上天能够给我一个再来一次的机会。',
+  '我希望是：一万年。',
+  '我猜中了开头，却猜不中这结局。'
+]
+function mobileWukong(){
+  const quote=wukongQuotes[app.wukongQuoteIndex||0],messages=app.wukongMessages||[]
+  const fab='<button class="mobile-wukong-fab" data-act="xiaowukong" aria-label="打开小悟空"><img src="/assets/Xiaowukong.png" alt=""><span><b>小悟空</b><small>陪你聊两句</small></span><span class="mobile-wukong-bubble">我希望是：一万年。</span></button>'
+  if(!app.xiaowukongOpen)return fab
+  const log=messages.map(m=>`<div class="mobile-wukong-line ${m.mine?'mine':''}"><span>${esc(m.text)}</span></div>`).join('')
+  return `<div class="mobile-wukong-layer"><div class="mobile-wukong-panel"><div class="mobile-wukong-head"><div class="mobile-wukong-avatar"><img src="/assets/Xiaowukong.png" alt=""></div><div><b>小悟空</b><small>J A R V I S · 情绪陪伴</small></div><button data-act="xiaowukong" aria-label="关闭">×</button></div><div class="mobile-wukong-greeting">曾经有一份真诚的爱情放在我面前。<small>想聊天、听一句喜欢的话，或者来点打气，我都在。</small></div><div class="mobile-wukong-hero"><span></span><img src="/assets/Xiaowukong.png" alt=""><b>师父，我在！</b><small>点一下就能继续聊</small></div><div class="mobile-wukong-card"><div class="mobile-wukong-label">今日一句 <button data-act="mobileWukongRefresh">换一句</button></div><p>${esc(quote)}</p></div><div class="mobile-wukong-card boost"><div class="mobile-wukong-label">今日打气</div><p>先完成，再完美。你的努力会留下答案。</p></div><div class="mobile-wukong-chat"><div class="mobile-wukong-label">和小悟空聊聊</div><div class="mobile-wukong-prompts"><button data-act="mobileWukongPrompt" data-id="大话西游">讲讲《大话西游》</button><button data-act="mobileWukongPrompt" data-id="紫霞仙子">聊聊紫霞仙子</button></div><div class="mobile-wukong-log">${log||'<p class="mobile-wukong-empty">把今天的心情告诉我，我会认真听。</p>'}</div><div class="mobile-wukong-input-row"><input class="mobile-wukong-input" placeholder="说说你现在的心情" maxlength="120"><button data-act="mobileWukongSend" aria-label="发送">${icon('Send',18)}</button></div></div></div></div>${fab}`
+}
 function mobile(){
-  const {tasks,user,canHR}=app.home
+  const {tasks,user,canHR,messageCount}=app.home
   const p=app.view||'home'
   let body=''
-  const title=s=>'<h2>'+s+'</h2>'
-  if(p==='home')body=`<div class="mhero"><img class="art" src="/assets/shield.svg" alt=""><h1>你好，${esc(user.name)}</h1><p>今天有 <b>${tasks.filter(t=>!t.closed).length}</b> 项待办</p></div>${title('我的应用')}<div class="stack">${moduleCards()}</div>${title('个人任务')}<div class="box">${tasks.map(taskRow).join('')||empty('还没有任务')}</div>`
+  const title=s=>'<h2 class="mini-title">'+s+'</h2>'
+  if(p==='home'){
+    const ordered=mobileCatalog(),columns=app.home.layout?.columns===2?2:3,editing=!!app.layoutEditing
+    body=`<section class="mini-hero"><img src="/assets/treasure.png" alt=""><div><h1>如你所想，<strong>易码付百宝箱</strong></h1><p>各种 AI 应用，一站式备齐</p></div></section>
+      <div class="mini-greeting">你好，${esc(user.name)}</div>
+      <div class="mini-section-head"><h2>全部应用</h2><span class="mini-count">${ordered.length} 个</span><button class="mini-layout-toggle" data-act="layoutEdit">${editing?'完成':'编辑布局'}</button></div>
+      ${editing?`<div class="mini-layout-hint">应用顺序和卡片列数只对当前员工生效。<span>布局</span><button data-act="layoutColumns" data-id="2" class="${columns===2?'active':''}">两列</button><button data-act="layoutColumns" data-id="3" class="${columns===3?'active':''}">三列</button></div>`:''}
+      <div class="mini-app-grid ${columns===2?'two':''}">${ordered.map((m,i)=>miniCard(m,i,editing,ordered.length)).join('')||'<div class="mini-empty">暂无已开通应用</div>'}</div>
+      ${tasks.length?title('个人任务')+'<div class="box">'+tasks.map(taskRow).join('')+'</div>':''}
+      <button class="mini-card mini-message-entry" data-act="mobile" data-id="messages">${tile('Bell','blue',24)}<span><b>消息中心</b><small>${messageCount?messageCount+' 条未读提醒':'暂无未读提醒'}</small></span>${messageCount?'<em>'+messageCount+'</em>':''}${icon('ChevronRight',20)}</button>`
+  }
+  if(p==='messages')body=`<div class="mini-page-title">消息中心</div><div class="mini-list">${(app.messages||[]).map(miniMessage).join('')||'<div class="mini-empty">暂无消息</div>'}</div>`
   if(p==='launch')body=launchPage()
   if(p==='verify')body=verifyPage()
+  if(p==='feedback')body=feedback()
   if(p==='hr')body=`<div class="mhero"><img class="art" src="/assets/shield.svg" alt=""><h1>人事百宝箱</h1><p>员工自查与进度跟踪</p></div>
+    <section class="box mini-insurance"><div class="row"><span class="mini-insurance-icon">${tile('HeartHandshake','teal',22)}</span><span class="grow"><b>我的商业险</b><small>我的保障</small></span><span class="mini-insurance-status">在保</span></div><div class="mini-insurance-grid"><div><small>保障类型</small><b>员工</b></div><div><small>投保日期</small><b>2025-12-01</b></div><div><small>保障状态</small><b class="ok">保障中</b></div></div></section>
     ${canHR?'<button class="box mrow" data-act="nav" data-id="risk">'+tile('ShieldCheck')+'<span>员工风险排查</span>'+icon('ChevronRight')+'</button>':''}
     ${title('我的核验任务')}<div class="box">${tasks.map(taskRow).join('')||empty('暂无任务')}</div>
     ${title('办理帮助')}<div class="box"><button class="mrow" data-act="mobile" data-id="guide">${tile('BookOpen','teal')}<span>个人征信自查指引</span>${icon('ChevronRight')}</button></div>`
   if(p==='desk'&&canHR)body=`<div class="desk"><div class="actions wrap">${nav.map(([k,name])=>btn('nav',name,'',k===app.page?'btn primary':'btn',k)).join('')}</div>${app.page==='risk'?riskPage():app.page==='sources'?sources():pageList()}</div>`
   if(p==='guide')body='<div class="box item">'+steps+link('copy','复制征信中心网址','https://www.pbccrc.org.cn/','Copy')+'</div>'
   if(p==='create')body=primary('editModule','创建模块')+title('我的模块')+app.home.modules.filter(m=>m.ownerId===user.id).map(manage).join('')
-  if(p==='me')body=`<div class="box item">${kv({'姓名':user.name,'工号':user.no,'角色':roleName[user.role]})}${switches()}${btn('refresh','刷新数据','RefreshCw')}</div>`
+  if(p==='me')body=`${title('我的任务')}<div class="box">${tasks.map(taskRow).join('')||empty('暂无任务')}</div><div class="box item">${kv({'姓名':user.name,'登录编号':user.username,'手机号':maskPhone(user.phone),'工号':user.no,'角色':roleName[user.role]})}${switches()}${!app.home.demo?btn('password','账号密码','LockKeyhole')+btn('logout','退出登录','LogOut'):''}${btn('refresh','刷新数据','RefreshCw')}</div>`
   const back=!['home','create','me'].includes(p)
   $('#app').innerHTML=`<div class="mobile"><div class="mtop">${back?btn('mobile','','ChevronLeft','ico',p==='desk'||p==='guide'?'hr':'home'):''}${pages[p]}<span>•••　◉</span></div>
-    <div class="mbody">${body}</div><div class="mtabs">${[['home','首页','House'],['create','创作','LayoutGrid'],['me','我的','UserRound']].filter(([k])=>k!=='create'||app.home.grants.modules).map(([id,name,ic])=>btn('mobile',name,ic,'mtab '+(id===p?'on':''),id)).join('')}</div></div>`
+    <div class="mbody">${body}</div><div class="mtabs">${[['home','首页','House'],['create','创作','LayoutGrid'],['me','我的','UserRound']].filter(([k])=>k!=='create'||app.home.grants.modules).map(([id,name,ic])=>btn('mobile',name,ic,'mtab '+(id===p?'on':''),id)).join('')}</div>${p==='home'?mobileWukong():''}</div>`
+}
+actions.xiaowukong=()=>{
+  if(app.phone){app.xiaowukongOpen=!app.xiaowukongOpen;render();return}
+  const quote=wukongQuotes[app.wukongQuoteIndex||0]
+  dialog('小悟空',`<div class="xiaowukong-dialog"><div class="xiaowukong-profile"><img src="/assets/Xiaowukong.png" alt=""><div><b>小悟空</b><small>J A R V I S · 情绪陪伴</small></div><span class="badge teal">已开启</span></div><div class="xiaowukong-greeting">曾经有一份真诚的爱情放在我面前。<small>想聊天、听一句喜欢的话，或者来点打气，我都在。</small></div><div class="xiaowukong-hero-figure"><span class="xiaowukong-hero-orbit"></span><img src="/assets/Xiaowukong.png" alt=""><b>师父，我在！</b><small>点一下就能继续聊</small></div><div class="xiaowukong-quote"><div class="xiaowukong-label">今日一句 ${btn('xiaowukongRefresh','换一句','RefreshCw','link')}</div><p class="xw-quote-text">${esc(quote)}</p></div><div class="xiaowukong-quote boost"><div class="xiaowukong-label">今日打气</div><p>先完成，再完美。你的努力会留下答案。</p></div><div class="xiaowukong-chat"><div class="xiaowukong-label">和小悟空聊聊</div><div class="xiaowukong-prompts">${btn('xiaowukongPrompt','讲讲《大话西游》','','','大话西游')}${btn('xiaowukongPrompt','聊聊紫霞仙子','','','紫霞仙子')}</div><div class="xw-chat-log"><p class="xw-chat-empty">把今天的心情告诉我，我会认真听。</p></div><div class="xw-chat-row"><input class="xw-chat-input" placeholder="说说你现在的心情" maxlength="120"><button data-act="xiaowukongSend" aria-label="发送">${icon('Send',18)}</button></div></div></div>`,'','xiaowukong-dialog')
+}
+actions.xiaowukongRefresh=()=>{app.wukongQuoteIndex=((app.wukongQuoteIndex||0)+1)%wukongQuotes.length;const el=document.querySelector('.xw-quote-text');if(el)el.textContent=wukongQuotes[app.wukongQuoteIndex]}
+actions.xiaowukongSend=()=>{
+  const input=document.querySelector('.xw-chat-input');if(!input)return
+  const text=input.value.trim();if(!text)return
+  const log=document.querySelector('.xw-chat-log');if(!log)return
+  if(log.querySelector('.xw-chat-empty'))log.innerHTML=''
+  log.insertAdjacentHTML('beforeend',`<p class="xw-chat-mine">${esc(text)}</p><p class="xw-chat-reply">我听到了。先把这件事放在心上，给自己一点空间，再决定下一步。</p>`);input.value=''
+}
+function wukongMovieReply(topic){
+  return topic==='紫霞仙子'?'紫霞仙子既浪漫又勇敢。她相信自己的选择，也愿意为选择承担后果。我们可以聊她的爱情、自由，或者那份带着遗憾的坚持。':'可以。大话西游借至尊宝和紫霞仙子的相遇，讲一个人从逃避到承担。月光宝盒、紫青宝剑和爱情交织在一起，最后留下的是错过、选择和成长。'
+}
+actions.xiaowukongPrompt=topic=>{
+  const log=document.querySelector('.xw-chat-log');if(!log)return
+  if(log.querySelector('.xw-chat-empty'))log.innerHTML=''
+  log.insertAdjacentHTML('beforeend',`<p class="xw-chat-mine">${esc(topic)}</p><p class="xw-chat-reply">${esc(wukongMovieReply(topic))}</p>`)
+}
+actions.mobileWukongRefresh=()=>{app.wukongQuoteIndex=((app.wukongQuoteIndex||0)+1)%wukongQuotes.length;render()}
+actions.mobileWukongSend=()=>{
+  const input=document.querySelector('.mobile-wukong-input');if(!input)return
+  const text=input.value.trim();if(!text)return
+  app.wukongMessages=[...(app.wukongMessages||[]),{mine:true,text},{mine:false,text:'我听到了。先给自己一点空间，再决定下一步。'}];render()
+}
+actions.mobileWukongPrompt=topic=>{app.wukongMessages=[...(app.wukongMessages||[]),{mine:true,text:topic},{mine:false,text:wukongMovieReply(topic)}];render()}
+actions.layoutEdit=()=>{app.layoutEditing=!app.layoutEditing;render()}
+actions.layoutMove=async token=>{
+  const [indexText,deltaText]=String(token).split('|'),index=Number(indexText),delta=Number(deltaText),ordered=mobileCatalog(),target=index+delta
+  if(!Number.isInteger(index)||!Number.isInteger(target)||target<0||target>=ordered.length)return
+  const order=ordered.map(m=>m.id);[order[index],order[target]]=[order[target],order[index]]
+  try{app.home.layout={order,columns:app.home.layout?.columns===2?2:3};await api('layout/save',app.home.layout);render();toast('应用顺序已保存')}catch(e){fail(e)}
+}
+actions.layoutColumns=async columns=>{
+  columns=Number(columns);if(columns!==2&&columns!==3)return
+  try{app.home.layout={order:mobileCatalog().map(m=>m.id),columns};await api('layout/save',app.home.layout);render();toast('卡片布局已保存')}catch(e){fail(e)}
 }
 actions.mobile=async id=>{closeAll();app.view=id;await actions.refresh();scrollTo(0,0)}
 actions.myTask=id=>{
   const t=app.home.tasks.find(x=>x.id===id)
-  dialog('个人征信自查',badge(t.state)+kv({'目的':t.purpose,'查阅范围':t.scope,'授权期':t.start+' 至 '+t.expiry,'经办人':t.by,'本人反馈':t.feedback,'人事回复':t.reply})+steps+
+  const files=(t.attachments||[]).map(x=>`<div class="mini-uploaded"><b>${esc(x.channel)}</b><small>${esc(x.date)} · 已回传员工档案</small></div>`).join('')
+  const slots=[...channels.slice(0,4),['个人征信','中国人民银行征信中心','','','https://www.pbccrc.org.cn/']].map(c=>`<label class="mini-upload-slot"><span>${esc(c[0])}</span><a href="${esc(c[4])}" target="_blank" rel="noreferrer noopener">先打开查询网址 ↗</a><input type="file" accept=".pdf,.png,.jpg,.jpeg" data-task-upload data-task-id="${esc(id)}" data-task-channel="${esc(c[0])}"><small>完成查询后上传 PDF / 图片</small></label>`).join('')
+  dialog('个人征信自查',badge(t.state)+kv({'目的':t.purpose,'查阅范围':t.scope,'授权期':t.start+' 至 '+t.expiry,'经办人':t.by,'本人反馈':t.feedback,'人事回复':t.reply})+`<h3 class="mini-upload-title">查询后逐项上传</h3><p class="mini-upload-hint">先打开对应官方查询网址，按页面流程完成查询，最后上传结果。每份材料都会自动回传员工档案，由人事逐项复核。</p><div class="mini-upload-grid">${slots}</div>${files?'<h3 class="mini-upload-title">已上传材料</h3>'+files:''}`+steps+
     link('copy','复制官方渠道说明','https://www.pbccrc.org.cn/zxfw/gr/cx/20241029/6bb3ada5b92641779ee33e06c30f1e4c.html','Copy'),
     (!t.closed?link('respond','撤回',id+'|已撤回'):'')+((!t.closed||t.state==='已复核')&&t.state!=='异议处理中'?btn('respond','提出异议','','btn',id+'|异议处理中'):'')+
     (['待本人办理','待补充材料'].includes(t.state)?primary('respond','已办理','Check',id+'|本人已办理'):''))
 }
+document.addEventListener('change',async e=>{
+  const input=e.target.closest('input[data-task-upload]')
+  if(!input||!input.files?.[0])return
+  const file=input.files[0]
+  if(file.size>2*1024*1024){toast('文件请控制在 2 MB 内');input.value='';return}
+  const reader=new FileReader()
+  reader.onload=async()=>{
+    try{await hr('taskAttachment',{id:input.dataset.taskId,channel:input.dataset.taskChannel,file:reader.result});toast('材料已上传并回传员工档案');await actions.refresh();actions.myTask(input.dataset.taskId)}catch(err){toast(err.message||'上传失败')}
+    finally{input.value=''}
+  }
+  reader.readAsDataURL(file)
+})
 actions.respond=token=>{
   const [id,state]=token.split('|'),t=app.home.tasks.find(t=>t.id===id)
   formDialog(state,state==='本人已办理'?agree('我已在本人设备完成查询，将向经办人出示约定事项。'):state==='已撤回'?notice('撤回后本次任务将停止办理。'):area('feedback','说明需要核实的问题，请勿填写证件号或债务信息。'),'确认提交',async b=>{
@@ -182,10 +400,10 @@ async function start(){
   const {demo}=await api('mode');app.demo=demo
   if(app.phone){
     const page=new URLSearchParams(location.search).get('page')
-    app.view=['hr','verify','launch'].includes(page)?page:'home'
+    app.view=['hr','verify','launch','feedback'].includes(page)?page:'home'
   }
   if(!sessionStorage.getItem(app.phone?'miniSession':'webSession')){
-    if(!demo&&(!app.phone||!sessionStorage.webSession))return actions.login()
+    if(!app.phone||!demo&&!sessionStorage.webSession||new URLSearchParams(location.search).get('portal')==='merchant')return actions.login()
     if(demo){
       const {session}=await api('session',{demoUser:app.phone?'member':'admin'})
       setSession(session)
@@ -193,10 +411,22 @@ async function start(){
   }
   try{await actions.refresh()}catch(e){
     if(e.status!==401)throw e
-    if(!demo)return actions.login()
+    setSession('')
+    if(!demo||!app.phone)return actions.login()
     const {session}=await api('session',{demoUser:app.phone?'member':'admin'})
     setSession(session);await actions.refresh()
   }
 }
 window.addEventListener('hashchange',()=>{if(!app.phone&&app.home)actions.nav(location.hash.slice(1)).catch(fail)})
-start().catch(fail)
+actions.reload=()=>location.reload()
+window.addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.data?.type!=='ymf-preview-session'||typeof e.data.token!=='string'||!e.data.token)return
+  sessionStorage.setItem('miniSession',e.data.token)
+  if(app.phone)actions.refresh().catch(fail)
+})
+start().catch(e=>{
+  if(e.stale)return
+  if($('#app').children.length)return fail(e)
+  $('#app').innerHTML='<section class="login box"><h2>暂时无法打开后台</h2><p>'+esc(e.message)+'</p>'+
+    primary('reload','重新加载','RefreshCw')+(app.home?btn('logout','退出登录','LogOut'):'')+'</section>'
+})

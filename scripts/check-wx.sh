@@ -1,6 +1,6 @@
 #!/bin/bash
 set -eu
-cd "$(dirname "$0")/../miniprogram"
+cd "${1:-$(dirname "$0")/../miniprogram}"
 cc=/Applications/wechatwebdevtools.app/Contents/Resources/app.asar.unpacked/node_modules/wcc-exec
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT

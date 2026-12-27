@@ -31,7 +31,7 @@ const phase=()=>{
 export async function loadBattle(id=selected,force=false){
  const seq=++loadId
  const next=await call('view',{id})
- if(seq!==loadId||app.page!=='battle')return false
+ if(seq!==loadId||!['battle','campaigns'].includes(app.page))return false
  const changed=force||!info||info.today!==next.today||info.board.id!==next.board.id||info.board.version!==next.board.version||JSON.stringify(info.list)!==JSON.stringify(next.list)||info.manager!==next.manager
  if(!info||next.board.id!==info.board.id||JSON.stringify(info.board.metrics)!==JSON.stringify(next.board.metrics)||force){
    idx=next.board.primary;rank=next.board.rank;resetPages();rotate=false

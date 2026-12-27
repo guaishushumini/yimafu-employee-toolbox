@@ -1,0 +1,80 @@
+const crypto=require('node:crypto')
+const {ensure,allow,field,pick,find,uid}=require('../../server/common.cjs')
+const {stamp}=require('../hr/matching.cjs')
+
+function seed(){return {items:[],comments:[],reactions:[],reports:[],messages:[],deliveries:[]}}
+const manager=u=>['admin','manager','hr'].includes(u.role)
+function notify(state,userIds,type,title,summary,feedbackId,ctx){
+  state.feedback.messages??=[]
+  const created=[]
+  for(const userId of new Set(userIds.filter(Boolean))){
+    const message={id:uid(),userId,type,title,summary,feedbackId,readAt:'',createdAt:stamp()}
+    state.feedback.messages.unshift(message);created.push(message)
+  }
+  state.feedback.messages=state.feedback.messages.slice(0,20000)
+  if(ctx?.wechat)for(const message of created)ctx.wechat.queue(state,[message.userId],message)
+}
+function visible(state,user,item){
+  if(item.status==='隐藏'&&!manager(user))return false
+  if(manager(user))return true
+  if(item.authorId===user.id)return true
+  if(item.audienceType==='all')return true
+  if(item.audienceType==='boss')return user.role==='admin'||item.targetUserId===user.id
+  return item.targetUserId===user.id
+}
+function people(users,user){return users.filter(x=>x.id!==user.id&&x.role!=='merchant'&&!x.disabled).map(x=>({id:x.id,name:x.name,role:x.role}))}
+function summary(item,users,viewer){
+  const author=users.find(x=>x.id===item.authorId)
+  const reward=item.reward?{amount:item.reward.amount,status:item.reward.status,claimedAt:item.reward.claimedAt||'',expiresAt:item.reward.expiresAt||''}:null
+  return {...item,reward,authorName:item.authorMode==='anonymous'&&!manager(viewer)?'匿名':author?.name||'已离职',targetName:users.find(x=>x.id===item.targetUserId)?.name||'',comments:0,reactions:0}
+}
+function handle(state,user,op,b,ctx){
+  state.feedback??=seed(); const f=state.feedback, users=ctx.users
+  if(op==='people')return people(users,user)
+  if(op==='messages')return f.messages.filter(x=>x.userId===user.id).slice(0,100)
+  if(op==='read'){const m=find(f.messages,b.id);allow(m.userId===user.id);m.readAt=stamp();ctx.changed=true;return {}}
+  if(op==='list'){
+    const rows=f.items.filter(x=>!x.deletedAt&&visible(state,user,x)).filter(x=>!b.status||x.status===b.status).map(x=>summary(x,users,user))
+    for(const x of rows){x.comments=f.comments.filter(c=>c.feedbackId===x.id&&!c.deletedAt).length;x.reactions=f.reactions.filter(r=>r.feedbackId===x.id).length}
+    return rows
+  }
+  if(op==='create'){
+    const audience=pick(b.audienceType,['all','boss','person']),category=pick(b.category,['吐槽','建议','表扬','求助'])
+    const content=field(b.content,1000); const mode=pick(b.authorMode,['real','anonymous'])
+    let targetUserId=''
+    if(audience==='person'){targetUserId=String(b.targetUserId||'');ensure(users.some(x=>x.id===targetUserId&&x.id!==user.id&&x.role!=='merchant'&&!x.disabled),'请选择有效的指定人')}
+    if(audience==='boss')targetUserId=users.find(x=>x.role==='admin')?.id||''
+    const item={id:uid(),orgId:'company',authorId:user.id,authorMode:mode,audienceType:audience,targetUserId,category,content,status:'待查看',handlerId:'',handlerNote:'',createdAt:stamp(),updatedAt:stamp(),closedAt:'',deletedAt:''}
+    f.items.unshift(item);ctx.changed=true
+    const recipients=audience==='all'?users.filter(x=>manager(x)).map(x=>x.id):[targetUserId,...users.filter(x=>manager(x)).map(x=>x.id)]
+    notify(state,recipients,'feedback_new',audience==='all'?'新的全员反馈':'新的反馈','有一条新的反馈待查看',item.id,ctx)
+    return summary(item,users,user)
+  }
+  if(op==='reward'){
+    const item=find(f.items,b.id); ensure(!item.deletedAt,'反馈已移除',404)
+    allow(['admin','manager'].includes(user.role));
+    ensure(['建议','表扬'].includes(item.category),'只有建议和表扬可以发放打赏')
+    ensure(!item.reward||item.reward.status==='已领取','这条反馈已经有待领取的打赏')
+    const amount=Number(b.amount);ensure(Number.isFinite(amount)&&amount>=1&&amount<=200,'打赏金额需在 1 至 200 元之间')
+    const password=field(b.password,20);ensure(password.length>=4,'口令至少 4 个字符')
+    item.reward={id:uid(),amount:Number(amount.toFixed(2)),passwordHash:crypto.createHash('sha256').update(password).digest('hex'),status:'待领取',claimedBy:'',claimedAt:'',expiresAt:field(b.expiresAt||'',30,true),createdBy:user.id,createdAt:stamp(),note:field(b.note||'',100,true)}
+    item.updatedAt=stamp();ctx.changed=true
+    const recipients=item.audienceType==='person'?[item.targetUserId]:item.audienceType==='boss'?[item.authorId]:users.filter(x=>x.role==='employee'||x.role==='hr').map(x=>x.id)
+    notify(state,recipients,'feedback_reward','老板已发放口令红包','这条反馈已获得 '+item.reward.amount+' 元打赏，可凭口令领取',item.id,ctx)
+    return summary(item,users,user)
+  }
+  if(op==='claimReward'){
+    const item=find(f.items,b.id); ensure(!item.deletedAt,'反馈已移除',404)
+    allow(visible(state,user,item));const reward=item.reward;ensure(reward,'这条反馈还没有打赏');ensure(reward.status==='待领取','打赏已领取或不可用');if(reward.expiresAt)ensure(reward.expiresAt>=new Date().toISOString().slice(0,10),'打赏已过期');if(item.audienceType==='person')allow(item.targetUserId===user.id);const password=field(b.password,20);const hash=crypto.createHash('sha256').update(password).digest('hex');ensure(hash===reward.passwordHash,'口令不正确');reward.status='已领取';reward.claimedBy=user.id;reward.claimedAt=stamp();item.updatedAt=stamp();ctx.changed=true;return {amount:reward.amount,status:reward.status}
+  }
+  const item=find(f.items,b.id); ensure(!item.deletedAt,'反馈已移除',404)
+  if(op==='detail'){allow(visible(state,user,item));return {...summary(item,users,user),comments:f.comments.filter(c=>c.feedbackId===item.id&&!c.deletedAt).map(c=>({...c,authorName:c.authorMode==='anonymous'&&!manager(user)?'匿名':(users.find(x=>x.id===c.authorId)?.name||'已离职')})),reports:f.reports.filter(x=>x.feedbackId===item.id).length}}
+  if(op==='comment'){allow(visible(state,user,item));const content=field(b.content,500);const authorMode=pick(b.authorMode||'real',['real','anonymous']);f.comments.push({id:uid(),feedbackId:item.id,authorId:user.id,authorMode,content,createdAt:stamp(),deletedAt:''});ctx.changed=true;notify(state,[item.authorId,item.targetUserId],'feedback_comment','收到新评论','你的反馈收到一条新评论',item.id,ctx);return {}}
+  if(op==='react'){allow(visible(state,user,item));const old=f.reactions.find(x=>x.feedbackId===item.id&&x.userId===user.id);if(old)f.reactions=f.reactions.filter(x=>x!==old);else f.reactions.push({feedbackId:item.id,userId:user.id,type:'support',createdAt:stamp()});ctx.changed=true;return {active:!old}}
+  if(op==='report'){allow(visible(state,user,item));f.reports.push({id:uid(),feedbackId:item.id,reporterId:user.id,reason:field(b.reason,80),note:field(b.note||'',300,true),status:'待处理',handledBy:'',createdAt:stamp(),handledAt:''});ctx.changed=true;notify(state,users.filter(x=>manager(x)).map(x=>x.id),'feedback_report','有新的反馈举报','请及时处理举报',item.id,ctx);return {}}
+  allow(manager(user))
+  if(op==='update'){const status=pick(b.status,['待查看','已查看','处理中','已回复','已关闭','隐藏']);item.status=status;item.handlerId=user.id;item.handlerNote=field(b.handlerNote||'',500,true);item.updatedAt=stamp();if(status==='已关闭')item.closedAt=stamp();ctx.changed=true;notify(state,[item.authorId,item.targetUserId],'feedback_status','反馈状态已更新','你的反馈状态已更新为“'+status+'”',item.id,ctx);return {}}
+  if(op==='delete'){item.deletedAt=stamp();ctx.changed=true;return {}}
+  ensure(false,'无此反馈操作',404)
+}
+module.exports={seed,handle}

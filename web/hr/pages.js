@@ -1,7 +1,7 @@
 import {options,executionProgress} from './report.js'
 import {app,esc,btn,link,primary,tile,avatar,badge,icon,table,filterbar,matches,paginate,head,pageHead,empty,agree,input} from '../ui.js'
 export const nav=[
-  ['risk','风险排查','ShieldCheck'],['records','核验记录','Files'],['review','复核中心','ClipboardCheck'],
+  ['risk','风险排查','ShieldCheck'],['records','核验记录','Files'],['review','复核中心','ClipboardCheck'],['insurance','员工保障','HeartHandshake'],
   ['credit','征信自查','FileCheck2'],['staff','员工档案','UsersRound'],['library','核验资料库','Database'],['sources','官方查询','Globe']
 ]
 export const channels=[
@@ -29,6 +29,7 @@ export function person(r){
 }
 export function summary(r){
   if(r.invalid)return '依据有变更'
+  if(r.autoCheck)return '已自动回传档案'+(r.hits.length?' · '+r.hits.length+' 条线索':'')
   if(r.batch)return (r.hits.length?r.hits.length+' 条线索 · ':'')+'执行 '+executionProgress(r).count+'/3 项已登记'
   if(r.hits.length)return r.hits.length>1?r.hits.length+' 条本地线索':r.hits[0].kind
   return r.manual.length?'官网已登记':r.scope?'未匹配':'暂无资料'
@@ -70,7 +71,7 @@ export function pageList(){
   const list={
     records:['核验记录','查看本地比对结果、官网登记及复核意见。',btn('export','导出摘要','Download')+primary('newCheck','发起核验'),'姓名、工号或部门',['查询中','待复核','已完成','已复核','已排除同名','未匹配','待补充资料','需重新核验']],
     review:['复核中心','核对身份与依据，排除同名，跟进需要补充的资料。',btn('nav','全部核验记录','Files','btn','records'),'姓名或工号',['待复核','需重新核验']],
-    credit:['征信自查','仅记录授权范围与办理进度，报告由员工本人保管。',btn('guide','自查指引','BookOpen')+primary('startTask','发起自查'),'姓名、工号或部门',['待本人办理','本人已办理','已出示待复核','已复核','待补充材料','异议处理中','授权已到期','已撤回','已取消']],
+    credit:['征信自查','可建立单项自查任务，也可以全量核验并自动回传内部档案。',btn('guide','自查指引','BookOpen')+primary('startFullTask','全量核验并回传','ShieldCheck')+primary('startTask','发起自查'),'姓名、工号或部门',['待本人办理','本人已办理','已出示待复核','已复核','待补充材料','异议处理中','授权已到期','已撤回','已取消']],
     staff:['员工档案','按工号关联员工，选定档案后可直接发起核验。',btn('import','导入花名册','Upload','btn','staff')+primary('newStaff','新增员工'),'姓名、工号或部门',[...new Set(staff.map(s=>s.dept))],'全部部门'],
     library:['核验资料库','录入已获授权的资料，区分证件一致、部分匹配与仅同名。',btn('import','批量导入','Upload','btn','library')+primary('newSource','录入资料'),'姓名、来源或编号',options.kinds,'全部类型']
   }[p]
@@ -82,7 +83,7 @@ export function filteredRecords(){
 export function listRows(){
   const {staff,tasks,lib}=app.h
   const filter=(s)=>!app.filter||s===app.filter
-  if(app.page==='staff')return paginate(staff.filter(r=>filter(r.dept)&&matches(r.name,r.no,r.dept)),['员工','部门','岗位','证件号','关联核验','操作'],s=>[person(s),esc(s.dept),esc(s.job),s.masked,app.h.records.filter(r=>r.staffId===s.id).length,link('choose','核验',s.id)+link('startTask','发起自查',s.id)])
+  if(app.page==='staff')return paginate(staff.filter(r=>filter(r.dept)&&matches(r.name,r.no,r.dept)),['员工','部门','岗位','证件号','关联核验','操作'],s=>[person(s),esc(s.dept),esc(s.job),s.masked,app.h.records.filter(r=>r.staffId===s.id).length,(app.h.records.find(r=>r.staffId===s.id)?link('record','查看档案',app.h.records.find(r=>r.staffId===s.id).id):'')+link('choose','核验',s.id)+link('startTask','发起自查',s.id)])
   if(app.page==='library')return paginate(lib.filter(r=>filter(r.type)&&matches(r.name,r.source,r.ref)),['姓名','信息类型','来源','核实日期','证件号','操作'],r=>[esc(r.name),esc(r.type),esc(r.source),r.date,r.masked,link('sourceDetail','详情',r.id)])
   if(app.page==='credit')return paginate(tasks.filter(r=>filter(r.state)&&matches(r.name,r.no,r.dept)),['员工','核对范围','授权截止','进度','经办人','操作'],t=>[person(t),esc(t.scope),t.expiry,badge(t.state),esc(t.by),link('task','查看任务',t.id)])
   return paginate(filteredRecords(),rowsTitle,r=>recordCells(r))
