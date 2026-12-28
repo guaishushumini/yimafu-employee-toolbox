@@ -8,13 +8,13 @@ test('下载中心入口和桌面客户端包完整',()=>{
   const app=read('web/app.js'),html=read('web/index.html'),page=read('web/downloads.js')
   assert.match(app,/下载中心/)
   assert.match(app,/downloadCenterPage/)
-  assert.match(html,/manifest\.webmanifest/)
+  assert.match(html,/manifest\.json/)
   assert.match(html,/name="ymf-build"/)
   assert.match(app,/version\.json\?ts=/)
-  assert.match(page,/易码付工作台-Mac-1\.0\.0\.zip/)
-  assert.match(page,/易码付工作台-Windows-1\.0\.0\.zip/)
-  assert.match(page,/易码付工作台-Android-1\.0\.0\.zip/)
-  for(const file of ['web/assets/downloads/易码付工作台-Mac-1.0.0.zip','web/assets/downloads/易码付工作台-Windows-1.0.0.zip','web/assets/downloads/易码付工作台-Android-1.0.0.zip']){
+  assert.match(page,/client-mac-1\.0\.0\.zip/)
+  assert.match(page,/client-windows-1\.0\.0\.zip/)
+  assert.match(page,/client-android-1\.0\.0\.zip/)
+  for(const file of ['web/assets/downloads/client-mac-1.0.0.zip','web/assets/downloads/client-windows-1.0.0.zip','web/assets/downloads/client-android-1.0.0.zip']){
     assert(fs.existsSync(path.join(root,file)),file)
     assert(fs.statSync(path.join(root,file)).size>500,file)
   }
