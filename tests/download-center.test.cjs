@@ -13,10 +13,10 @@ test('下载中心入口和桌面客户端包完整',()=>{
   assert.match(app,/version\.json\?ts=/)
   assert.match(app,/Xiaowukong\.png/)
   assert.match(read('web/workbench.js'),/ymf-hero-companion/)
-  assert.match(page,/client-mac-1\.1\.0\.zip/)
-  assert.match(page,/client-windows-1\.1\.0\.zip/)
-  assert.match(page,/client-android-1\.1\.0\.zip/)
-  for(const file of ['web/assets/downloads/client-mac-1.1.0.zip','web/assets/downloads/client-windows-1.1.0.zip','web/assets/downloads/client-android-1.1.0.zip']){
+  assert.match(page,/client-mac-1\.2\.0\.zip/)
+  assert.match(page,/client-windows-1\.2\.0\.zip/)
+  assert.match(page,/client-android-1\.2\.0\.zip/)
+  for(const file of ['web/assets/downloads/client-mac-1.2.0.zip','web/assets/downloads/client-windows-1.2.0.zip','web/assets/downloads/client-android-1.2.0.zip']){
     assert(fs.existsSync(path.join(root,file)),file)
     assert(fs.statSync(path.join(root,file)).size>500,file)
   }
