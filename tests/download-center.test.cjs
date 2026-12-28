@@ -11,10 +11,10 @@ test('下载中心入口和桌面客户端包完整',()=>{
   assert.match(html,/manifest\.json/)
   assert.match(html,/name="ymf-build"/)
   assert.match(app,/version\.json\?ts=/)
-  assert.match(page,/client-mac-1\.0\.0\.zip/)
-  assert.match(page,/client-windows-1\.0\.0\.zip/)
-  assert.match(page,/client-android-1\.0\.0\.zip/)
-  for(const file of ['web/assets/downloads/client-mac-1.0.0.zip','web/assets/downloads/client-windows-1.0.0.zip','web/assets/downloads/client-android-1.0.0.zip']){
+  assert.match(page,/client-mac-1\.1\.0\.zip/)
+  assert.match(page,/client-windows-1\.1\.0\.zip/)
+  assert.match(page,/client-android-1\.1\.0\.zip/)
+  for(const file of ['web/assets/downloads/client-mac-1.1.0.zip','web/assets/downloads/client-windows-1.1.0.zip','web/assets/downloads/client-android-1.1.0.zip']){
     assert(fs.existsSync(path.join(root,file)),file)
     assert(fs.statSync(path.join(root,file)).size>500,file)
   }
@@ -27,6 +27,8 @@ test('工作台自动更新资源和版本清单可用',()=>{
   assert.match(read('server/start.cjs'),/\.json':'application\/json/)
 })
 test('桌面客户端启动文件存在',()=>{
+  assert.match(read('desktop/package-clients.cjs'),/swiftc/)
+  assert.match(read('desktop/src/YimafuWorkbench.swift'),/WKWebView/)
   assert(fs.existsSync(path.join(root,'desktop/clients/mac/易码付工作台.app/Contents/Info.plist')))
   assert(fs.existsSync(path.join(root,'desktop/clients/mac/易码付工作台.app/Contents/MacOS/易码付工作台')))
   assert(fs.existsSync(path.join(root,'desktop/clients/win/易码付工作台.cmd')))
