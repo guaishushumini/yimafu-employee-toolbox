@@ -70,7 +70,7 @@ dialog{border:0;padding:0;border-radius:16px;box-shadow:0 18px 80px #071e4833;co
 
 /* Desktop shell resilience and Xiaowukong branding. */
 #app{min-width:0}
-.shell{min-width:0;overflow:hidden}
+.shell{min-width:0;overflow:visible}
 .shell>header{min-width:0}
 .shell>header>.actions:first-child{flex:1;min-width:0}
 .shell>header>.userbar{flex:0 0 auto}
@@ -87,3 +87,6 @@ dialog{border:0;padding:0;border-radius:16px;box-shadow:0 18px 80px #071e4833;co
   .shell>header .line{display:none}
   .shell>header>.actions:first-child b{font-size:14px}
 }
+
+/* The companion stays attached to the viewport while the workbench scrolls. */
+body:not(:has(#app>.login)) .xiaowukong-fab{position:fixed!important;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:100;transform:translateZ(0)}

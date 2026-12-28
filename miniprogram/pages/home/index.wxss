@@ -62,7 +62,7 @@
 .login input{background:#f7f9fe;padding:20rpx 24rpx;height:94rpx}
 .login .sub+input{margin-top:16rpx}
 .foot.navlink{color:#245ed4;padding:15rpx}
-.wukong-fab{position:fixed;right:24rpx;bottom:112rpx;z-index:18;display:flex;align-items:center;gap:8rpx;padding:8rpx 12rpx 8rpx 8rpx;border:1rpx solid #e2d7ff;border-radius:40rpx;background:rgba(255,255,255,.96);box-shadow:0 12rpx 30rpx rgba(74,47,155,.2);color:#4e3699;text-align:left}
+.wukong-fab{position:fixed!important;right:max(24rpx,env(safe-area-inset-right));bottom:calc(112rpx + env(safe-area-inset-bottom));z-index:1000;transform:translateZ(0);display:flex;align-items:center;gap:8rpx;padding:8rpx 12rpx 8rpx 8rpx;border:1rpx solid #e2d7ff;border-radius:40rpx;background:rgba(255,255,255,.96);box-shadow:0 12rpx 30rpx rgba(74,47,155,.2);color:#4e3699;text-align:left}
 .wukong-fab image{width:58rpx;height:58rpx;border-radius:20rpx;padding:7rpx;background:linear-gradient(145deg,#d99bff,#6b46e9)}
 .wukong-fab text{display:block}.wukong-fab text:first-child{font-size:24rpx;font-weight:650}.wukong-fab text:last-child{margin-top:2rpx;color:#8d7bb0;font-size:19rpx}
 .wukong-mask{position:fixed;inset:0;z-index:30;background:rgba(16,28,58,.28);display:flex;align-items:flex-end;justify-content:center;padding:22rpx 20rpx calc(104rpx + env(safe-area-inset-bottom))}

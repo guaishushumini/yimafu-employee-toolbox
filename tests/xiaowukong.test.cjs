@@ -20,3 +20,12 @@ test('漂浮话术每十分钟切换并接入网页和小程序',()=>{
   assert.match(mini,/wukongFloating/)
   assert.match(mini,/floatingAt\(now\)/)
 })
+
+test('小悟空入口在网页端和小程序端固定在右下角',()=>{
+  const webCss=fs.readFileSync('web/workbench.css','utf8')+fs.readFileSync('web/mobile.css','utf8')+fs.readFileSync('web/style.css','utf8')
+  const miniCss=fs.readFileSync('miniprogram/pages/home/index.wxss','utf8')
+  assert.match(webCss,/\.xiaowukong-fab\{position:fixed/)
+  assert.match(webCss,/\.mobile-wukong-fab\{position:fixed!important/)
+  assert.match(miniCss,/\.wukong-fab\{position:fixed!important/)
+  assert.match(miniCss,/z-index:1000/)
+})
