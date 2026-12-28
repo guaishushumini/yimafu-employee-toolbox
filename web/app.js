@@ -8,6 +8,9 @@ import {loadTraining,training,bindTraining} from './training.js'
 import {loadFeedback,feedback} from './feedback.js'
 import {loadWechat,wechatPage} from './wechat.js'
 import {loadNotifications,notificationsPage} from './notifications.js'
+import {loadAnnouncements,announcementsPage,announcementGate} from './announcements.js'
+import {albumPage,loadAlbum} from './album.js'
+import {downloadCenterPage,mountDownloadQr} from './downloads.js'
 import {resonance,dailyAt,floatingAt,loveAt,contentCount,boost as wukongBoost,weekIndex} from './xiaowukong-content.js'
 const pcTraining=['training','培训中心','GraduationCap']
 import {$,app,actions,api,hr,btn,link,primary,icon,tile,badge,esc,canOpenSystem,roleName,dialog,closeAll,toast,fail,input,setSession,empty,formDialog,area,agree,notice,kv} from './ui.js'
@@ -15,14 +18,15 @@ import {nav,riskPage,pageList,listRows,sources,pending,channels} from './hr/page
 import {insurancePage} from './hr/insurance.js'
 import {steps} from './hr/actions.js'
 import {work,modules,logs,logRows,moduleCards,manage,appVisibility,xiaowukongConfig} from './platform.js'
-const main=[['work','工作台','LayoutDashboard'],['modules','模块中心','Boxes'],['notifications','重要通知','Bell']]
+const main=[['work','工作台','LayoutDashboard'],['modules','模块中心','Boxes'],['notifications','重要通知','Bell'],['announcements','公告中心','Megaphone']]
 const services=[['verify','易码付核验通','ScanFace'],['launch','支付宝小程序上架','Rocket']]
-const business=[['battle','战役数据大屏','Activity'],['feedback','吐槽大会','MessageSquare']]
+const business=[['battle','战役数据大屏','Activity'],['feedback','吐槽大会','MessageSquare'],['album','王牌军相册','LibraryBig']]
 const campaigns=['campaigns','自定义战役','Activity']
+const quick=[['downloads','下载中心','Download']]
 const isBattle=k=>k==='battle'||k==='campaigns'
 const admin=[['members','账号权限','UsersRound'],['merchants','商户管理','House'],['agencies','代理商管理','Landmark'],['wechat','微信小程序上架','Smartphone'],['appDisplay','应用显示','PanelsTopLeft'],['logs','操作日志','History'],['demoTool','演示工具','UsersRound'],['xiaowukongConfig','小悟空配置','Sparkles']]
 const sectionIcons={services:'WalletCards',business:'Activity',hr:'BriefcaseBusiness',system:'ShieldCheck'}
-const current=()=>[...main,...services,...business,...nav,...admin,pcTraining,campaigns].find(x=>x[0]===app.page)
+const current=()=>[...main,...services,...business,...nav,...admin,pcTraining,campaigns,...quick].find(x=>x[0]===app.page)
 const isHr=()=>nav.some(x=>x[0]===app.page)
 const permitted=k=>k==='feedback'?app.home.user.role!=='merchant'&&app.home.catalog.some(m=>m.id==='feedback'):services.some(([id])=>id===k)?app.home.catalog.some(m=>m.id===k):isBattle(k)?app.home.grants.battle>0:k!=='training'||app.home.grants.training>0
 function sections(){
@@ -68,7 +72,7 @@ function top(){
   const {home,h}=app
   const count=h?.records.filter(pending).length||home.tasks.filter(t=>!t.closed).length
   return `<header class="row"><div class="actions">${btn('collapse','','PanelLeft','ico')}<i class="line"></i><div class="crumb">${sections().find(([, ,rows])=>rows.some(([id])=>id===app.page))?.[1]||'易码付百宝箱'}${icon('ChevronRight',15)}</div><b>${current()[1]}</b></div>
-    <div class="actions userbar">${home.demo?btn('demoTool','演示工具','UsersRound','btn demo-switch'):''}${btn('preview','小程序预览','Smartphone','btn preview')}<div class="bell ${home.notificationCount?'has-unread':''}">${btn('inbox','','Bell','ico')}${(count||home.notificationCount)?'<i></i>':''}</div><i class="line"></i>
+    <div class="actions userbar">${home.demo?btn('demoTool','演示工具','UsersRound','btn demo-switch'):''}${btn('preview','小程序预览','Smartphone','btn preview')}${btn('nav','下载中心','Download','btn download-center','downloads')}<div class="bell ${home.notificationCount?'has-unread':''}">${btn('inbox','','Bell','ico')}${(count||home.notificationCount)?'<i></i>':''}</div><i class="line"></i>
     <button data-act="profile" aria-label="我的账号" class="actions profilebtn"><img src="/assets/avatar.svg" alt=""><b>${esc(home.user.name)}</b>${icon('ChevronDown',15)}</button></div></header>`
 }
 function merchantHome(){
@@ -88,9 +92,10 @@ function render(){
   if(app.home.user.role==='merchant')return merchantHome()
   if(app.phone)return mobile()
   if(isBattle(app.page)){ $('#app').innerHTML=battle();bindBattle();return }
-  const fn=({work,modules,notifications:notificationsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback})[app.page]||pageList
+  const fn=({work,modules,notifications:notificationsPage,announcements:announcementsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback,album:albumPage,downloads:downloadCenterPage})[app.page]||pageList
   $('#app').innerHTML=sidebar()+'<div class="shell">'+top()+'<main>'+fn()+'</main></div>'
   if(app.page==='training')bindTraining()
+  if(app.page==='downloads')mountDownloadQr().catch(()=>{})
 }
 let version=0
 actions.refresh=async()=>{
@@ -123,8 +128,10 @@ actions.refresh=async()=>{
   }
   if(isBattle(app.page)){await loadBattle();if(v===version)render();return}
   if(app.page==='feedback'){await loadFeedback();if(v===version)render();return}
+  if((app.phone?app.view:app.page)==='album')await loadAlbum()
   if(app.page==='wechat'){await loadWechat();if(v===version)render();return}
   if(app.page==='notifications'){await loadNotifications();if(v===version)render();return}
+  if(app.page==='announcements'){await loadAnnouncements();if(v===version)render();return}
   if(app.phone&&((['verify','launch'].includes(app.view)&&!permitted(app.view))||(!home.grants.modules&&app.view==='create')||(!home.catalog.some(x=>x.id==='hr')&&['hr','desk','guide'].includes(app.view))))app.view='home'
   if((app.phone?app.view:app.page)==='launch')await loadLaunch()
   else if((app.phone?app.view:app.page)==='verify')await loadVerify()
@@ -141,6 +148,7 @@ actions.refresh=async()=>{
   if(v!==version)return
   Object.assign(app,extra)
   render()
+  if(!app.phone&&app.announcementCount)await loadAnnouncements().then(()=>announcementGate())
 }
 actions.nav=async(k,el)=>{
   if(k==='demoTool'){
@@ -192,6 +200,7 @@ actions.paginate=id=>{app.index=Number(id);repaint()}
 actions.inbox=()=>{
   const entries=[]
   if(app.home.notificationCount)entries.push(['notifications','重要通知',app.home.notificationCount])
+  if(app.home.trainingReportCount)entries.push(['training','待查看的必学回传',app.home.trainingReportCount])
   if(app.home.canHR&&app.h){
     const review=app.h.records.filter(pending).length
     const count=app.h.tasks.filter(t=>['本人已办理','异议处理中','已出示待复核'].includes(t.state)).length
@@ -275,7 +284,7 @@ actions.preview=id=>{
   $('.dtop button',d).addEventListener('click',()=>actions.refresh().catch(fail))
 }
 const taskRow=t=>`<button class="mrow" data-act="myTask" data-id="${t.id}">${tile('FileCheck2','blue')}<span><b>${t.autoCheck?'全量核验':'个人征信自查'}</b><small>截止 ${t.expiry}</small></span>${badge(t.state)}${icon('ChevronRight',15)}</button>`
-const pages={launch:'支付宝小程序上架',verify:'易码付核验通',feedback:'吐槽大会',home:'易码付百宝箱',hr:'人事百宝箱',create:'创作中心',me:'我的',desk:'风险排查',guide:'自查指引'}
+const pages={launch:'支付宝小程序上架',verify:'易码付核验通',feedback:'吐槽大会',album:'王牌军相册',home:'易码付百宝箱',hr:'人事百宝箱',create:'创作中心',me:'我的',desk:'风险排查',guide:'自查指引'}
 function miniIcon(id){return ({feedback:'MessageSquare',hr:'ShieldCheck',launch:'Boxes',verify:'ScanSearch',training:'BookOpen'}[id]||'LayoutGrid')}
 function miniLogo(id){return ({feedback:'feedback',hr:'hr',launch:'launch',wechat:'wechat',verify:'verify',training:'training'}[id]||'custom')}
 function mobileCatalog(){
@@ -317,6 +326,7 @@ function mobile(){
   if(p==='launch')body=launchPage()
   if(p==='verify')body=verifyPage()
   if(p==='feedback')body=feedback()
+  if(p==='album')body=albumPage()
   if(p==='hr')body=`<div class="mhero"><img class="art" src="/assets/shield.svg" alt=""><h1>人事百宝箱</h1><p>员工自查与进度跟踪</p></div>
     <section class="box mini-insurance"><div class="row"><span class="mini-insurance-icon">${tile('HeartHandshake','teal',22)}</span><span class="grow"><b>我的商业险</b><small>我的保障</small></span><span class="mini-insurance-status">在保</span></div><div class="mini-insurance-grid"><div><small>保障类型</small><b>员工</b></div><div><small>投保日期</small><b>2025-12-01</b></div><div><small>保障状态</small><b class="ok">保障中</b></div></div></section>
     ${canHR?'<button class="box mrow" data-act="nav" data-id="risk">'+tile('ShieldCheck')+'<span>员工风险排查</span>'+icon('ChevronRight')+'</button>':''}
@@ -412,7 +422,7 @@ async function start(){
   const {demo}=await api('mode');app.demo=demo
   if(app.phone){
     const page=new URLSearchParams(location.search).get('page')
-    app.view=['hr','verify','launch','feedback'].includes(page)?page:'home'
+    app.view=['hr','verify','launch','feedback','album'].includes(page)?page:'home'
   }
   if(!sessionStorage.getItem(app.phone?'miniSession':'webSession')){
     if(!app.phone||!demo&&!sessionStorage.webSession||new URLSearchParams(location.search).get('portal')==='merchant')return actions.login()
@@ -429,8 +439,48 @@ async function start(){
     setSession(session);await actions.refresh()
   }
 }
+if(!app.phone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/service-worker.js').catch(()=>{})
 window.addEventListener('hashchange',()=>{if(!app.phone&&app.home)actions.nav(location.hash.slice(1)).catch(fail)})
 actions.reload=()=>location.reload()
+const buildVersion=document.querySelector('meta[name="ymf-build"]')?.content||''
+let updateWaiting=false,updateReloading=false
+function hasActiveEditor(){
+  const active=document.activeElement
+  return !!active&&(/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)||active.isContentEditable)
+}
+function applyWorkbenchUpdate(){
+  if(updateReloading)return
+  if(hasActiveEditor()){
+    updateWaiting=true
+    toast('工作台有新版本，完成当前填写后会自动更新')
+    return
+  }
+  updateReloading=true
+  toast('工作台已更新，正在刷新')
+  setTimeout(()=>location.reload(),180)
+}
+function setupAutoUpdate(){
+  if(app.phone)return
+  const checkVersion=async()=>{
+    try{
+      const response=await fetch('/version.json?ts='+Date.now(),{cache:'no-store'})
+      if(!response.ok)return
+      const latest=(await response.json()).version
+      if(buildVersion&&latest&&latest!==buildVersion)applyWorkbenchUpdate()
+    }catch{}
+  }
+  checkVersion()
+  setInterval(checkVersion,10*60*1000)
+  if(!('serviceWorker' in navigator))return
+  navigator.serviceWorker.register('/service-worker.js').then(registration=>{
+    registration.update().catch(()=>{})
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{
+      if(navigator.serviceWorker.controller)applyWorkbenchUpdate()
+    })
+  }).catch(()=>{})
+  document.addEventListener('focusout',()=>{if(updateWaiting&&!hasActiveEditor())applyWorkbenchUpdate()})
+}
+setupAutoUpdate()
 window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.data?.type!=='ymf-preview-session'||typeof e.data.token!=='string'||!e.data.token)return
   sessionStorage.setItem('miniSession',e.data.token)

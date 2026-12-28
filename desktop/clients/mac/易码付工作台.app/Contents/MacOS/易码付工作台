@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+URL="${YMF_WORKBENCH_URL:-https://yg.payymf.com}"
+if command -v open >/dev/null 2>&1; then
+  if open -Ra "Microsoft Edge" >/dev/null 2>&1; then
+    open -na "Microsoft Edge" --args --app="$URL"
+    exit 0
+  fi
+  if open -Ra "Google Chrome" >/dev/null 2>&1; then
+    open -na "Google Chrome" --args --app="$URL"
+    exit 0
+  fi
+  open "$URL"
+else
+  echo "请在浏览器中打开 $URL"
+fi

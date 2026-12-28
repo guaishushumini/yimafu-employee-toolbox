@@ -1,0 +1,58 @@
+const {api,page,tip}=require('../../../api')
+const kinds=['年度记忆','关键时刻','团队活动']
+const baseAlbums=[
+  {id:'2026',year:'2026',filterYear:'2026',title:'年度相册',kind:'年度记忆',summary:'记录这一年一起完成的事',tone:'blue'},
+  {id:'2025',year:'2025',filterYear:'2025',title:'年度相册',kind:'年度记忆',summary:'把团队成长留在时间里',tone:'purple'},
+  {id:'milestone',year:'关键时刻',filterYear:'all',title:'项目与里程碑',kind:'关键时刻',summary:'重要项目、达成和庆祝瞬间',tone:'orange'},
+  {id:'team',year:'团队活动',filterYear:'all',title:'并肩时光',kind:'团队活动',summary:'团建、聚会和一起出发的日子',tone:'teal'}
+]
+function groups(rows){
+  const map=new Map()
+  for(const row of rows){if(!map.has(row.year))map.set(row.year,[]);map.get(row.year).push(row)}
+  return [...map].map(([year,photos])=>({year,photos}))
+}
+page({
+ data:{tab:'all',viewYear:'all',albums:baseAlbums,allPhotos:[],groups:[],years:[],canManage:false,uploadYear:String(new Date().getFullYear()),kinds,kindIndex:0},
+ async refresh(){
+   wx.setNavigationBarTitle({title:'王牌军相册'})
+   const [home,result]=await Promise.all([api('home'),api('album/list')])
+   const albums=baseAlbums.map(x=>({...x,count:result.photos.filter(p=>p.kind===x.kind&&(x.id==='2025'||x.id==='2026'?p.year===x.year:true)).length}))
+   this.setData({albums,allPhotos:result.photos,years:result.years,canManage:['admin','manager','hr'].includes(home.user.role)})
+   this.filterRows()
+ },
+ filterRows(){
+   const rows=this.data.allPhotos.filter(x=>(this.data.viewYear==='all'||x.year===this.data.viewYear)&&(this.data.tab==='all'||(this.data.tab==='year'&&x.kind==='年度记忆')||(this.data.tab==='moment'&&x.kind==='关键时刻')||(this.data.tab==='activity'&&x.kind==='团队活动')))
+   this.setData({groups:groups(rows)})
+ },
+ choose(e){this.setData({tab:e.currentTarget.dataset.tab},()=>this.filterRows())},
+ yearFilter(e){this.setData({viewYear:e.currentTarget.dataset.year||'all'},()=>this.filterRows())},
+ yearChange(e){this.setData({uploadYear:e.detail.value})},
+ kindChange(e){this.setData({kindIndex:Number(e.detail.value)||0})},
+ open(e){
+   const item=this.data.allPhotos.find(x=>x.id===e.currentTarget.dataset.id)
+   if(item&&wx.previewImage)wx.previewImage({current:item.data,urls:[item.data]})
+   else if(item)tip(item.title)
+ },
+ upload(){
+   if(!this.data.canManage||this.data.busy)return
+   wx.chooseImage({count:1,sizeType:['original','compressed'],sourceType:['album','camera'],success:res=>{
+     const file=res.tempFiles[0],path=file.path||res.tempFilePaths[0]
+     if(file.size>4*1024*1024)return tip('照片请控制在 4 MB 内')
+     this.setData({busy:true})
+     wx.getFileSystemManager().readFile({filePath:path,encoding:'base64',success:async r=>{
+       try{
+         const ext=path.split('.').pop().toLowerCase(),mime=ext==='png'?'image/png':ext==='webp'?'image/webp':'image/jpeg'
+         await api('album/upload',{year:this.data.uploadYear,kind:this.data.kinds[this.data.kindIndex],title:path.split('/').pop()||'团队照片',caption:'',name:path.split('/').pop()||'team-photo',file:'data:'+mime+';base64,'+r.data})
+         await this.refresh();tip('团队照片已上传')
+       }catch(e){tip(e)}finally{this.setData({busy:false})}
+     },fail:()=>{this.setData({busy:false});tip('照片读取失败')}})
+   }})
+ },
+ remove(e){
+   if(!this.data.canManage||this.data.busy)return
+   const id=e.currentTarget.dataset.id
+   const run=async()=>{this.setData({busy:true});try{await api('album/delete',{id});await this.refresh();tip('照片已删除')}catch(err){tip(err)}finally{this.setData({busy:false})}}
+   if(typeof wx.showModal!=='function')return run()
+   wx.showModal({title:'删除团队照片',content:'删除后无法恢复，确认继续吗？',success:r=>{if(r.confirm)run()}})
+ }
+})

@@ -67,7 +67,7 @@ const glyphs={
   guide:'<path d="M5 7q11-2 17 4v30q-6-6-17-4ZM43 7Q32 5 26 11v30q6-6 17-4Z"/>'
 }
 function art(id){
-  const adminIcon=({__proto__:null,merchants:['House','launch'],members:['UsersRound','hr'],agencies:['Landmark','verify'],wechat:['Smartphone','verify'],appDisplay:['PanelsTopLeft','training'],logs:['History','training'],demoTool:['UsersRound','verify']})[id]
+  const adminIcon=({__proto__:null,merchants:['House','launch'],members:['UsersRound','hr'],agencies:['Landmark','verify'],wechat:['Smartphone','verify'],appDisplay:['PanelsTopLeft','training'],logs:['History','training'],demoTool:['UsersRound','verify'],album:['LibraryBig','album']})[id]
   if(adminIcon)return `<span class="ymf-icon ymf-${adminIcon[1]}">${icon(adminIcon[0],28)}</span>`
   const kind=Object.hasOwn(glyphs,id)?id:'guide'
   return `<span class="ymf-icon ymf-${kind}"><svg viewBox="0 0 48 48" aria-hidden="true">${glyphs[kind]}</svg></span>`

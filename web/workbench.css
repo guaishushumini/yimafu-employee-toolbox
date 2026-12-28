@@ -405,3 +405,4 @@ body:not(:has(#app>.login)) aside .section-label>span:nth-child(2){flex:1}
 @media(min-width:901px) and (max-width:1040px){
   body:not(:has(#app>.login)) aside .section-count{display:none}
 }
+.ymf-icon.ymf-album{--bright:#9bb7ff;--deep:#4b42c9;--glow:#6958ef3b}

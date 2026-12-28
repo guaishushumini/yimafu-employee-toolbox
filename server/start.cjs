@@ -10,7 +10,7 @@ const {setupFor,upgradeProviders,entryFor}=require('./provider.cjs')
 const {dispatch}=require('./platform.cjs')
 const root=path.join(__dirname,'..')
 const web=path.join(root,'web')
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.pdf':'application/pdf','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.pdf':'application/pdf','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.webmanifest':'application/manifest+json; charset=utf-8','.json':'application/json; charset=utf-8','.zip':'application/zip'}
 const demoUsers=[
   {id:'admin',name:'林悦',role:'admin',no:'YM1006'},
   {id:'member',name:'陈明远',role:'employee',no:'YM1001'},
@@ -272,7 +272,9 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
         return send(200,JSON.stringify(result))
       }
       if(uri.startsWith('/study/')&&['GET','HEAD'].includes(req.method))return school.media(req,res,uri,sessions)
-      const target=uri==='/'?'/index.html':uri
+      let decodedUri
+      try{decodedUri=decodeURIComponent(uri)}catch{ensure(false,'找不到页面',404)}
+      const target=decodedUri==='/'?'/index.html':decodedUri
       const file=path.resolve(web,'.'+target)
       const type=['/shop/shops.jpg','/shop/devices.jpg','/shop/services.jpg'].includes(target)?'image/jpeg':target==='/assets/alipay-shop.zip'?'application/zip':mime[path.extname(file)]
       ensure(['GET','HEAD'].includes(req.method)&&file.startsWith(web+path.sep)&&type&&fs.existsSync(file)&&fs.statSync(file).isFile(),'找不到页面',404)

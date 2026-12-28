@@ -1,0 +1,13 @@
+{
+  "name": "易码付工作台",
+  "short_name": "易码付工作台",
+  "description": "易码付员工百宝箱工作台",
+  "start_url": "/?source=android-install",
+  "display": "standalone",
+  "background_color": "#f5f8fe",
+  "theme_color": "#2863ef",
+  "icons": [
+    {"src": "/assets/brand.svg", "sizes": "any", "type": "image/svg+xml"},
+    {"src": "/assets/treasure.png", "sizes": "512x512", "type": "image/png"}
+  ]
+}

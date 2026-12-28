@@ -6,9 +6,11 @@ const {stamp,day}=require('../modules/hr/matching.cjs')
 const native=require('../miniprogram/catalog.json')
 const feedback=require('../modules/feedback/index.cjs')
 const wechat=require('../modules/wechat/index.cjs')
+const album=require('../modules/album/index.cjs')
 const notifications=require('./notifications.cjs')
+const announcements=require('./announcements.cjs')
 function initial(demo){
-  return {hr:require('../modules/hr/seed.cjs')(demo),feedback:feedback.seed(),notifications:notifications.seed(),logs:[],modules:[],disabled:[],layouts:{}}
+  return {hr:require('../modules/hr/seed.cjs')(demo),feedback:feedback.seed(),notifications:notifications.seed(),announcements:announcements.seed(),album:{photos:[]},logs:[],modules:[],disabled:[],layouts:{}}
 }
 const admin=user=>user.role==='admin'
 function dispatch(state,user,route,b,context){
@@ -17,6 +19,11 @@ function dispatch(state,user,route,b,context){
     state.logs.unshift({time:stamp(),by:user.name,action,ref})
     state.logs=state.logs.slice(0,10000)
     context.changed=true
+  }
+  if(route.startsWith('album/')){
+    allow(!state.disabled.includes('album'))
+    context.log=log
+    return album.handle(state,user,route.slice(6),b,context)
   }
   const g=user.grants||access.defaults(user.role)
   const moduleManager=g.modules===2
@@ -34,6 +41,11 @@ function dispatch(state,user,route,b,context){
     const op=route.slice(14)
     allow(op==='list'||op==='read'||['admin','manager'].includes(user.role))
     return notifications.handle(state,user,op,b,context)
+  }
+  if(route.startsWith('announcements/')){
+    const op=route.slice(14)
+    allow(op==='list'||op==='ack'||['admin','manager'].includes(user.role))
+    return announcements.handle(state,user,op,b,context)
   }
   if(route.startsWith('battle/')){
     allow(g.battle>0)
@@ -77,7 +89,9 @@ function dispatch(state,user,route,b,context){
     const catalog=catalogFor()
     const messageCount=(state.feedback?.messages||[]).filter(x=>x.userId===user.id&&!x.readAt).length
     const notificationCount=(state.notifications?.items||[]).filter(x=>!x.archived&&(!x.expiresAt||Date.parse(x.expiresAt)>=Date.now())&&(x.audience==='all'||(x.audience==='staff'&&user.role!=='merchant')||(x.audience==='hr'&&['admin','manager','hr'].includes(user.role)))&&!state.notifications?.reads?.[user.id]?.[x.id]).length
-    return {demo,user,grants:g,canHR:hr.authorized(user)&&hrOn,today:day(),tasks,messageCount,notificationCount,
+    const announcementCount=(state.announcements?.items||[]).filter(x=>!x.archived&&(!x.expiresAt||Date.parse(x.expiresAt)>=Date.now())&&(x.audience==='all'||(x.audience==='staff'&&user.role!=='merchant')||(x.audience==='hr'&&['admin','manager','hr'].includes(user.role)))&&!state.announcements?.acks?.[user.id]?.[x.id]).length
+    const trainingReportCount=(state.school?.reports||[]).filter(x=>x.status==='待查看'&&(user.role==='admin'||x.reviewerIds?.includes(user.id))).length
+    return {demo,user,grants:g,canHR:hr.authorized(user)&&hrOn,today:day(),tasks,messageCount,notificationCount,announcementCount,trainingReportCount,
       hasBattleScreen:!demo&&g.battle>0&&companyScreen(state,user),
       catalog,
       layout:layoutFor(),

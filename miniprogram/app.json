@@ -42,11 +42,20 @@
     {
       "root": "modules/feedback",
       "name": "feedback",
-      "pages": ["index/index"]
+      "pages": [
+        "index/index"
+      ]
     },
     {
       "root": "modules/training",
       "name": "training",
+      "pages": [
+        "index/index"
+      ]
+    },
+    {
+      "root": "modules/album",
+      "name": "album",
       "pages": [
         "index/index"
       ]

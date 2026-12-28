@@ -6,7 +6,7 @@ const isAdmin=()=>app.home.grants.modules===2
 export function manage(m){
   const own=m.ownerId===app.home.user.id
   const active=m.active
-  return `<section class="box item"><div class="row">${tile(m.id==='launch'?'Rocket':m.id==='verify'?'ScanFace':m.native?'BriefcaseBusiness':'BookOpen',m.id==='verify'?'teal':m.native?'blue':'purple')}${badge(m.status&&m.status!=='已发布'?m.status:active?'已启用':'已下架')}</div>
+  return `<section class="box item"><div class="row">${tile(m.id==='album'?'LibraryBig':m.id==='launch'?'Rocket':m.id==='verify'?'ScanFace':m.native?'BriefcaseBusiness':'BookOpen',m.id==='verify'?'teal':m.id==='album'?'purple':m.native?'blue':'purple')}${badge(m.status&&m.status!=='已发布'?m.status:active?'已启用':'已下架')}</div>
     <h2>${esc(m.draft?.name||m.name)}</h2><p>${esc(m.draft?.summary||m.summary)}</p>
     <small>${esc(m.native?'原生分包 · '+m.id:m.owner+' · 图文指引')}${m.version?'　v'+m.version:''}${m.live&&m.status!=='已发布'?(active?' · 旧版在线':' · 已下架'):''}</small>
     ${m.reason?notice('退回意见 · '+esc(m.reason),'orange'):''}
@@ -47,7 +47,7 @@ function displayCard(m){
   const live=m.live||m
   const canToggle=!!m.native||!!m.live
   const title=m.native?'系统内置应用':'自定义模块'
-  return `<section class="box item app-display-card"><div class="row">${tile(m.id==='wechat'?'Smartphone':m.id==='launch'?'Rocket':m.id==='verify'?'ScanFace':m.native?'BriefcaseBusiness':'BookOpen',m.active?'blue':'gray')} ${badge(m.active?'已显示':'已隐藏',m.active?'teal':'gray')}</div><h2>${esc(live.name||m.name)}</h2><p>${esc(live.summary||m.summary||'')}</p><small>${title}${m.version?'　v'+m.version:''}</small><div class="actions">${canToggle?btn('toggle',m.active?'隐藏应用':'显示应用',m.active?'EyeOff':'Eye','btn',m.id):notice('请先发布模块','orange')}</div></section>`
+  return `<section class="box item app-display-card"><div class="row">${tile(m.id==='wechat'?'Smartphone':m.id==='launch'?'Rocket':m.id==='verify'?'ScanFace':m.id==='album'?'LibraryBig':m.native?'BriefcaseBusiness':'BookOpen',m.active?'blue':'gray')} ${badge(m.active?'已显示':'已隐藏',m.active?'teal':'gray')}</div><h2>${esc(live.name||m.name)}</h2><p>${esc(live.summary||m.summary||'')}</p><small>${title}${m.version?'　v'+m.version:''}</small><div class="actions">${canToggle?btn('toggle',m.active?'隐藏应用':'显示应用',m.active?'EyeOff':'Eye','btn',m.id):notice('请先发布模块','orange')}</div></section>`
 }
 export function appVisibility(){
   const built=app.home.built.filter(m=>m.native)
@@ -100,6 +100,7 @@ actions.openModule=id=>{
   const m=app.home.catalog.find(x=>x.id===id)
   if(!m)return toast('模块已下架')
   if(['verify','launch','feedback'].includes(id))return app.phone?actions.mobile(id):actions.nav(id)
+  if(id==='album')return app.phone?actions.mobile(id):actions.nav(id)
   if(id==='hr')return app.phone?actions.mobile('hr'):app.home.canHR?actions.nav('risk'):actions.preview('hr')
   if(m.native)return dialog(esc(m.name),notice('请在微信小程序中打开此原生模块。'))
   dialog(esc(m.name),'<p>'+esc(m.summary)+'</p><div class="prose">'+esc(m.body)+'</div>')

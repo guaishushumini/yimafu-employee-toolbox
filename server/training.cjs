@@ -28,41 +28,67 @@ function training(dir){
   function handle(state,user,op,b,users){
     load()
     const courses=catalog.courses.map(decorate)
-    state.school??={students:{},attempts:[]}
+    state.school??={students:{},attempts:[],requirements:{},reports:[]}
+    state.school.requirements??={};state.school.reports??=[]
     const {students,attempts}=state.school
     const {id,name,no,role}=user
     const canGrade=user.grants.training===2
     const scoped=users.filter(u=>role==='admin'||(u.agencyId||'')===user.agencyId)
     const allowed=new Set(scoped.map(u=>u.id))
-    const me=students[id]??={done:[],positions:{},last:1,drafts:{}}
+    const me=students[id]??={done:[],positions:{},last:1,drafts:{},ack:{}}
     const mine=attempts.filter(a=>a.student===id)
     const now=stamp()
+    const requirementFor=c=>state.school.requirements?.[c.n]
+    const isRequired=c=>{const r=requirementFor(c);return !!r?.mandatory&&(r.version!==c.version||me.ack?.[c.n]!==c.version)}
+    const reviewerUsers=users.filter(u=>!u.disabled&&(u.grants?.training===2||u.role==='admin'))
     function log(action,ref){
       state.logs.unshift({by:name,time:now,action,ref})
       state.logs=state.logs.slice(0,10000)
     }
     if(op==='catalog'){
-      const result={...catalog,courses,me:{...me,lastTitle:courses.find(c=>c.n===me.last)?.title||'',progressPercent:Math.round(me.done.length/Math.max(1,courses.length)*100)},canGrade,mine:mine.map(attemptView)}
+      const requiredCourses=courses.filter(isRequired).map(c=>({n:c.n,title:c.title,version:c.version,reviewers:requirementFor(c)?.reviewerIds||[]}))
+      const result={...catalog,courses,requiredCourses,requirements:canGrade?state.school.requirements:{},reviewers:canGrade?reviewerUsers.map(x=>({id:x.id,name:x.name,no:x.no||''})):[],me:{...me,lastTitle:courses.find(c=>c.n===me.last)?.title||'',progressPercent:Math.round(me.done.length/Math.max(1,courses.length)*100)},canGrade,mine:mine.map(attemptView)}
       if(canGrade){
         result.attempts=attempts.filter(a=>allowed.has(a.student)).map(attemptView)
         result.people=scoped.filter(x=>!x.disabled).map(u=>{
           const m=students[u.id]
-          const progress=courses.map(c=>({n:c.n,done:(m?.done||[]).includes(c.n),seconds:Math.min(Math.max(0,Number(m?.positions?.[c.n]||0)),Number(c.sec)||0)}))
+        const progress=courses.map(c=>{const r=state.school.requirements?.[c.n];return {n:c.n,done:(m?.done||[]).includes(c.n)&&(!r?.mandatory||m?.ack?.[c.n]===c.version),required:!!r?.mandatory&&r.version===c.version&&m?.ack?.[c.n]!==c.version,seconds:Math.min(Math.max(0,Number(m?.positions?.[c.n]||0)),Number(c.sec)||0)}})
           const done=progress.filter(x=>x.done).length
-          return {id:u.id,name:u.name,no:u.no||'',done,progress,progressPercent:Math.round(done/Math.max(1,courses.length)*100),last:m?.last,lastTitle:courses.find(c=>c.n===m?.last)?.title||'',updated:m?.updated}
+          const required=progress.filter(x=>x.required).length
+          return {id:u.id,name:u.name,no:u.no||'',done,required,progress,progressPercent:Math.round(done/Math.max(1,courses.length)*100),last:m?.last,lastTitle:courses.find(c=>c.n===m?.last)?.title||'',updated:m?.updated}
         })
+        result.reports=state.school.reports.filter(x=>x.student===id||x.reviewerIds?.includes(id)||user.role==='admin')
       }
       return result
+    }
+    if(op==='requirement'){
+      allow(canGrade)
+      const c=courses.find(c=>c.n===Number(b.n));ensure(c,'课程不存在')
+      const mandatory=b.mandatory===true
+      const reviewerIds=Array.isArray(b.reviewerIds)?[...new Set(b.reviewerIds.filter(id=>reviewerUsers.some(u=>u.id===id)))]:[]
+      ensure(!mandatory||reviewerIds.length>0,'必学章节至少指定一名回传管理员')
+      if(mandatory)state.school.requirements[c.n]={mandatory:true,version:c.version,reviewerIds,updatedAt:now,updatedBy:id}
+      else delete state.school.requirements[c.n]
+      log((mandatory?'设置必学章节 · ':'取消必学章节 · ')+c.title,'L'+c.n)
+      return {ok:true,requirement:state.school.requirements[c.n]||null}
+    }
+    if(op==='reportRead'){
+      const report=find(state.school.reports,b.id)
+      allow(user.role==='admin'||report.reviewerIds?.includes(id))
+      report.status='已查看';report.reviewedAt=now;report.reviewedBy=id;log('查看必学回传 · '+report.title,report.id);return {ok:true}
     }
     if(op==='watch'){
       const c=courses.find(c=>c.n===b.n)
       ensure(c&&Number.isFinite(b.seconds)&&b.seconds>=0,'课程或播放进度无效')
       me.positions[c.n]=Math.min(Math.floor(b.seconds),c.sec)
       me.last=c.n
+      const required=isRequired(c)
+      if(b.done===true&&required&&Math.floor(b.seconds)<Math.max(0,Number(c.sec)-3))ensure(false,'本章节必须完整观看后才能提交知悉',409)
       if(b.done===true&&!me.done.includes(c.n)){
         me.done.push(c.n)
         log('完成课程 · '+c.title,'L'+c.n)
       }
+      if(b.done===true&&required){me.ack??={};me.ack[c.n]=c.version;const r=requirementFor(c);if(r)r.version=c.version;state.school.reports.unshift({id:uid(),course:c.n,title:c.title,version:c.version,student:id,studentName:name,reviewerIds:r?.reviewerIds||[],completedAt:now,status:'待查看'})}
       if(b.done===false)me.done=me.done.filter(n=>n!==c.n)
       me.updated=now
       return {done:me.done}

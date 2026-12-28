@@ -4,8 +4,10 @@
     "name": "吐槽大会",
     "summary": "向全员、老板或指定同事表达建议与反馈",
     "route": "/modules/feedback/index/index",
-    "pages": ["index/index"],
-    "version": "1.0.0"
+    "pages": [
+      "index/index"
+    ],
+    "version": "1.1.0"
   },
   {
     "id": "hr",
@@ -35,7 +37,9 @@
     "name": "微信小程序上架",
     "summary": "查看微信体验版、上架版本和最新设计同步状态",
     "route": "/modules/wechat/index/index",
-    "pages": ["index/index"],
+    "pages": [
+      "index/index"
+    ],
     "version": "2.0.0"
   },
   {
@@ -57,5 +61,15 @@
       "index/index"
     ],
     "version": "1.0.0"
+  },
+  {
+    "id": "album",
+    "name": "王牌军相册",
+    "summary": "上传、删除并按年度和关键时刻整理团队照片",
+    "route": "/modules/album/index/index",
+    "pages": [
+      "index/index"
+    ],
+    "version": "1.1.0"
   }
 ]
