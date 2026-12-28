@@ -7,7 +7,7 @@
   "background_color": "#f5f8fe",
   "theme_color": "#2863ef",
   "icons": [
-    {"src": "/assets/brand.svg", "sizes": "any", "type": "image/svg+xml"},
+    {"src": "/assets/Xiaowukong.png", "sizes": "1254x1254", "type": "image/png"},
     {"src": "/assets/treasure.png", "sizes": "512x512", "type": "image/png"}
   ]
 }

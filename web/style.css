@@ -67,3 +67,23 @@ dialog{border:0;padding:0;border-radius:16px;box-shadow:0 18px 80px #071e4833;co
   .navgroup .section-label>span:nth-child(2){font-size:12px;letter-spacing:-.04em}
   .navgroup .section-count{min-width:18px;height:18px;padding:0 4px;font-size:10px}
 }
+
+/* Desktop shell resilience and Xiaowukong branding. */
+#app{min-width:0}
+.shell{min-width:0;overflow:hidden}
+.shell>header{min-width:0}
+.shell>header>.actions:first-child{flex:1;min-width:0}
+.shell>header>.userbar{flex:0 0 auto}
+.shell>header .crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shell>header .actions>b{white-space:nowrap}
+.shell>main{width:100%;min-width:0}
+.brand img,.merchant-brand,.login-brand,.ymf-wordmark img{object-fit:contain;filter:drop-shadow(0 5px 7px rgba(210,124,51,.16))}
+.brand img{width:42px;height:42px}
+.login-brand{display:block!important;width:64px!important;height:64px!important;margin:0 auto 10px;object-fit:contain}
+@media(max-width:1100px){
+  .shell>header{padding-left:18px;padding-right:18px;gap:10px}
+  .shell>header .actions{gap:8px}
+  .shell>header .crumb{display:none}
+  .shell>header .line{display:none}
+  .shell>header>.actions:first-child b{font-size:14px}
+}

@@ -55,7 +55,7 @@ function sidebar(){
     const count=k==='review'&&h?h.records.filter(pending).length:0
     return btn('nav','<span>'+title+'</span>'+(count?'<em>'+count+'</em>':''),ic,'nav '+(k===app.page?'active':''),k,'title="'+title+'"')
   }).join('')
-  return `<aside><button class="brand" data-act="nav" data-id="work"><img src="/assets/brand.svg" alt=""><span>易码付百宝箱<small>管理后台</small></span></button>
+  return `<aside><button class="brand" data-act="nav" data-id="work"><img src="/assets/Xiaowukong.png" alt="小悟空"><span>易码付百宝箱<small>小悟空陪伴工作台</small></span></button>
   <nav>${items(main)}${sections().map(([key,title,rows])=>{
     const visibleRows=rows.filter(([k])=>permitted(k))
     const links=items(visibleRows)
@@ -79,7 +79,7 @@ function merchantHome(){
   const u=app.home.user
   const body=!permitted(u.business)?notice('所属业务暂未开放，请联系服务商。','orange'):u.business==='verify'?verifyPage():launchPage()
   $('#app').innerHTML=`<div class="merchant-shell"><div class="merchant-head row">
-    <div class="actions"><img width="36" src="/assets/brand.svg" alt=""><b>${esc(u.name)}</b>${badge(u.typeName,'blue')}</div>
+    <div class="actions"><img class="merchant-brand" width="36" src="/assets/Xiaowukong.png" alt="小悟空"><b>${esc(u.name)}</b>${badge(u.typeName,'blue')}</div>
     <div class="actions">${btn('merchantProfile','我的账号','UserRound')}${btn('logout','退出','LogOut')}</div></div>
     <main>${body}</main></div>`
 }
@@ -251,7 +251,7 @@ actions.login=()=>{
   resetSidebar()
   Object.assign(app,{launch:null,home:null,h:null,access:null,logs:null,lists:{},query:'',filter:'',index:1})
   closeAll()
-  $('#app').innerHTML=`<div class="login box"><img src="/assets/brand.svg" width="56" alt=""><h1>易码付百宝箱</h1><p>业务管理平台</p><form class="stack"><div id="login-fields">${loginFields(merchant?'merchant':'provider')}</div><div class="error" role="alert"></div><button class="btn primary">${app.demo&&!merchant?'进入服务商演示':'登录'}</button></form></div>`
+  $('#app').innerHTML=`<div class="login box"><img class="login-brand" src="/assets/Xiaowukong.png" width="56" alt="小悟空"><h1>易码付百宝箱</h1><p>业务管理平台 · 小悟空陪伴工作台</p><form class="stack"><div id="login-fields">${loginFields(merchant?'merchant':'provider')}</div><div class="error" role="alert"></div><button class="btn primary">${app.demo&&!merchant?'进入服务商演示':'登录'}</button></form></div>`
   $('form').onSave=async (b,form)=>{
     const submit=$('.primary',form),label=submit.textContent
     submit.textContent='登录中…'

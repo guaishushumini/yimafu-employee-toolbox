@@ -175,6 +175,7 @@ export function workbench(){
         <h1>如你所想，<span>易码付百宝箱</span></h1>
         <p>各种 AI 应用，一站式备齐</p>
         <div class="ymf-search" role="search">${icon('Search',21)}<input type="text" autocomplete="off" maxlength="80" aria-label="搜索应用或功能" placeholder="搜索应用名称或功能" enterkeyhint="search"><kbd>${hotkey}</kbd><button type="button" class="ico ymf-clear" hidden data-act="ymfClear" aria-label="清空搜索">${icon('X',20)}</button></div>
+        <button class="ymf-hero-companion" type="button" data-act="xiaowukong"><img src="/assets/Xiaowukong.png" alt="小悟空"><span><b>小悟空陪你工作</b><small>累了就聊两句，给自己一点温柔的鼓励</small></span><span class="ymf-hero-companion-arrow">${icon('ArrowUpRight',17)}</span></button>
       </div>
     </section>
     <div class="ymf-bar"><div class="ymf-tabs" role="group" aria-label="应用分类">${modes.map(([id,title,ic])=>btn('ymfMode',title,ic,'ymf-tab',id,'aria-pressed="'+(id==='all')+'"')).join('')}</div>
