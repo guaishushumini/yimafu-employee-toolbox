@@ -251,7 +251,7 @@ actions.login=()=>{
   resetSidebar()
   Object.assign(app,{launch:null,home:null,h:null,access:null,logs:null,lists:{},query:'',filter:'',index:1})
   closeAll()
-  $('#app').innerHTML=`<div class="login box"><img class="login-brand" src="/assets/Xiaowukong.png" width="56" alt="小悟空"><h1>易码付百宝箱</h1><p>业务管理平台 · 小悟空陪伴工作台</p><form class="stack"><div id="login-fields">${loginFields(merchant?'merchant':'provider')}</div><div class="error" role="alert"></div><button class="btn primary">${app.demo&&!merchant?'进入服务商演示':'登录'}</button></form></div>`
+  $('#app').innerHTML=`<div class="login box"><img class="login-brand" src="/assets/Xiaowukong.png" width="56" alt="小悟空"><h1>易码付百宝箱</h1><p>业务管理平台</p><form class="stack"><div id="login-fields">${loginFields(merchant?'merchant':'provider')}</div><div class="error" role="alert"></div><button class="btn primary">${app.demo&&!merchant?'进入服务商演示':'登录'}</button></form></div>`
   $('form').onSave=async (b,form)=>{
     const submit=$('.primary',form),label=submit.textContent
     submit.textContent='登录中…'
