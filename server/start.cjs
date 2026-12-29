@@ -15,6 +15,7 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 const virtualDownloads={
   '/assets/downloads/yimafu-workbench-windows-1.0.0.exe':{file:'/assets/downloads/yimafu-workbench-windows-1.0.0.exe.txt',type:mime['.exe'],name:'yimafu-workbench-windows-1.0.0.exe'},
   '/assets/downloads/yimafu-workbench-windows-1.1.0.exe':{file:'/assets/downloads/yimafu-workbench-windows-1.1.0.exe.txt',type:mime['.exe'],name:'yimafu-workbench-windows-1.1.0.exe'},
+  '/assets/downloads/yimafu-workbench-windows-1.2.0.exe':{file:'/assets/downloads/yimafu-workbench-windows-1.2.0.exe.txt',type:mime['.exe'],name:'yimafu-workbench-windows-1.2.0.exe'},
   '/assets/downloads/yimafu-workbench-android-1.0.0.apk':{file:'/assets/downloads/yimafu-workbench-android-1.0.0.apk.txt',type:mime['.apk'],name:'yimafu-workbench-android-1.0.0.apk'}
 }
 const demoUsers=[

@@ -15,7 +15,7 @@ test('下载中心入口和桌面客户端包完整',()=>{
   assert.match(read('web/workbench.js'),/ymf-hero-companion/)
   assert.match(page,/client-mac-apple-silicon-1\.3\.3\.zip/)
   assert.match(page,/client-mac-intel-1\.3\.3\.zip/)
-  assert.match(page,/yimafu-workbench-windows-1\.1\.0\.exe/)
+  assert.match(page,/yimafu-workbench-windows-1\.2\.0\.exe/)
   assert.match(page,/yimafu-workbench-android-1\.0\.0\.apk/)
   assert.match(page,/client-windows-1\.3\.3\.zip/)
   assert.match(page,/androidInstall/)
@@ -23,7 +23,7 @@ test('下载中心入口和桌面客户端包完整',()=>{
   assert.match(page,/扫码打开易码付百宝箱小程序并登录/)
   assert.match(page,/打开小程序登录/)
   assert(fs.existsSync(path.join(root,'web/assets/wechat-mini-program-qr.png')))
-  for(const file of ['web/assets/downloads/client-mac-apple-silicon-1.3.3.zip','web/assets/downloads/client-mac-intel-1.3.3.zip','web/assets/downloads/client-windows-1.3.3.zip','web/assets/downloads/YimafuWorkbench.cmd.txt','web/assets/downloads/yimafu-workbench-windows-1.1.0.exe','web/assets/downloads/yimafu-workbench-android-1.0.0.apk']){
+  for(const file of ['web/assets/downloads/client-mac-apple-silicon-1.3.3.zip','web/assets/downloads/client-mac-intel-1.3.3.zip','web/assets/downloads/client-windows-1.3.3.zip','web/assets/downloads/YimafuWorkbench.cmd.txt','web/assets/downloads/yimafu-workbench-windows-1.2.0.exe','web/assets/downloads/yimafu-workbench-android-1.0.0.apk']){
     assert(fs.existsSync(path.join(root,file)),file)
     assert(fs.statSync(path.join(root,file)).size>500,file)
   }
@@ -36,7 +36,7 @@ test('工作台自动更新资源和版本清单可用',()=>{
   assert.match(sw,/ymf-workbench-shell-v4/)
   assert.match(sw,/event\.request\.mode==='navigate'/)
   assert.match(read('server/start.cjs'),/\.json':'application\/json/)
-  assert.match(read('server/start.cjs'),/yimafu-workbench-windows-1\.1\.0\.exe/)
+  assert.match(read('server/start.cjs'),/yimafu-workbench-windows-1\.2\.0\.exe/)
   assert.match(read('server/start.cjs'),/yimafu-workbench-android-1\.0\.0\.apk/)
 })
 test('桌面客户端启动文件存在',()=>{
