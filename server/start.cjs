@@ -24,8 +24,8 @@ const virtualDownloads={
 // normal EXE download to the user.
 const chunkedDownloads={
   '/assets/downloads/yimafu-workbench-windows-1.4.0.exe':{
-    prefix:'https://guaishushumini.github.io/yimafu-employee-toolbox/desktop/windows/runtime-parts/yimafu-workbench-windows-1.4.0',
-    count:63,size:437660672,partSize:7000000,type:mime['.exe'],name:'yimafu-workbench-windows-1.4.0.exe'
+    source:'https://github.com/guaishushumini/yimafu-employee-toolbox/releases/download/v1.4.0/yimafu-workbench-windows-1.4.0.exe',
+    count:1,size:437660672,partSize:437660672,type:mime['.exe'],name:'yimafu-workbench-windows-1.4.0.exe'
   }
 }
 const demoUsers=[
@@ -336,6 +336,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
         if(!['GET','HEAD'].includes(req.method))return send(405,JSON.stringify({error:'下载只支持 GET'}))
         try{
           const responseFor=async index=>{
+            if(chunked.source)return fetch(chunked.source,{signal:AbortSignal.timeout(600000)})
             const part=String(index).padStart(3,'0')
             return fetch(chunked.prefix+'.part'+part+'.bin?v=1',{signal:AbortSignal.timeout(120000)})
           }

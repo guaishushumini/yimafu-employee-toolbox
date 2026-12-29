@@ -45,8 +45,8 @@ test('工作台自动更新资源和版本清单可用',()=>{
 test('Windows 离线安装包分片和固定运行时下载路由完整',()=>{
   const start=read('server/start.cjs'),page=read('web/downloads.js')
   assert.match(start,/chunkedDownloads/)
-  assert.match(start,/count:63,size:437660672,partSize:7000000/)
-  assert.match(start,/guaishushumini\.github\.io\/yimafu-employee-toolbox\/desktop\/windows\/runtime-parts/)
+  assert.match(start,/source:'https:\/\/github\.com\/guaishushumini\/yimafu-employee-toolbox\/releases\/download\/v1\.4\.0\/yimafu-workbench-windows-1\.4\.0\.exe'/)
+  assert.match(start,/count:1,size:437660672,partSize:437660672/)
   assert.match(page,/离线安装包已内置固定版 WebView2 Runtime/)
   const parts=fs.readdirSync(path.join(root,'desktop/windows/runtime-parts')).filter(x=>x.endsWith('.bin'))
   assert.equal(parts.length,63)

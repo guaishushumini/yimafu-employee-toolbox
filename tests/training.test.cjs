@@ -29,7 +29,7 @@ test('PC 培训按登录会话提供视频，分别保存学员答卷和评阅�
       return res.json()
     }
     const load=file=>fetch(base+'/study/'+file,{headers:{cookie,range:'bytes=2-4'}})
-    return {action,load}
+    return {action,load,cookie:()=>cookie}
   }
   const a=await client('member'),b=await client('member2'),teacher=await client('hr')
   assert.equal((await a.load('01.mp4')).status,403)
@@ -40,6 +40,10 @@ test('PC 培训按登录会话提供视频，分别保存学员答卷和评阅�
   assert.equal(catalog.me.lastTitle,'视频一')
   const res=await a.load('01.mp4')
   assert.equal(res.status,206);assert.equal(await res.text(),'234')
+  assert.equal(res.headers.get('cache-control'),'private, max-age=3600')
+  assert.match(res.headers.get('etag'),/^"\d+-\d+"$/)
+  const fresh=await fetch(base+'/study/01.mp4',{headers:{cookie:a.cookie(),'if-none-match':res.headers.get('etag')}})
+  assert.equal(fresh.status,304)
   assert.equal((await a.load('grading.json')).status,404)
   await a.action('watch',{n:1,seconds:33})
   assert.equal((await a.action('catalog')).me.positions[1],33)

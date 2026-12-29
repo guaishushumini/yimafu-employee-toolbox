@@ -151,11 +151,15 @@ function training(dir){
     ensure(/^(?:[0-9]{2}\.(?:mp4|jpg)|doc[0-9]+\.pdf)$/.test(file),'资源不存在',404)
     const target=path.join(dir,file)
     ensure(fs.existsSync(target),'资源尚未就绪',404)
-    const size=fs.statSync(target).size
+    const stat=fs.statSync(target)
+    const size=stat.size
     const type={mp4:'video/mp4',jpg:'image/jpeg',pdf:'application/pdf'}[file.split('.')[1]]
-    const headers={'Content-Type':type,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin'}
+    const isMedia=/\.(?:mp4|jpg)$/.test(file)
+    const etag='"'+size+'-'+Math.floor(stat.mtimeMs)+'"'
+    const headers={'Content-Type':type,'Cache-Control':isMedia?'private, max-age=3600':'private, no-store','ETag':etag,'Last-Modified':stat.mtime.toUTCString(),'X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin'}
     const range=req.headers.range
     let start=0,end=size-1
+    if(!range&&req.headers['if-none-match']===etag)return res.writeHead(304,headers).end()
     if(range){
       const m=/^bytes=(\d*)-(\d*)$/.exec(range)
       if(!m||(!m[1]&&!m[2]))return res.writeHead(416,{'Content-Range':'bytes */'+size}).end()
@@ -166,7 +170,7 @@ function training(dir){
     }
     res.writeHead(range?206:200,{...headers,'Content-Length':end-start+1})
     if(req.method==='HEAD')return res.end()
-    const stream=fs.createReadStream(target,{start,end})
+    const stream=fs.createReadStream(target,{start,end,highWaterMark:1024*1024})
     res.on('close',()=>stream.destroy())
     stream.on('error',()=>res.destroy()).pipe(res)
   }

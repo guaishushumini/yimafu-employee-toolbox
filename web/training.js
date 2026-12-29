@@ -55,7 +55,7 @@ function courses(){
 function player(){
  const c=course()
  const lifecycle=c.availability==='expired'?notice('本课有效期已结束，请以最新月度活动课为准。','orange'):c.availability==='scheduled'?notice('本课尚未到生效日期，当前内容仅供预览。','orange'):c.publishStatus==='draft'?notice('本课处于草稿状态，请以正式发布内容为准。','orange'):school.requiredCourses?.some(x=>x.n===c.n)?notice('本章节为必学更新，必须完整观看到结尾，系统才会回传知悉结果。','orange'):''
- return `<div class="studygrid"><div class="stack"><section class="box viewer"><video id="movie" aria-label="培训课程视频" controls playsinline controlslist="nodownload" preload="metadata" poster="/study/${pad(n)}.jpg" src="/study/${pad(n)}.mp4"></video>
+ return `<div class="studygrid"><div class="stack"><section class="box viewer"><video id="movie" aria-label="培训课程视频" controls playsinline controlslist="nodownload" preload="${Number(c.sec)>=900?'auto':'metadata'}" poster="/study/${pad(n)}.jpg" src="/study/${pad(n)}.mp4"></video>
  <div class="item"><div class="row"><div class="learnname"><small>第 ${pad(c.n)} 课 · ${school.groups[c.g]} · ${esc(c.variant)} · ${esc(c.version||'1.0.0')} · 更新 ${esc(c.updatedAt||'—')}</small><h2>${esc(c.title)}</h2></div><div class="actions">${btn('complete',done(c)?'已学完':'标记学完',done(c)?'CircleCheck':'Check',done(c)?'btn':'btn primary')}${n<school.courses.length?btn('lesson','下一节','ArrowRight','btn',n+1):''}</div></div>
  <p>${esc(c.summary)}</p><p class="hint">${esc(c.changeNote||'')}</p>${lifecycle}<div class="taskhint">${icon('ClipboardCheck',18)}<b>课后练习</b><span>${esc(c.task)}</span></div>
  ${[20,21].includes(n)?notice('本课激励和薪资为内部培训案例，实际结算请核对最新正式文件。','orange'):''}
