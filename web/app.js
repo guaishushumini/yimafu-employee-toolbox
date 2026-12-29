@@ -1,4 +1,4 @@
-import {connectCalls,bindPress} from './wukong-calls.js?v=2.1.12'
+import {connectCalls,bindPress} from './wukong-calls.js?v=2.1.13'
 import {merchantPage} from './merchants.js'
 import {loginFields,syncPortal,setupLogin,maskPhone} from './password.js'
 import {loadLaunch,launchPage} from './launch.js'
@@ -11,7 +11,7 @@ import {loadWechat,wechatPage} from './wechat.js'
 import {loadNotifications,notificationsPage} from './notifications.js'
 import {loadAnnouncements,announcementsPage,announcementGate} from './announcements.js'
 import {albumPage,loadAlbum} from './album.js'
-import {downloadCenterPage,mountDownloadQr} from './downloads.js?v=2.1.12'
+import {downloadCenterPage,mountDownloadQr} from './downloads.js?v=2.1.13'
 import {resonance,dailyAt,floatingAt,loveAt,contentCount,boost as wukongBoost,weekIndex} from './xiaowukong-content.js'
 const pcTraining=['training','培训中心','GraduationCap']
 import {$,app,actions,api,hr,btn,link,primary,icon,tile,badge,esc,canOpenSystem,roleName,dialog,closeAll,toast,fail,input,setSession,getSession,empty,formDialog,area,agree,notice,kv} from './ui.js'
@@ -259,6 +259,10 @@ actions.logout=async()=>{
   if(message)toast(message)
 }
 actions.login=()=>{
+  try{
+    const pending=localStorage.getItem(pendingVersionKey)
+    if(pending&&pending!==buildVersion&&!hasWorkbenchSession())return forceWorkbenchUpdate(pending)
+  }catch{}
   connectCalls(null)
   version++
   detachFloatingWukong()
@@ -479,21 +483,31 @@ if(!app.phone&&'serviceWorker' in navigator)navigator.serviceWorker.register('/s
 window.addEventListener('hashchange',()=>{if(!app.phone&&app.home)actions.nav(location.hash.slice(1)).catch(fail)})
 actions.reload=()=>location.reload()
 const buildVersion=document.querySelector('meta[name="ymf-build"]')?.content||''
+const pendingVersionKey='ymfPendingBuildVersion'
 let updateWaiting=false,updateReloading=false
 function hasActiveEditor(){
   const active=document.activeElement
   return !!active&&(/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)||active.isContentEditable)
 }
-function applyWorkbenchUpdate(){
+function hasWorkbenchSession(){
+  return !!getSession()||!!getSession('web')
+}
+function forceWorkbenchUpdate(latest){
   if(updateReloading)return
-  if(hasActiveEditor()){
+  updateReloading=true
+  try{localStorage.removeItem(pendingVersionKey)}catch{}
+  const url=new URL(location.href)
+  if(latest)url.searchParams.set('v',latest)
+  location.replace(url.href)
+}
+function applyWorkbenchUpdate(latest){
+  if(latest)try{localStorage.setItem(pendingVersionKey,latest)}catch{}
+  if(hasWorkbenchSession()||app.home){
     updateWaiting=true
-    toast('工作台有新版本，完成当前填写后会自动更新')
+    toast('工作台有新版本，当前会话继续使用，退出后下次登录自动更新')
     return
   }
-  updateReloading=true
-  toast('工作台已更新，正在刷新')
-  setTimeout(()=>location.reload(),180)
+  forceWorkbenchUpdate(latest)
 }
 function setupAutoUpdate(){
   if(app.phone)return
@@ -502,7 +516,8 @@ function setupAutoUpdate(){
       const response=await fetch('/version.json?ts='+Date.now(),{cache:'no-store'})
       if(!response.ok)return
       const latest=(await response.json()).version
-      if(buildVersion&&latest&&latest!==buildVersion)applyWorkbenchUpdate()
+      if(buildVersion&&latest&&latest!==buildVersion)applyWorkbenchUpdate(latest)
+      else if(latest===buildVersion)try{localStorage.removeItem(pendingVersionKey)}catch{}
     }catch{}
   }
   checkVersion()

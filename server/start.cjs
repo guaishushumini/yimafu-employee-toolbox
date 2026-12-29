@@ -4,7 +4,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const crypto=require('node:crypto')
 const {ensure,allow}=require('./common.cjs')
-const {createStore}=require('./store.cjs')
+const {createStore,createSessionStore}=require('./store.cjs')
 const access=require('./access.cjs')
 const {setupFor,upgradeProviders,entryFor}=require('./provider.cjs')
 const {dispatch}=require('./platform.cjs')
@@ -50,7 +50,17 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
   if(!demo && !(Array.isArray(users)&&users.length&&users.every(u=>u.id&&u.name&&['admin','employee','hr'].includes(u.role))&&['id','no','openid'].every(k=>{
     const values=users.map(u=>u[k]).filter(Boolean);return new Set(values).size===values.length
   })))throw Error('请检查正式环境的账号配置')
-  const store=createStore(dir,demo),sessions=new Map()
+  const store=createStore(dir,demo),sessions=new Map(),sessionStore=createSessionStore(dir)
+  let sessionsChanged=false
+  for(const item of sessionStore.read()){
+    if(!Array.isArray(item)||item.length!==2||typeof item[0]!=='string'||!item[1]||item[1].exp<=Date.now()){
+      sessionsChanged=true
+      continue
+    }
+    sessions.set(item[0],item[1])
+  }
+  const saveSessions=()=>sessionStore.save([...sessions])
+  if(sessionsChanged)saveSessions()
   const wechatNotifier=require('./wechat-notify.cjs').createWechatNotifier({config,store,demo})
   // The reviewed template is now released. Upgrade only this exact template and
   // only when the saved binding is older, so a newer administrator choice stays.
@@ -121,7 +131,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
   upgradeProviders(store,actors())
   const verify=require('../modules/verify/service.cjs').createVerify({store,demo,config:config.verification})
   const launch=require('../modules/launch/index.cjs').createLaunch({store,actors,demo})
-  const passwords=require('./passwords.cjs').passwords({store,actors,sessions})
+  const passwords=require('./passwords.cjs').passwords({store,actors,sessions,saveSessions})
   async function login(b){
     let u
     ensure(b.token===undefined,'请使用账号和密码登录',401)
@@ -141,6 +151,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     const session=crypto.randomBytes(32).toString('hex')
     const lifetime=b.remember===true?30*24*3600000:4*3600000
     sessions.set(session,{id:u.id,exp:Date.now()+lifetime,pc:b.client==='web'&&!b.code})
+    saveSessions()
     return {session,demo}
   }
   async function api(req,res,route){
@@ -159,7 +170,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     const token=req.headers.authorization?.replace(/^Bearer /,'')
     const auth=sessions.get(token)
     ensure(auth&&auth.exp>Date.now(),'登录已到期，请重新登录',401)
-    if(route==='logout'){sessions.delete(token);return {}}
+    if(route==='logout'){sessions.delete(token);saveSessions();return {}}
     const actor=actors().find(u=>u.id===auth.id)
     ensure(access.enabled(store.get(),actor),'账号已停用',401)
     const user=access.identity(store.get(),actor)
@@ -206,7 +217,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       allow(user.grants.training>0)
       const result=school.handle(state,user,op,b,ctx.users)
       if(op==='catalog'){
-        auth.media??=crypto.randomBytes(32).toString('hex')
+        if(!auth.media){auth.media=crypto.randomBytes(32).toString('hex');saveSessions()}
         res.setHeader('Set-Cookie','courseAccess='+auth.media+'; Path=/study/; HttpOnly; SameSite=Strict'+(demo?'':'; Secure'))
       }else if(op!=='paper')store.save(state)
       return result
@@ -237,6 +248,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     if(ctx.revoke){
       const revoked=new Set(ctx.revoke)
       for(const [k,s] of sessions)if(revoked.has(s.id))sessions.delete(k)
+      saveSessions()
     }
     if(temporaryPassword&&result.username)return {...result,temporaryPassword}
     return result

@@ -7,7 +7,7 @@ const {normalize,entryFor,lookup,unique,phoneOf,providerProfile,setupFor}=requir
 const {stamp}=require('../modules/hr/matching.cjs')
 const validName=s=>/^[a-z0-9][a-z0-9._-]{2,39}$/.test(s)
 const validPassword=p=>typeof p==='string'&&p.length>=10&&p.length<=128&&p.trim().length>=10
-function passwords({store,actors,sessions}){
+function passwords({store,actors,sessions,saveSessions=()=>{}}){
   let busy=0
   const limit=new Map()
   const dummy={salt:randomBytes(16).toString('hex'),hash:randomBytes(32).toString('hex')}
@@ -114,6 +114,7 @@ function passwords({store,actors,sessions}){
     s.logs.length=Math.min(10000,s.logs.length)
     store.save(s)
     for(const [k,x] of sessions)if(x.id===id&&k!==token)sessions.delete(k)
+    saveSessions()
     limit.delete('login/'+id)
     return {ok:true}
   }

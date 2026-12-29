@@ -28,4 +28,25 @@ function createStore(dir,demo){
   if(!fs.existsSync(file))save(data)
   return {get:()=>data,save}
 }
-module.exports={createStore}
+// Keep authentication state outside the release directory so a deployment can
+// replace the application code without invalidating users who are already
+// working. The file is private to the service account and written atomically.
+function createSessionStore(dir){
+  fs.mkdirSync(dir,{recursive:true,mode:0o700})
+  const file=path.join(dir,'sessions.json')
+  function read(){
+    if(!fs.existsSync(file))return []
+    try{
+      const value=JSON.parse(fs.readFileSync(file,'utf8'))
+      return Array.isArray(value)?value:[]
+    }catch{return []}
+  }
+  function save(value){
+    const tmp=file+'.tmp'
+    fs.writeFileSync(tmp,JSON.stringify(value),{mode:0o600})
+    fs.chmodSync(tmp,0o600)
+    fs.renameSync(tmp,file)
+  }
+  return {read,save}
+}
+module.exports={createStore,createSessionStore}

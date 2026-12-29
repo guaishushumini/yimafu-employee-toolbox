@@ -175,6 +175,6 @@ bash scripts/check-wx.sh
 
 1. `python3 scripts/publish.py status` 查看当前正式版本。
 2. `python3 scripts/publish.py check web/app.js web/password.js` 预检指定文件，按实际改动列出项目相对路径。核对差异清单及本地测试结果，记下输出的摘要。
-3. `python3 scripts/publish.py publish web/app.js web/password.js --digest <预检摘要>` 使用上一步相同的文件列表发布。版本或内容发生变化时须重新预检。同版不会重启，有变更时会保留旧版并重启百宝箱服务，用户需重新登录。启动健康检查失败时尝试切回旧版。切回程序不会回退业务数据。
+3. `python3 scripts/publish.py publish web/app.js web/password.js --digest <预检摘要>` 使用上一步相同的文件列表发布。版本或内容发生变化时须重新预检。同版不会重启，有变更时会保留旧版并重启百宝箱服务。登录会话保存于正式数据目录，已有用户继续使用当前页面，下一次登录时再强制加载新版本。启动健康检查失败时尝试切回旧版。切回程序不会回退业务数据。
 
 发布工具只覆盖或新增指定应用文件。涉及数据迁移时请单独备份并验证恢复方案。私钥保存在本机 `~/.ssh/ymf_employee_box_publish`，主机公钥保存在同名前缀的 `.known_hosts` 文件。密钥持有者可以更新运行中的应用代码，应按生产权限保管。更换电脑或密钥遗失时，由服务器管理员撤销 `/var/lib/ymf-publish/.ssh/authorized_keys` 内对应的公钥。主机指纹不匹配时先通过云控制台独立核实。
