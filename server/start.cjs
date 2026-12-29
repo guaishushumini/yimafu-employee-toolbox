@@ -24,7 +24,7 @@ const virtualDownloads={
 // normal EXE download to the user.
 const chunkedDownloads={
   '/assets/downloads/yimafu-workbench-windows-1.4.0.exe':{
-    prefix:'https://raw.githubusercontent.com/guaishushumini/yimafu-employee-toolbox/main/desktop/windows/runtime-parts/yimafu-workbench-windows-1.4.0',
+    prefix:'https://guaishushumini.github.io/yimafu-employee-toolbox/desktop/windows/runtime-parts/yimafu-workbench-windows-1.4.0',
     count:63,size:437660672,partSize:7000000,type:mime['.exe'],name:'yimafu-workbench-windows-1.4.0.exe'
   }
 }
@@ -337,7 +337,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
         try{
           const responseFor=async index=>{
             const part=String(index).padStart(3,'0')
-            return fetch(chunked.prefix+'.part'+part+'.bin',{signal:AbortSignal.timeout(120000)})
+            return fetch(chunked.prefix+'.part'+part+'.bin?v=1',{signal:AbortSignal.timeout(120000)})
           }
           if(req.method==='HEAD'){
             res.writeHead(200,{'Content-Type':chunked.type,'Content-Length':String(chunked.size),'Content-Disposition':'attachment; filename="'+chunked.name+'"','Cache-Control':'public, max-age=3600','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
