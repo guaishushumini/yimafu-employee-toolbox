@@ -272,7 +272,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
         let payload
         try{payload=JSON.parse(body.toString('utf8'))}catch{ensure(false,'无法解析请求',400)}
         const state=structuredClone(store.get())
-        peopleSync.receive({state,payload,rawBody:body,req,config})
+        peopleSync.receive({state,payload,rawBody:body,req,config,users})
         store.save(state)
         res.writeHead(204,{'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
         return res.end()

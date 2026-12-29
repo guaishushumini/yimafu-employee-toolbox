@@ -12,6 +12,7 @@ const photos=()=>Array.isArray(app.album?.photos)?app.album.photos:[]
 const canManage=()=>['admin','manager','hr'].includes(app.home?.user?.role)
 const visible=()=>photos().filter(x=>(albumYear==='all'||x.year===albumYear)&&(albumFilter==='all'||(albumFilter==='year'&&x.kind==='年度记忆')||(albumFilter==='moment'&&x.kind==='关键时刻')||(albumFilter==='activity'&&x.kind==='团队活动')))
 const imageTag=(data,alt,cls='')=>data?`<img class="${cls}" src="${esc(data)}" alt="${esc(alt)}">`:''
+const fileTitle=file=>String(file.name||'未命名照片').replace(/\.[^.]+$/,'').slice(0,60)||'未命名照片'
 const card=x=>{
   const count=photos().filter(p=>p.kind===x.kind&&(x.id==='2026'||x.id==='2025'?p.year===x.year:true)).length
   const cover=photos().find(p=>p.kind===x.kind&&(x.id==='2026'||x.id==='2025'?p.year===x.year:true))
@@ -42,19 +43,26 @@ actions.albumYear=async year=>{albumYear=year||'all';await actions.refresh()}
 actions.albumUpload=()=>{
   if(!canManage())return
   const currentYear=String(new Date().getFullYear())
-  formDialog('上传团队照片',notice('支持 JPG、PNG 和 WebP，单张照片不超过 4 MB。照片会按年份归档，上传后所有有权限的团队成员都能查看。')+
-    field('照片文件','<input name="file" type="file" accept="image/jpeg,image/png,image/webp" required>')+
+  formDialog('上传团队照片',notice('支持一次勾选多张 JPG、PNG 或 WebP，单张照片不超过 4 MB。照片会按年份归档，上传后所有有权限的团队成员都能查看。')+
+    field('照片文件','<input name="file" type="file" accept="image/jpeg,image/png,image/webp" multiple required>')+
     field('归档年份',input('year','例如 2026',4,currentYear,'required inputmode="numeric"'))+
     field('照片分类',select('kind',kinds,'年度记忆'))+
     field('照片标题（选填）',input('title','例如 2026 年度团建',60,'','maxlength="60"'))+
     field('照片说明（选填）',area('caption','记录人物、地点或这次时刻','',180,false)),
     '上传',async(b,form)=>{
-      const file=form.querySelector('input[type=file]')?.files?.[0]
-      if(!file)throw Error('请选择照片文件')
-      if(file.size>4*1024*1024)throw Error('照片请控制在 4 MB 内')
-      const data=await readFile(file)
-      await api('album/upload',{...b,file:data,name:file.name})
-      closeAll();await actions.refresh();toast('团队照片已上传')
+      const files=[...(form.querySelector('input[type=file]')?.files||[])]
+      if(!files.length)throw Error('请选择至少一张照片')
+      const oversized=files.find(file=>file.size>4*1024*1024)
+      if(oversized)throw Error('「'+oversized.name+'」超过 4 MB，请压缩后再上传')
+      for(let i=0;i<files.length;i++){
+        const file=files[i]
+        toast(`正在上传第 ${i+1}/${files.length} 张`)
+        try{
+          const data=await readFile(file)
+          await api('album/upload',{...b,title:b.title?.trim()||fileTitle(file),file:data,name:file.name})
+        }catch(error){throw Error(`第 ${i+1} 张上传失败：${error.message||'请稍后重试'}`)}
+      }
+      closeAll();await actions.refresh();toast(`已上传 ${files.length} 张团队照片`)
     })
 }
 actions.albumPreview=id=>{

@@ -5,7 +5,7 @@ const {receive}=require('../server/people-sync.cjs')
 
 const secret='TEST_ONLY_0123456789abcdefghijklmnopqrstuvwxyz'
 const config={peopleSync:{secret}}
-function state(){return {hr:{staff:[],lib:[],records:[],tasks:[]},logs:[]}}
+function state(){return {hr:{staff:[],lib:[],records:[],tasks:[]},logs:[],accounts:[],passwords:[]}}
 function signed(raw,now=Math.floor(Date.now()/1000),key=secret){
   const timestamp=String(now)
   const signature='v1='+crypto.createHmac('sha256',key).update(timestamp+'.').update(raw).digest('hex')
@@ -22,6 +22,14 @@ test('verifies the official HMAC contract and creates one employee',()=>{
   assert.equal(s.hr.staff.length,1)
   assert.equal(s.hr.staff[0].external.provider,'YMF')
   assert.equal(s.hr.staff[0].no,'A012345')
+  assert.equal(s.accounts.length,1)
+  assert.equal(s.accounts[0].role,'employee')
+  assert.equal(s.accounts[0].permissionsMode,'role')
+  assert.deepEqual(s.accounts[0].grants,{verify:0,launch:0,battle:1,training:1,hr:1,modules:1})
+  assert.equal(s.passwords.length,1)
+  assert.equal(s.passwords[0].initial,true)
+  const expected=crypto.scryptSync('a13900000003',Buffer.from(s.passwords[0].salt,'hex'),32,{N:32768,r:8,p:3,maxmem:48*1024*1024}).toString('hex')
+  assert.equal(s.passwords[0].hash,expected)
 })
 
 test('retries are idempotent by event id and source employee id',()=>{
@@ -31,6 +39,8 @@ test('retries are idempotent by event id and source employee id',()=>{
   const p2=payload('12345'), raw2=body(p2)
   assert.equal(receive({state:s,payload:p2,rawBody:raw2,req:signed(raw2),config}).duplicate,true)
   assert.equal(s.hr.staff.length,1)
+  assert.equal(s.accounts.length,1)
+  assert.equal(s.passwords.length,1)
 })
 
 test('rejects stale or invalid signatures and conflicting event bodies',()=>{

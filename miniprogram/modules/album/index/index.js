@@ -35,17 +35,27 @@ page({
  },
  upload(){
    if(!this.data.canManage||this.data.busy)return
-   wx.chooseImage({count:1,sizeType:['original','compressed'],sourceType:['album','camera'],success:res=>{
-     const file=res.tempFiles[0],path=file.path||res.tempFilePaths[0]
-     if(file.size>4*1024*1024)return tip('照片请控制在 4 MB 内')
+   wx.chooseImage({count:9,sizeType:['original','compressed'],sourceType:['album','camera'],success:res=>{
+     const paths=res.tempFilePaths||[]
+     const files=(res.tempFiles||[]).map((file,index)=>({file,path:file.path||paths[index],size:file.size||0}))
+     if(!files.length)for(const [index,path] of paths.entries())files.push({file:null,path,size:0})
+     const oversized=files.find(item=>item.size>4*1024*1024)
+     if(oversized)return tip('单张照片不能超过 4 MB')
      this.setData({busy:true})
-     wx.getFileSystemManager().readFile({filePath:path,encoding:'base64',success:async r=>{
-       try{
-         const ext=path.split('.').pop().toLowerCase(),mime=ext==='png'?'image/png':ext==='webp'?'image/webp':'image/jpeg'
-         await api('album/upload',{year:this.data.uploadYear,kind:this.data.kinds[this.data.kindIndex],title:path.split('/').pop()||'团队照片',caption:'',name:path.split('/').pop()||'team-photo',file:'data:'+mime+';base64,'+r.data})
-         await this.refresh();tip('团队照片已上传')
-       }catch(e){tip(e)}finally{this.setData({busy:false})}
-     },fail:()=>{this.setData({busy:false});tip('照片读取失败')}})
+     const manager=wx.getFileSystemManager()
+     const read=path=>new Promise((resolve,reject)=>manager.readFile({filePath:path,encoding:'base64',success:resolve,fail:reject}))
+     const run=async()=>{
+       for(let index=0;index<files.length;index++){
+         const item=files[index],path=item.path||''
+         try{
+           const r=await read(path)
+           const name=path.split('/').pop()||'team-photo',ext=name.split('.').pop().toLowerCase(),mime=ext==='png'?'image/png':ext==='webp'?'image/webp':'image/jpeg'
+           await api('album/upload',{year:this.data.uploadYear,kind:this.data.kinds[this.data.kindIndex],title:name.replace(/\.[^.]+$/,'').slice(0,60)||'团队照片',caption:'',name,file:'data:'+mime+';base64,'+r.data})
+         }catch(error){throw Error(`第 ${index+1} 张上传失败：${error.message||'照片读取失败'}`)}
+       }
+       await this.refresh();tip(`已上传 ${files.length} 张团队照片`)
+     }
+     run().catch(error=>tip(error)).finally(()=>this.setData({busy:false}))
    }})
  },
  remove(e){

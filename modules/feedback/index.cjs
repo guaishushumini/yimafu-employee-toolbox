@@ -72,9 +72,19 @@ function handle(state,user,op,b,ctx){
   if(op==='comment'){allow(visible(state,user,item));const content=field(b.content,500);const authorMode=pick(b.authorMode||'real',['real','anonymous']);f.comments.push({id:uid(),feedbackId:item.id,authorId:user.id,authorMode,content,createdAt:stamp(),deletedAt:''});ctx.changed=true;notify(state,[item.authorId,item.targetUserId],'feedback_comment','收到新评论','你的反馈收到一条新评论',item.id,ctx);return {}}
   if(op==='react'){allow(visible(state,user,item));const old=f.reactions.find(x=>x.feedbackId===item.id&&x.userId===user.id);if(old)f.reactions=f.reactions.filter(x=>x!==old);else f.reactions.push({feedbackId:item.id,userId:user.id,type:'support',createdAt:stamp()});ctx.changed=true;return {active:!old}}
   if(op==='report'){allow(visible(state,user,item));f.reports.push({id:uid(),feedbackId:item.id,reporterId:user.id,reason:field(b.reason,80),note:field(b.note||'',300,true),status:'待处理',handledBy:'',createdAt:stamp(),handledAt:''});ctx.changed=true;notify(state,users.filter(x=>manager(x)).map(x=>x.id),'feedback_report','有新的反馈举报','请及时处理举报',item.id,ctx);return {}}
+  if(op==='delete'){
+    allow(manager(user))
+    allow(user.role==='admin'||item.authorId===user.id)
+    const deletedAt=stamp()
+    item.deletedAt=deletedAt
+    for(const row of f.comments)if(row.feedbackId===item.id&&!row.deletedAt)row.deletedAt=deletedAt
+    for(const row of f.reactions)if(row.feedbackId===item.id&&!row.deletedAt)row.deletedAt=deletedAt
+    for(const row of f.reports)if(row.feedbackId===item.id&&!row.deletedAt)row.deletedAt=deletedAt
+    ctx.changed=true
+    return {}
+  }
   allow(manager(user))
   if(op==='update'){const status=pick(b.status,['待查看','已查看','处理中','已回复','已关闭','隐藏']);item.status=status;item.handlerId=user.id;item.handlerNote=field(b.handlerNote||'',500,true);item.updatedAt=stamp();if(status==='已关闭')item.closedAt=stamp();ctx.changed=true;notify(state,[item.authorId,item.targetUserId],'feedback_status','反馈状态已更新','你的反馈状态已更新为“'+status+'”',item.id,ctx);return {}}
-  if(op==='delete'){item.deletedAt=stamp();ctx.changed=true;return {}}
   ensure(false,'无此反馈操作',404)
 }
 module.exports={seed,handle}

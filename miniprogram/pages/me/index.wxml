@@ -13,7 +13,7 @@
     </block>
     <!-- IDE-END -->
     <button bindtap="exit">退出登录</button>
-    <view class="foot">易码付百宝箱 · 2.1.9</view>
+    <view class="foot">易码付百宝箱 · 2.1.10</view>
   </block>
   <!-- IDE-BEGIN -->
   <button wx:if="{{isIDE}}" bindtap="switchEnv">切换至{{local?'正式':'演示'}}环境</button>
