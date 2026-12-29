@@ -19,21 +19,12 @@ const virtualDownloads={
   '/assets/downloads/yimafu-workbench-windows-1.3.0.exe':{file:'/assets/downloads/yimafu-workbench-windows-1.3.0.exe.txt',type:mime['.exe'],name:'yimafu-workbench-windows-1.3.0.exe'},
   '/assets/downloads/yimafu-workbench-android-1.0.0.apk':{file:'/assets/downloads/yimafu-workbench-android-1.0.0.apk.txt',type:mime['.apk'],name:'yimafu-workbench-android-1.0.0.apk'}
 }
-// The fixed WebView2 runtime is embedded in the Windows installer. GitHub
-// accepts the payload as sub-100 MB parts, while this endpoint presents one
-// normal EXE download to the user.
+// The fixed WebView2 runtime is embedded in the Windows installer. The installer
+// is stored in the server's persistent data directory and is never proxied from
+// GitHub during a user download.
 const chunkedDownloads={
   '/assets/downloads/yimafu-workbench-windows-1.4.0.exe':{
-    source:'https://github.com/guaishushumini/yimafu-employee-toolbox/releases/download/v1.4.0/yimafu-workbench-windows-1.4.0.exe',
-    count:1,size:437660672,partSize:437660672,type:mime['.exe'],name:'yimafu-workbench-windows-1.4.0.exe'
-  },
-  '/assets/downloads/yimafu-workbench-windows-1.5.0.exe':{
-    source:'https://github.com/guaishushumini/yimafu-employee-toolbox/releases/download/v1.5.0/yimafu-workbench-windows-1.5.0.exe',
-    count:1,size:295541760,partSize:295541760,type:mime['.exe'],name:'yimafu-workbench-windows-1.5.0.exe',redirect:true
-  },
-  '/assets/downloads/yimafu-workbench-windows-online-1.5.0.exe':{
-    source:'https://github.com/guaishushumini/yimafu-employee-toolbox/releases/download/v1.5.0/yimafu-workbench-windows-online-1.5.0.exe',
-    type:mime['.exe'],name:'yimafu-workbench-windows-online-1.5.0.exe',redirect:true
+    file:'yimafu-workbench-windows-1.4.0.exe',size:437660672,type:mime['.exe'],name:'yimafu-workbench-windows-1.4.0.exe'
   }
 }
 const demoUsers=[
@@ -43,6 +34,7 @@ const demoUsers=[
   {id:'hr',name:'江宁',role:'hr'}
 ]
 const trainingSyncFile=/^(?:\d{2}\.(?:mp4|jpg)|doc\d+\.pdf|catalog\.json|grading\.json)$/
+const installerSyncFile=/^yimafu-workbench-windows-1\.4\.0\.exe$/
 const trainingSyncChunkLimit=5*1024*1024
 function trainingSyncToken(config){
   const seed=config.trainingSyncToken||config.users?.find(x=>x.tokenHash)?.tokenHash||''
@@ -68,6 +60,10 @@ function parseTrainingRange(value){
   const start=Number(m[1]),end=Number(m[2]),total=Number(m[3])
   ensure(Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&Number.isSafeInteger(total)&&start>=0&&end>=start&&end<total&&total>0&&end-start+1<=trainingSyncChunkLimit,'同步分片范围无效',400)
   return {start,end,total}
+}
+function installerSyncToken(config){
+  const seed=config.trainingSyncToken||config.users?.find(x=>x.tokenHash)?.tokenHash||''
+  return seed?crypto.createHmac('sha256',String(seed)).update('employee-box-installer-sync-v1').digest('hex'):''
 }
 function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live'),config={}}={}){
   const users=demo?demoUsers:config.users
@@ -99,6 +95,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
   const recent=new Map(),screen=require("../modules/hr/screening.cjs")
   const sourceTraining=path.resolve(dir,'../training')
   const trainingDir=demo?sourceTraining:path.join(dir,'training')
+  const installerDir=path.join(dir,'downloads')
   if(!demo&&trainingDir!==sourceTraining&&fs.existsSync(sourceTraining)&&!fs.existsSync(path.join(trainingDir,'catalog.json'))){
     fs.mkdirSync(trainingDir,{recursive:true})
     for(const name of fs.readdirSync(sourceTraining)){
@@ -107,6 +104,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
   }
   const school=require("./training.cjs").training(trainingDir)
   const syncToken=trainingSyncToken(config)
+  const installerToken=installerSyncToken(config)
   async function trainingSyncStatus(req){
     authorizeTrainingSync(req,syncToken)
     const files={}
@@ -147,6 +145,43 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       ensure(hash.digest('hex')===digest,'同步文件校验失败',422)
       await fs.promises.rename(temp,path.join(trainingDir,name))
       if(name==='catalog.json'||name==='grading.json')school.reload()
+      complete=true
+    }
+    return {name,received:range.end+1,total:range.total,complete}
+  }
+  async function installerSyncStatus(req){
+    authorizeTrainingSync(req,installerToken)
+    const files={}
+    if(fs.existsSync(installerDir))for(const name of fs.readdirSync(installerDir)){
+      if(!installerSyncFile.test(name))continue
+      const stat=fs.statSync(path.join(installerDir,name))
+      if(stat.isFile())files[name]={bytes:stat.size}
+    }
+    return {files}
+  }
+  async function receiveInstallerChunk(req,name){
+    authorizeTrainingSync(req,installerToken)
+    ensure(req.method==='PUT','安装包同步接口只接受 PUT',405)
+    ensure(installerSyncFile.test(name),'安装包文件名无效',400)
+    const range=parseTrainingRange(req.headers['content-range'])
+    const digest=String(req.headers['x-training-sync-digest']||'').toLowerCase()
+    ensure(/^[a-f0-9]{64}$/.test(digest),'缺少安装包校验值',400)
+    const body=await requestBody(req,trainingSyncChunkLimit)
+    ensure(body.length===range.end-range.start+1,'安装包分片长度不匹配',400)
+    fs.mkdirSync(installerDir,{recursive:true})
+    const temp=path.join(installerDir,'.sync-'+name)
+    if(range.start===0)fs.writeFileSync(temp,Buffer.alloc(0),{flag:'w',mode:0o640})
+    else ensure(fs.existsSync(temp),'安装包同步缺少起始分片',409)
+    const handle=await fs.promises.open(temp,'r+')
+    try{await handle.write(body,0,body.length,range.start)}finally{await handle.close()}
+    const stat=await fs.promises.stat(temp)
+    ensure(stat.size===range.total||range.end+1<range.total,'安装包大小异常',409)
+    let complete=false
+    if(range.end+1===range.total){
+      const hash=crypto.createHash('sha256')
+      for await(const chunk of fs.createReadStream(temp))hash.update(chunk)
+      ensure(hash.digest('hex')===digest,'安装包校验失败',422)
+      await fs.promises.rename(temp,path.join(installerDir,name))
       complete=true
     }
     return {name,received:range.end+1,total:range.total,complete}
@@ -301,6 +336,29 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
         allow(localOnly||lanDemo||publicDemo)
       }
       const url=new URL(req.url,'http://localhost')
+      const serveFile=async(file,type,name,cache='public, max-age=3600')=>{
+        const stat=await fs.promises.stat(file)
+        const size=stat.size
+        const headers={'Content-Type':type,'Content-Length':String(size),'Cache-Control':cache,'Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'}
+        if(name)headers['Content-Disposition']='attachment; filename="'+name+'"'
+        let start=0,end=size-1,status=200
+        const range=req.headers.range
+        if(range){
+          const m=/^bytes=(\d*)-(\d*)$/.exec(range)
+          if(!m||(!m[1]&&!m[2]))return res.writeHead(416,{'Content-Range':'bytes */'+size}).end()
+          start=m[1]?Number(m[1]):Math.max(0,size-Number(m[2]))
+          if(m[2]&&m[1])end=Math.min(end,Number(m[2]))
+          if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||start>end||start>=size)return res.writeHead(416,{'Content-Range':'bytes */'+size}).end()
+          status=206
+          headers['Content-Range']='bytes '+start+'-'+end+'/'+size
+          headers['Content-Length']=String(end-start+1)
+        }
+        res.writeHead(status,headers)
+        if(req.method==='HEAD')return res.end()
+        const stream=fs.createReadStream(file,{start,end,highWaterMark:1024*1024})
+        res.on('close',()=>stream.destroy())
+        stream.on('error',()=>res.destroy()).pipe(res)
+      }
       if(req.method==='GET'&&url.pathname==='/alipay/callback'){
         const ok=await launch.callback(url.searchParams)
         const msg=ok?'商户授权已完成。可以关闭本页，返回易码付百宝箱继续办理。':'授权链接失效或应用不匹配。请联系经办人重新生成授权码。'
@@ -313,6 +371,11 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       if(uri.startsWith('/internal/training-sync/')){
         const name=decodeURIComponent(uri.slice('/internal/training-sync/'.length))
         return send(200,JSON.stringify(await receiveTrainingChunk(req,name)))
+      }
+      if(uri==='/internal/installer-sync/status'&&req.method==='GET')return send(200,JSON.stringify(await installerSyncStatus(req)))
+      if(uri.startsWith('/internal/installer-sync/')){
+        const name=decodeURIComponent(uri.slice('/internal/installer-sync/'.length))
+        return send(200,JSON.stringify(await receiveInstallerChunk(req,name)))
       }
       if(uri==='/api/webhooks/yimafu/v1/employees/created'){
         ensure(!demo,'人员同步接口仅在正式环境开放',404)
@@ -342,60 +405,17 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       const chunked=chunkedDownloads[target]
       if(chunked){
         if(!['GET','HEAD'].includes(req.method))return send(405,JSON.stringify({error:'下载只支持 GET'}))
-        if(chunked.redirect){
-          res.writeHead(302,{'Location':chunked.source,'Cache-Control':'public, max-age=3600','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
-          return res.end()
-        }
-        try{
-          const responseFor=async index=>{
-            if(chunked.source)return fetch(chunked.source,{signal:AbortSignal.timeout(600000)})
-            const part=String(index).padStart(3,'0')
-            return fetch(chunked.prefix+'.part'+part+'.bin?v=1',{signal:AbortSignal.timeout(120000)})
-          }
-          if(req.method==='HEAD'){
-            res.writeHead(200,{'Content-Type':chunked.type,'Content-Length':String(chunked.size),'Content-Disposition':'attachment; filename="'+chunked.name+'"','Cache-Control':'public, max-age=3600','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
-            return res.end()
-          }
-          const streamResponse=async response=>{
-            if(!response.ok||!response.body)throw Error('下载资源分片不可用（HTTP '+response.status+'）')
-            for await(const piece of response.body){
-              if(!res.write(piece))await new Promise(resolve=>res.once('drain',resolve))
-            }
-          }
-          const readPart=async index=>{
-            const response=await responseFor(index)
-            if(!response.ok||!response.body)throw Error('下载资源分片不可用（HTTP '+response.status+'）')
-            return Buffer.from(await response.arrayBuffer())
-          }
-          const first=await responseFor(0)
-          if(!first.ok||!first.body)throw Error('下载资源分片不可用（HTTP '+first.status+'）')
-          res.writeHead(200,{'Content-Type':chunked.type,'Content-Length':String(chunked.size),'Content-Disposition':'attachment; filename="'+chunked.name+'"','Cache-Control':'public, max-age=3600','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
-          await streamResponse(first)
-          const window=4,pending=new Map()
-          for(let index=1;index<Math.min(chunked.count,window);index++)pending.set(index,readPart(index))
-          for(let index=1;index<chunked.count;index++){
-            const data=await (pending.get(index)||readPart(index))
-            pending.delete(index)
-            if(!res.write(data))await new Promise(resolve=>res.once('drain',resolve))
-            const next=index+window-1
-            if(next<chunked.count)pending.set(next,readPart(next))
-          }
-          return res.end()
-        }catch(error){
-          console.error('chunked download failed',error.name,error.message)
-          if(res.headersSent){if(!res.destroyed)res.destroy(error)}
-          else send(502,JSON.stringify({error:'离线安装包分片暂时不可用'}))
-          return
-        }
+        const file=path.join(installerDir,chunked.file)
+        ensure(fs.existsSync(file)&&fs.statSync(file).isFile(),'离线安装包正在准备，请稍后重试',503)
+        return serveFile(file,chunked.type,chunked.name)
       }
       const virtual=virtualDownloads[target]
       const source=virtual?.file||target
       const file=path.resolve(web,'.'+source)
       const type=virtual?.type||(['/shop/shops.jpg','/shop/devices.jpg','/shop/services.jpg'].includes(target)?'image/jpeg':target==='/assets/alipay-shop.zip'?'application/zip':mime[path.extname(file)])
       ensure(['GET','HEAD'].includes(req.method)&&file.startsWith(web+path.sep)&&type&&fs.existsSync(file)&&fs.statSync(file).isFile(),'找不到页面',404)
-      if(target==='/assets/downloads/YimafuWorkbench.cmd.txt')res.setHeader('Content-Disposition','attachment; filename="YimafuWorkbench.cmd"')
-      if(virtual)res.setHeader('Content-Disposition','attachment; filename="'+virtual.name+'"')
-      send(200,fs.readFileSync(file),type)
+      const downloadName=virtual?.name||(target==='/assets/downloads/YimafuWorkbench.cmd.txt'?'YimafuWorkbench.cmd':/^\/assets\/downloads\/[^/]+\.(?:zip|apk|exe)$/.test(target)?path.basename(target):'')
+      return serveFile(file,type,downloadName,'public, max-age=3600')
     }catch(e){
       if(!e.status)console.error('服务异常',e.name)
       send(e.status||500,JSON.stringify({error:e.status?e.message:'暂时无法完成，请检查数据或连接'}))
