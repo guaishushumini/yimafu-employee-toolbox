@@ -1,3 +1,4 @@
+import {connectCalls,bindPress} from './wukong-calls.js'
 import {merchantPage} from './merchants.js'
 import {loginFields,syncPortal,setupLogin,maskPhone} from './password.js'
 import {loadLaunch,launchPage} from './launch.js'
@@ -95,7 +96,10 @@ function mountFloatingWukong(){
   const selector=app.phone?'.mobile-wukong-fab':app.page==='work'?'.xiaowukong-fab':''
   if(!selector)return
   const fab=document.querySelector('#app '+selector)
-  if(fab)document.body.appendChild(fab)
+  if(fab){
+    document.body.appendChild(fab)
+    if(!app.phone)bindPress(fab)
+  }
 }
 function render(){
   detachFloatingWukong()
@@ -119,6 +123,7 @@ actions.refresh=async()=>{
     return actions.login()
   }
   app.home=home
+  connectCalls(home)
   if(home.setup){
     closeAll()
     return setupLogin(home)
@@ -254,6 +259,7 @@ actions.logout=async()=>{
   if(message)toast(message)
 }
 actions.login=()=>{
+  connectCalls(null)
   version++
   detachFloatingWukong()
   document.body.classList.remove('expanded','compact')
@@ -357,7 +363,7 @@ function mobile(){
 actions.xiaowukong=()=>{
   if(app.phone){app.xiaowukongOpen=!app.xiaowukongOpen;render();return}
   const now=wukongNow(),quote=app.wukongManualQuote||now.quote
-  dialog('小悟空',`<div class="xiaowukong-dialog"><div class="xiaowukong-profile"><img src="/assets/Xiaowukong.png" alt=""><div><b>小悟空</b><small>J A R V I S · 情绪陪伴</small></div><span class="badge teal">已开启</span></div><div class="xiaowukong-greeting">曾经有一份真诚的爱情放在我面前。<small>想聊天、听一句喜欢的话，或者来点打气，我都在。</small></div><div class="xiaowukong-hero-figure"><span class="xiaowukong-hero-orbit"></span><img src="/assets/Xiaowukong.png" alt=""><b>师父，我在！</b><small>点一下就能继续聊</small></div><div class="xiaowukong-quote"><div class="xiaowukong-label">今日共鸣 ${btn('xiaowukongRefresh','换一句','RefreshCw','link')}</div><p class="xw-quote-text">${esc(quote)}</p></div><div class="xiaowukong-quote"><div class="xiaowukong-label">至尊宝情话</div><p>${esc(now.love)}</p></div><div class="xiaowukong-quote boost"><div class="xiaowukong-label">今日打气</div><p>${esc(now.boost)}</p></div><div class="xiaowukong-chat"><div class="xiaowukong-label">和小悟空聊聊</div><div class="xiaowukong-prompts">${btn('xiaowukongPrompt','讲讲《大话西游》','','','大话西游')}${btn('xiaowukongPrompt','聊聊紫霞仙子','','','紫霞仙子')}</div><div class="xw-chat-log"><p class="xw-chat-empty">把今天的心情告诉我，我会认真听。</p></div><div class="xw-chat-row"><input class="xw-chat-input" placeholder="说说你现在的心情" maxlength="120"><button data-act="xiaowukongSend" aria-label="发送">${icon('Send',18)}</button></div></div></div>`,'','xiaowukong-dialog')
+  dialog('小悟空',`<div class="xiaowukong-dialog"><div class="xiaowukong-profile"><img src="/assets/Xiaowukong.png" alt=""><div><b>小悟空</b><small>J A R V I S · 情绪陪伴</small></div><span class="badge teal">已开启</span></div><div class="xiaowukong-greeting">曾经有一份真诚的爱情放在我面前。<small>想聊天、听一句喜欢的话，或者来点打气，我都在。</small></div><div class="xiaowukong-hero-figure"><span class="xiaowukong-hero-orbit"></span><img src="/assets/Xiaowukong.png" alt=""><b>师父，我在！</b><small>点一下就能继续聊</small></div><div class="xiaowukong-quote"><div class="xiaowukong-label">今日共鸣 ${btn('xiaowukongRefresh','换一句','RefreshCw','link')}</div><p class="xw-quote-text">${esc(quote)}</p></div><div class="xiaowukong-quote"><div class="xiaowukong-label">至尊宝情话</div><p>${esc(now.love)}</p></div><div class="xiaowukong-quote boost"><div class="xiaowukong-label">今日打气</div><p>${esc(now.boost)}</p></div><div class="xiaowukong-chat"><div class="xiaowukong-label">和小悟空聊聊</div><div class="xiaowukong-prompts">${btn('xiaowukongPrompt','讲讲《大话西游》','','','大话西游')}${btn('xiaowukongPrompt','聊聊紫霞仙子','','','紫霞仙子')}</div><div class="xw-chat-log"><p class="xw-chat-empty">把今天的心情告诉我，我会认真听。</p></div><div class="xw-chat-row"><input class="xw-chat-input" placeholder="说说你现在的心情" maxlength="120"><button data-act="xiaowukongSend" aria-label="发送">${icon('Send',18)}</button></div></div></div>`,app.canCall?btn('xiaowukongCall','呼叫员工','Bell','btn primary')+btn('wkHistory','呼叫记录'):'','xiaowukong-dialog')
 }
 actions.xiaowukongRefresh=()=>{app.wukongQuoteIndex=((app.wukongQuoteIndex||0)+1)%wukongQuotes.length;app.wukongManualQuote=wukongQuotes[app.wukongQuoteIndex];const el=document.querySelector('.xw-quote-text');if(el)el.textContent=app.wukongManualQuote}
 actions.xiaowukongSend=()=>{

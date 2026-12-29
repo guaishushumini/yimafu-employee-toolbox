@@ -182,6 +182,6 @@ export function workbench(){
     ${app.phone?'':'<div class="ymf-links">'+(grants.modules?btn('editModule','创建模块','Plus','btn ymf-create'):'')+link('nav','模块中心','modules','Boxes')+'</div>'}</div>
     <div class="ymf-grid" aria-live="polite">${results('all','')}</div>
     ${system.length?'<section class="ymf-system-panel"><div class="ymf-section-title"><div><h2>系统设置</h2><p>账号、应用显示、微信上架、智能体配置和操作记录</p></div><span>'+icon('ShieldCheck',19)+'</span></div><div class="ymf-grid">'+system.map(t=>card(t,new Set(ids('stars')))).join('')+'</div></section>':''}
-    <button class="xiaowukong-fab" data-act="xiaowukong" aria-label="打开小悟空"><span class="xiaowukong-fab-bubble"><b>悟空碎碎念</b><span>你不是走得慢，只是背着别人看不见的重量。</span><i></i></span><span class="xiaowukong-fab-orb"><img src="/assets/Xiaowukong.png" alt=""></span><span class="xiaowukong-fab-copy"><b>小悟空</b><small>陪你聊两句</small></span></button>
+    <button class="xiaowukong-fab" data-act="xiaowukong" aria-label="打开小悟空" ${app.canCall?'title="长按或按 Shift + Enter 呼叫员工" aria-keyshortcuts="Shift+Enter"':''}><span class="xiaowukong-fab-bubble"><b>悟空碎碎念</b><span>你不是走得慢，只是背着别人看不见的重量。</span><i></i></span><span class="xiaowukong-fab-orb"><img draggable="false" src="/assets/Xiaowukong.png" alt=""></span><span class="xiaowukong-fab-copy"><b>小悟空</b><small>${app.canCall?'点按聊天 · 长按呼叫员工':'陪你聊两句'}</small></span></button>
   </div>`
 }

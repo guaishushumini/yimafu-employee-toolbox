@@ -140,7 +140,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     for(const [key,x] of sessions)if(x.exp<Date.now())sessions.delete(key)
     const session=crypto.randomBytes(32).toString('hex')
     const lifetime=b.remember===true?30*24*3600000:4*3600000
-    sessions.set(session,{id:u.id,exp:Date.now()+lifetime})
+    sessions.set(session,{id:u.id,exp:Date.now()+lifetime,pc:b.client==='web'&&!b.code})
     return {session,demo}
   }
   async function api(req,res,route){
@@ -193,6 +193,11 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
         ensure(old?.hash===latest?.hash&&old?.phone===latest?.phone,'账号已更新，请刷新后重试',409)
         ctx.users=actors()
       }
+    }
+    if(route.startsWith('wukong/')){
+      allow(auth.pc)
+      // Frequent read-only checks must not copy the entire photo and HR archive.
+      if(['wukong/pending','wukong/list','wukong/people'].includes(route))return dispatch(store.get(),user,route,b,ctx)
     }
     const state=structuredClone(store.get())
     const staffId=no&&state.hr.staff.find(x=>x.no===no)?.id

@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib')
 const {execFileSync}=require('node:child_process')
 const root=path.resolve(__dirname,'..'),out=path.join(root,'web/assets/downloads'),src=path.join(root,'desktop/clients')
 fs.mkdirSync(out,{recursive:true})
-const version='1.2.0'
+const version='1.3.0'
 const macApp=path.join(src,'mac','易码付工作台.app')
 const macExecutable=path.join(macApp,'Contents','MacOS','易码付工作台')
 const macResources=path.join(macApp,'Contents','Resources')

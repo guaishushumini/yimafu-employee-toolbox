@@ -9,8 +9,9 @@ const wechat=require('../modules/wechat/index.cjs')
 const album=require('../modules/album/index.cjs')
 const notifications=require('./notifications.cjs')
 const announcements=require('./announcements.cjs')
+const wukong=require('../modules/wukong/index.cjs')
 function initial(demo){
-  return {hr:require('../modules/hr/seed.cjs')(demo),feedback:feedback.seed(),notifications:notifications.seed(),announcements:announcements.seed(),album:{photos:[]},logs:[],modules:[],disabled:[],layouts:{}}
+  return {hr:require('../modules/hr/seed.cjs')(demo),feedback:feedback.seed(),notifications:notifications.seed(),announcements:announcements.seed(),wukong:{calls:[]},album:{photos:[]},logs:[],modules:[],disabled:[],layouts:{}}
 }
 const admin=user=>user.role==='admin'
 function dispatch(state,user,route,b,context){
@@ -46,6 +47,9 @@ function dispatch(state,user,route,b,context){
     const op=route.slice(14)
     allow(op==='list'||op==='ack'||['admin','manager'].includes(user.role))
     return announcements.handle(state,user,op,b,context)
+  }
+  if(route.startsWith('wukong/')){
+    return wukong.handle(state,user,route.slice(7),b,context)
   }
   if(route.startsWith('battle/')){
     allow(g.battle>0)

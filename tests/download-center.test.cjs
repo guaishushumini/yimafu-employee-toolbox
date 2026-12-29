@@ -13,17 +13,17 @@ test('下载中心入口和桌面客户端包完整',()=>{
   assert.match(app,/version\.json\?ts=/)
   assert.match(app,/Xiaowukong\.png/)
   assert.match(read('web/workbench.js'),/ymf-hero-companion/)
-  assert.match(page,/client-mac-1\.2\.0\.zip/)
-  assert.match(page,/client-windows-1\.2\.0\.zip/)
-  assert.match(page,/client-android-1\.2\.0\.zip/)
-  for(const file of ['web/assets/downloads/client-mac-1.2.0.zip','web/assets/downloads/client-windows-1.2.0.zip','web/assets/downloads/client-android-1.2.0.zip']){
+  assert.match(page,/client-mac-1\.3\.0\.zip/)
+  assert.match(page,/client-windows-1\.3\.0\.zip/)
+  assert.match(page,/client-android-1\.3\.0\.zip/)
+  for(const file of ['web/assets/downloads/client-mac-1.3.0.zip','web/assets/downloads/client-windows-1.3.0.zip','web/assets/downloads/client-android-1.3.0.zip']){
     assert(fs.existsSync(path.join(root,file)),file)
     assert(fs.statSync(path.join(root,file)).size>500,file)
   }
 })
 test('工作台自动更新资源和版本清单可用',()=>{
   const sw=read('web/service-worker.js'),version=JSON.parse(read('web/version.json'))
-  assert.equal(version.version,'2.1.9')
+  assert.equal(version.version,'2.1.10')
   assert.match(sw,/ymf-workbench-shell-v3/)
   assert.match(sw,/event\.request\.mode==='navigate'/)
   assert.match(read('server/start.cjs'),/\.json':'application\/json/)
@@ -31,6 +31,9 @@ test('工作台自动更新资源和版本清单可用',()=>{
 test('桌面客户端启动文件存在',()=>{
   assert.match(read('desktop/package-clients.cjs'),/swiftc/)
   assert.match(read('desktop/src/YimafuWorkbench.swift'),/WKWebView/)
+  assert.match(read('desktop/src/YimafuWorkbench.swift'),/createCompanion/)
+  assert.match(read('desktop/src/YimafuWorkbench.swift'),/applicationShouldTerminateAfterLastWindowClosed[\s\S]*false/)
+  assert.match(read('desktop/clients/win/\易码付工作台.cmd'),/companion\.html/)
   assert(fs.existsSync(path.join(root,'desktop/clients/mac/易码付工作台.app/Contents/Info.plist')))
   assert.match(read('desktop/clients/mac/易码付工作台.app/Contents/Info.plist'),/CFBundleIconFile/)
   assert(fs.existsSync(path.join(root,'desktop/clients/mac/易码付工作台.app/Contents/MacOS/易码付工作台')))
