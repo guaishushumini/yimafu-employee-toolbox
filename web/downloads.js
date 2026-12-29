@@ -8,24 +8,17 @@ const clients=[
   {id:'android',name:'Android 版',desc:'手机或平板工作台入口，支持安装到桌面并使用全部功能。',meta:'工作台客户端 · v'+clientVersion,file:'/assets/downloads/client-android-1.3.0.zip',icon:'Smartphone',tone:'teal',action:'下载 Android 版'}
 ]
 const clientCard=x=>`<article class="download-client-card ${x.tone}"><div class="download-client-icon">${icon(x.icon,29)}</div><div class="download-client-body"><span class="download-client-platform">${esc(x.meta)}</span><h2>${esc(x.name)}</h2><p>${esc(x.desc)}</p><a class="btn primary download-client-link" href="${x.file}" download>${icon('Download',17)}${esc(x.action)}</a></div></article>`
+const miniCard=()=>`<article class="download-client-card download-mini-card teal"><div class="download-client-icon">${icon('Smartphone',29)}</div><div class="download-client-body"><span class="download-client-platform">WECHAT MINI PROGRAM</span><h2>微信小程序</h2><div class="download-qr-wrap"><img src="/assets/wechat-mini-program-qr.png" alt="易码付百宝箱微信小程序码"></div><p>扫码打开易码付百宝箱小程序入口。</p><button class="btn download-mini-copy" data-act="downloadCopy" data-id="${esc(miniEntry)}">${icon('Copy',16)}复制入口地址</button></div></article>`
 
 export function downloadCenterPage(){
   return `<div class="download-center-page">${pageHead('下载中心','把易码付工作台带到电脑和手机上。登录账号、权限和消息与网页端保持一致。',btn('nav','返回工作台','ArrowLeft','btn','work'))}
     <section class="download-hero"><div><span class="download-kicker">YIMAFU WORKBENCH · DOWNLOAD CENTER</span><h1>易码付工作台</h1><p>一个入口，管理员工百宝箱、吐槽大会、培训中心和后台业务。</p><div class="download-hero-actions"><a class="btn primary" href="/assets/downloads/client-mac-1.3.0.zip" download>${icon('Download',17)}下载桌面客户端</a><button class="btn light" data-act="downloadCopy" data-id="${esc(miniEntry)}">${icon('Copy',17)}复制小程序入口</button></div></div><div class="download-hero-orbit" aria-hidden="true"><span>工作台</span><i></i><i></i><i></i></div></section>
-    <div class="download-layout"><section><div class="download-section-head"><div><span>DESKTOP CLIENTS</span><h2>桌面客户端</h2></div><small>Mac 与 Windows 均支持独立窗口</small></div><div class="download-client-grid">${clients.map(clientCard).join('')}</div><div class="download-note">${icon('ShieldCheck',18)}<span>客户端只负责打开工作台，账号登录和权限校验仍由正式后台完成。</span></div></section>
-    <aside class="download-mini-card"><div class="download-section-head"><div><span>WECHAT MINI PROGRAM</span><h2>微信小程序入口</h2></div></div><div class="download-qr-wrap"><canvas id="mini-download-qr" aria-label="微信小程序入口二维码"></canvas></div><b>用手机扫码打开体验入口</b><p>二维码当前指向易码付工作台的小程序体验入口。正式小程序码接入后，可在这里直接替换。</p><code>${esc(miniEntry)}</code><button class="btn" data-act="downloadCopy" data-id="${esc(miniEntry)}">${icon('Copy',16)}复制入口地址</button></aside></div>
+    <div class="download-layout"><section class="download-resource-section"><div class="download-section-head"><div><span>DESKTOP CLIENTS · WECHAT MINI PROGRAM</span><h2>客户端与小程序入口</h2></div><small>入口卡片统一对齐</small></div><div class="download-client-grid">${clients.map(clientCard).join('')}${miniCard()}</div><div class="download-note">${icon('ShieldCheck',18)}<span>客户端只负责打开工作台，账号登录和权限校验仍由正式后台完成。</span></div></section></div>
     <section class="download-help"><div class="download-help-icon">${icon('Info',23)}</div><div><b>安装提示</b><p>Mac 解压后双击应用包。Windows 解压后双击启动文件。Android 使用 Chrome 打开安装说明，选择“安装应用”或“添加到主屏幕”。</p></div></section>
   </div>`
 }
 
-export async function mountDownloadQr(){
-  const canvas=$('#mini-download-qr')
-  if(!canvas)return
-  try{
-    if(!window.QRCode)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/assets/qrcode.js';script.onload=resolve;script.onerror=reject;document.head.append(script)})
-    await window.QRCode.toCanvas(canvas,miniEntry,{width:224,margin:2})
-  }catch{canvas.replaceWith(Object.assign(document.createElement('p'),{className:'download-qr-error',textContent:'二维码暂时无法加载，请复制入口地址'}))}
-}
+export function mountDownloadQr(){}
 
 actions.downloadCopy=async value=>{
   try{await navigator.clipboard.writeText(value);toast('入口地址已复制')}catch{toast('复制失败，请手动选择地址')}
