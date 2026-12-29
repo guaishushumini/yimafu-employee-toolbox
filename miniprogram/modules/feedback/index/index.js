@@ -6,7 +6,18 @@ page({
   choose(e){const k=e.currentTarget.dataset.k,v=e.currentTarget.dataset.v;this.setData({[k]:v})},
   input(e){this.setData({[e.currentTarget.dataset.k]:e.detail.value})},
   person(e){const p=this.data.people[Number(e.detail.value)];if(p)this.setData({targetUserId:p.id,targetName:p.name})},
-  async submit(){if(this.data.busy)return;this.setData({busy:true});try{await api('feedback/create',{audienceType:this.data.audience,category:this.data.category,authorMode:this.data.authorMode,targetUserId:this.data.targetUserId,content:this.data.content});tip('已发布');this.setData({form:false,content:''});await this.retry()}catch(e){tip(e)}finally{this.setData({busy:false})}},
+  async submit(e){
+    if(this.data.busy)return
+    const content=String((e?.detail?.value?.content??this.data.content)||'').trim()
+    if(!content)return tip('请先填写反馈内容')
+    this.setData({content,busy:true})
+    try{
+      await api('feedback/create',{audienceType:this.data.audience,category:this.data.category,authorMode:this.data.authorMode,targetUserId:this.data.targetUserId,content})
+      tip('已发布')
+      this.setData({form:false,content:''})
+      await this.retry()
+    }catch(error){tip(error)}finally{this.setData({busy:false})}
+  },
   async open(e){const detail=await api('feedback/detail',{id:e.currentTarget.dataset.id});this.setData({detail,form:false})},
   async comment(e){const content=e.detail.value.content;if(!content)return;await api('feedback/comment',{id:this.data.detail.id,content,authorMode:this.data.commentMode});tip('已评论');this.open({currentTarget:{dataset:{id:this.data.detail.id}}})},
   async react(){await api('feedback/react',{id:this.data.detail.id});this.open({currentTarget:{dataset:{id:this.data.detail.id}}})},
