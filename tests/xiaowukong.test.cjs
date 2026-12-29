@@ -19,6 +19,10 @@ test('漂浮话术每十分钟切换并接入网页和小程序',()=>{
   assert.match(web,/Date\.now\(\)\/600000/)
   assert.match(mini,/wukongFloating/)
   assert.match(mini,/floatingAt\(now\)/)
+  const companion=fs.readFileSync('web/companion.js','utf8'),html=fs.readFileSync('web/companion.html','utf8')
+  assert.match(companion,/import \{ floatingAt \} from '\.\/xiaowukong-content\.js'/)
+  assert.match(companion,/setInterval\(syncQuote,30000\)/)
+  assert.match(html,/type="module" src="\/companion\.js"/)
 })
 
 test('小悟空入口在网页端和小程序端固定在右下角',()=>{

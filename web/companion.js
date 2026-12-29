@@ -1,5 +1,8 @@
+import { floatingAt } from './xiaowukong-content.js'
+
 (() => {
   const $=s=>document.querySelector(s),orb=$('#xw-orb'),panel=$('#xw-panel'),incoming=$('#xw-incoming'),targetInput=$('#xw-target-input'),target=$('#xw-target'),targetList=$('#xw-target-list'),state=$('#xw-state'),toastEl=$('#xw-toast')
+  const quote=$('.xw-bubble span')
   let people=[],timer=0,suppress=false,activeCall=null,requesting=false
   const token=()=>{try{const raw=localStorage.getItem('ymfWebSession');return raw?JSON.parse(raw).token||'':''}catch{return ''}}
   const notify=s=>{toastEl.textContent=s;toastEl.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>toastEl.classList.remove('show'),2600)}
@@ -16,6 +19,7 @@
   function speak(call){const text=[call.callerName+'呼叫你',call.action,call.content].filter(Boolean).join('，');if(!window.speechSynthesis){notify('当前设备不支持语音播报');return}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='zh-CN';utterance.rate=.98;speechSynthesis.speak(utterance)}
   function showIncoming(call,count){activeCall=call;$('#xw-incoming-title').textContent=call.callerName+' 呼叫你';$('#xw-incoming-time').textContent=(call.createdAt||'')+' · '+count+' 条待确认';$('#xw-incoming-action').textContent=call.action;$('#xw-incoming-content').textContent=call.content||'';incoming.hidden=false;resize('expanded');incoming.classList.toggle('voice',call.mode==='voice');if(call.mode==='voice')setTimeout(()=>speak(call),120);try{if(window.Notification?.permission==='granted')new Notification('小悟空 · '+(call.mode==='voice'?'语音播报':'强提醒'),{body:call.callerName+' 呼叫你',tag:call.id,requireInteraction:true})}catch{}}
   function clearIncoming(){activeCall=null;incoming.hidden=true;window.speechSynthesis?.cancel();if(panel.hidden)resize('compact')}
+  function syncQuote(){if(quote)quote.textContent=floatingAt(new Date())}
   orb.addEventListener('pointerdown',()=>{clearTimeout(timer);timer=setTimeout(()=>{suppress=true;openPanel()},650)});['pointerup','pointercancel','pointerleave'].forEach(name=>orb.addEventListener(name,()=>clearTimeout(timer)));orb.addEventListener('click',()=>{if(suppress){suppress=false;return}openPanel()})
   targetInput.addEventListener('input',()=>{target.value='';const first=find(targetInput.value,1)[0];if(first&&norm(first.name)===norm(targetInput.value))target.value=first.id})
   async function sendCall(){const picked=resolveTarget();if(!picked){notify('请输入并匹配一名员工');return}const send=$('#xw-send');send.disabled=true;try{await api('wukong/call',{targetUserId:picked.id,action:$('#xw-action').value,mode:$('#xw-mode').value,content:$('#xw-content').value.trim()});notify($('#xw-mode').value==='voice'?'语音提醒已发送':'强提醒已发送');$('#xw-content').value='';closePanel()}catch(e){notify(e.message)}finally{send.disabled=false}}
@@ -25,5 +29,5 @@
   $('#xw-chat').addEventListener('click',()=>{if(window.webkit?.messageHandlers?.openWorkbench)window.webkit.messageHandlers.openWorkbench.postMessage('');else location.href='/'})
   $('#xw-hide').addEventListener('click',()=>{if(window.webkit?.messageHandlers?.hideCompanion)window.webkit.messageHandlers.hideCompanion.postMessage('');else closePanel()})
   async function poll(){if(requesting||!token())return;requesting=true;try{localStorage.setItem('ymf.wukong.window',String(Date.now()));const result=await api('wukong/pending');if(result.next&&!activeCall)showIncoming(result.next,result.count);else if(!result.next&&activeCall)clearIncoming()}catch(e){}finally{requesting=false}}
-  loadPeople();poll();setInterval(poll,5000)
+  syncQuote();setInterval(syncQuote,30000);loadPeople();poll();setInterval(poll,5000)
 })()
