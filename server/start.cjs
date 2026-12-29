@@ -349,12 +349,23 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
               if(!res.write(piece))await new Promise(resolve=>res.once('drain',resolve))
             }
           }
+          const readPart=async index=>{
+            const response=await responseFor(index)
+            if(!response.ok||!response.body)throw Error('下载资源分片不可用（HTTP '+response.status+'）')
+            return Buffer.from(await response.arrayBuffer())
+          }
           const first=await responseFor(0)
           if(!first.ok||!first.body)throw Error('下载资源分片不可用（HTTP '+first.status+'）')
           res.writeHead(200,{'Content-Type':chunked.type,'Content-Length':String(chunked.size),'Content-Disposition':'attachment; filename="'+chunked.name+'"','Cache-Control':'public, max-age=3600','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
           await streamResponse(first)
+          const window=4,pending=new Map()
+          for(let index=1;index<Math.min(chunked.count,window);index++)pending.set(index,readPart(index))
           for(let index=1;index<chunked.count;index++){
-            await streamResponse(await responseFor(index))
+            const data=await (pending.get(index)||readPart(index))
+            pending.delete(index)
+            if(!res.write(data))await new Promise(resolve=>res.once('drain',resolve))
+            const next=index+window-1
+            if(next<chunked.count)pending.set(next,readPart(next))
           }
           return res.end()
         }catch(error){
