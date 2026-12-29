@@ -1,10 +1,13 @@
-const CACHE='ymf-workbench-shell-v4'
-const SHELL=['/','/style.css?v=2.1.18','/mobile.css?v=2.1.18','/toolbox.css?v=2.1.18','/workbench.css?v=2.1.18','/app.js?v=2.1.18','/downloads.css?v=2.1.18','/downloads.js?v=2.1.18','/wukong-calls.js?v=2.1.18','/manifest.json','/assets/Xiaowukong.png','/assets/treasure.png','/wukong.css?v=2.1.18']
+const CACHE='ymf-workbench-shell-v5'
+const SHELL=['/','/style.css?v=2.1.19','/mobile.css?v=2.1.19','/toolbox.css?v=2.1.19','/workbench.css?v=2.1.19','/app.js?v=2.1.19','/downloads.css?v=2.1.19','/downloads.js?v=2.1.19','/wukong-calls.js?v=2.1.19','/manifest.json','/assets/Xiaowukong.png','/assets/treasure.png','/wukong.css?v=2.1.19']
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('ymf-workbench-shell-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())))
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url)
-  if(url.origin!==location.origin||event.request.method!=='GET'||url.pathname.startsWith('/api/')||url.pathname==='/version.json')return
+  // Training media is served with HTTP Range responses. Never cache those
+  // responses because Cache.match ignores the Range header and can return an
+  // unrelated partial MP4 for a later request.
+  if(url.origin!==location.origin||event.request.method!=='GET'||url.pathname.startsWith('/api/')||url.pathname.startsWith('/study/')||url.pathname==='/version.json'||event.request.headers.has('range'))return
   const refresh=event.request.mode==='navigate'||/\.(?:js|css|json)$/.test(url.pathname)
   event.respondWith((refresh?fetch(event.request).then(response=>{const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy));return response}).catch(()=>caches.match(event.request)):caches.match(event.request).then(cached=>cached||fetch(event.request).then(response=>{const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(event.request,copy));return response}).catch(()=>cached))))
 })
