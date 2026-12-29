@@ -164,6 +164,8 @@ export function workbench(){
   const {user,tasks,grants}=app.home
   const system=systemApplications()
   const n=tasks.filter(t=>!t.closed).length
+  const canSeePresence=['admin','manager','hr'].includes(user.role)
+  const presence=canSeePresence?`<span class="ymf-presence" title="最近两分钟有客户端请求的员工">${icon('UsersRound',14)}员工在线 <b data-online-employees>${Number(app.home.onlineEmployees||0)}</b></span>`:''
   const hour=new Date().getHours()
   const greeting=hour<6?'夜深了':hour<12?'上午好':hour<14?'中午好':hour<18?'下午好':'晚上好'
   const hotkey=/Mac|iPhone|iPad/.test(navigator.platform)?'⌘ K':'Ctrl K'
@@ -171,7 +173,7 @@ export function workbench(){
     <section class="ymf-hero">
       <div class="ymf-sky" aria-hidden="true"><i></i><i></i><i></i><img src="/assets/treasure.png" alt=""></div>
       <div class="ymf-intro">
-        <div class="ymf-hello"><strong>${greeting}，${esc(user.name)}</strong>${n?link('openModule',n+' 项个人待办','hr','ClipboardCheck'):''}</div>
+        <div class="ymf-hello"><strong>${greeting}，${esc(user.name)}</strong>${n?link('openModule',n+' 项个人待办','hr','ClipboardCheck'):''}${presence}</div>
         <h1>如你所想，<span>易码付百宝箱</span></h1>
         <p>各种 AI 应用，一站式备齐</p>
         <div class="ymf-search" role="search">${icon('Search',21)}<input type="text" autocomplete="off" maxlength="80" aria-label="搜索应用或功能" placeholder="搜索应用名称或功能" enterkeyhint="search"><kbd>${hotkey}</kbd><button type="button" class="ico ymf-clear" hidden data-act="ymfClear" aria-label="清空搜索">${icon('X',20)}</button></div>

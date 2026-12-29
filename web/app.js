@@ -359,7 +359,10 @@ function mobile(){
   if(p==='desk'&&canHR)body=`<div class="desk"><div class="actions wrap">${nav.map(([k,name])=>btn('nav',name,'',k===app.page?'btn primary':'btn',k)).join('')}</div>${app.page==='risk'?riskPage():app.page==='sources'?sources():pageList()}</div>`
   if(p==='guide')body='<div class="box item">'+steps+link('copy','复制征信中心网址','https://www.pbccrc.org.cn/','Copy')+'</div>'
   if(p==='create')body=primary('editModule','创建模块')+title('我的模块')+app.home.modules.filter(m=>m.ownerId===user.id).map(manage).join('')
-  if(p==='me')body=`${title('我的任务')}<div class="box">${tasks.map(taskRow).join('')||empty('暂无任务')}</div><div class="box item">${kv({'姓名':user.name,'登录编号':user.username,'手机号':maskPhone(user.phone),'工号':user.no,'角色':roleName[user.role]})}${switches()}${!app.home.demo?btn('password','账号密码','LockKeyhole')+btn('logout','退出登录','LogOut'):''}${btn('refresh','刷新数据','RefreshCw')}</div>`
+  if(p==='me'){
+    const presence=['admin','manager','hr'].includes(user.role)?`<div class="presence-summary"><span>${icon('UsersRound',20)}</span><div><b>员工在线员工数</b><small>最近两分钟有客户端请求的员工</small></div><strong data-online-employees>${Number(app.home.onlineEmployees||0)}</strong></div>`:''
+    body=`${title('我的任务')}<div class="box">${tasks.map(taskRow).join('')||empty('暂无任务')}</div>${presence}<div class="box item">${kv({'姓名':user.name,'登录编号':user.username,'手机号':maskPhone(user.phone),'工号':user.no,'角色':roleName[user.role]})}${switches()}${!app.home.demo?btn('password','账号密码','LockKeyhole')+btn('logout','退出登录','LogOut'):''}${btn('refresh','刷新数据','RefreshCw')}</div>`
+  }
   const back=!['home','create','me'].includes(p)
   $('#app').innerHTML=`<div class="mobile"><div class="mtop">${back?btn('mobile','','ChevronLeft','ico',p==='desk'||p==='guide'?'hr':'home'):''}${pages[p]}<span>•••　◉</span></div>
     <div class="mbody">${body}</div><div class="mtabs">${[['home','首页','House'],['create','创作','LayoutGrid'],['me','我的','UserRound']].filter(([k])=>k!=='create'||app.home.grants.modules).map(([id,name,ic])=>btn('mobile',name,ic,'mtab '+(id===p?'on':''),id)).join('')}</div>${p==='home'?mobileWukong():''}</div>`
@@ -439,6 +442,18 @@ function syncWukongFloating(){
 }
 syncWukongFloating()
 setInterval(syncWukongFloating,30000)
+let presenceTimer
+async function syncPresence(){
+  if(!getSession()||!app.home)return
+  try{
+    const value=await api('presence')
+    if(!value||!app.home)return
+    app.home.onlineEmployees=Number(value.onlineEmployees||0)
+    app.home.onlineStaff=Number(value.onlineStaff||0)
+    document.querySelectorAll('[data-online-employees]').forEach(el=>{el.textContent=String(app.home.onlineEmployees)})
+  }catch{}
+}
+presenceTimer=setInterval(syncPresence,60000)
 document.addEventListener('change',async e=>{
   const input=e.target.closest('input[data-task-upload]')
   if(!input||!input.files?.[0])return

@@ -19,6 +19,15 @@ const virtualDownloads={
   '/assets/downloads/yimafu-workbench-windows-1.3.0.exe':{file:'/assets/downloads/yimafu-workbench-windows-1.3.0.exe.txt',type:mime['.exe'],name:'yimafu-workbench-windows-1.3.0.exe'},
   '/assets/downloads/yimafu-workbench-android-1.0.0.apk':{file:'/assets/downloads/yimafu-workbench-android-1.0.0.apk.txt',type:mime['.apk'],name:'yimafu-workbench-android-1.0.0.apk'}
 }
+// The fixed WebView2 runtime is embedded in the Windows installer. GitHub
+// accepts the payload as sub-100 MB parts, while this endpoint presents one
+// normal EXE download to the user.
+const chunkedDownloads={
+  '/assets/downloads/yimafu-workbench-windows-1.4.0.exe':{
+    prefix:'https://raw.githubusercontent.com/guaishushumini/yimafu-employee-toolbox/main/desktop/windows/runtime-parts/yimafu-workbench-windows-1.4.0',
+    count:63,size:437660672,partSize:7000000,type:mime['.exe'],name:'yimafu-workbench-windows-1.4.0.exe'
+  }
+}
 const demoUsers=[
   {id:'admin',name:'林悦',role:'admin',no:'YM1006'},
   {id:'member',name:'陈明远',role:'employee',no:'YM1001'},
@@ -157,7 +166,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     for(const [key,x] of sessions)if(x.exp<Date.now())sessions.delete(key)
     const session=crypto.randomBytes(32).toString('hex')
     const lifetime=b.remember===true?30*24*3600000:4*3600000
-    sessions.set(session,{id:u.id,exp:Date.now()+lifetime,pc:b.client==='web'&&!b.code})
+    sessions.set(session,{id:u.id,exp:Date.now()+lifetime,pc:b.client==='web'&&!b.code,client:b.client||'',lastSeen:Date.now()})
     saveSessions()
     return {session,demo}
   }
@@ -178,6 +187,8 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     const auth=sessions.get(token)
     ensure(auth&&auth.exp>Date.now(),'登录已到期，请重新登录',401)
     if(route==='logout'){sessions.delete(token);saveSessions();return {}}
+    auth.lastSeen=Date.now()
+    auth.client=auth.client||b.client||''
     const actor=actors().find(u=>u.id===auth.id)
     ensure(access.enabled(store.get(),actor),'账号已停用',401)
     const user=access.identity(store.get(),actor)
@@ -191,7 +202,14 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     if(route==='access/merchant'&&!b.id)return passwords.provision(user,b,token)
     if(route.startsWith('launch/'))return launch.handle(user,route.slice(7),b)
     const {id,no}=user
-    const ctx={demo,users:actors(),wechat:wechatNotifier,changed:false,allowSearch(){
+    const presence=()=>{
+      const now=Date.now(),ids=new Set()
+      for(const session of sessions.values())if(session.exp>now&&now-(session.lastSeen||0)<120000)ids.add(session.id)
+      const staff=actors().filter(x=>ids.has(x.id)&&['employee','hr'].includes(x.role))
+      return {onlineEmployees:staff.filter(x=>x.role==='employee').length,onlineStaff:staff.length,updatedAt:new Date(now).toISOString()}
+    }
+    if(route==='presence')return presence()
+    const ctx={demo,users:actors(),wechat:wechatNotifier,changed:false,presence,allowSearch(){
       const times=(recent.get(id)||[]).filter(t=>Date.now()-t<60000)
       ensure(times.length<8,'查询频率过高，请稍后再试',429)
       recent.set(id,[...times,Date.now()])
@@ -313,6 +331,26 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       let decodedUri
       try{decodedUri=decodeURIComponent(uri)}catch{ensure(false,'找不到页面',404)}
       const target=decodedUri==='/'?'/index.html':decodedUri
+      const chunked=chunkedDownloads[target]
+      if(chunked){
+        if(!['GET','HEAD'].includes(req.method))return send(405,JSON.stringify({error:'下载只支持 GET'}))
+        res.writeHead(200,{'Content-Type':chunked.type,'Content-Length':String(chunked.size),'Content-Disposition':'attachment; filename="'+chunked.name+'"','Cache-Control':'public, max-age=3600','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
+        if(req.method==='HEAD')return res.end()
+        try{
+          for(let index=0;index<chunked.count;index++){
+            const part=String(index).padStart(3,'0')
+            const response=await fetch(chunked.prefix+'.part'+part+'.bin',{signal:AbortSignal.timeout(120000)})
+            if(!response.ok||!response.body)throw Error('下载资源分片不可用')
+            for await(const piece of response.body){
+              if(!res.write(piece))await new Promise(resolve=>res.once('drain',resolve))
+            }
+          }
+          return res.end()
+        }catch(error){
+          if(!res.destroyed)res.destroy(error)
+          return
+        }
+      }
       const virtual=virtualDownloads[target]
       const source=virtual?.file||target
       const file=path.resolve(web,'.'+source)

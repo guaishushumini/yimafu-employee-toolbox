@@ -46,3 +46,24 @@ test('服务重启后保留仍在有效期内的登录会话',async t=>{
   assert.equal(afterRestart.status,200)
   assert.equal(afterRestart.body.user.id,'admin')
 })
+
+test('管理员可以看到最近在线的员工客户端数量',async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'presence-'))
+  const server=createServer({demo:true,dir})
+  server.listen(0,'127.0.0.1');await once(server,'listening')
+  t.after(()=>{server.close();fs.rmSync(dir,{recursive:true,force:true})})
+  const request=async(route,data={},token='')=>{
+    const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)})
+    return {status:response.status,body:await response.json()}
+  }
+  const admin=await request('session',{demoUser:'admin',remember:true})
+  const employee=await request('session',{demoUser:'member',remember:true})
+  assert.equal((await request('home',{},employee.body.session)).status,200)
+  const presence=await request('presence',{},admin.body.session)
+  assert.equal(presence.status,200)
+  assert.equal(presence.body.onlineEmployees,1)
+  assert.equal(presence.body.onlineStaff,1)
+  assert.match(presence.body.updatedAt,/T/)
+  const home=await request('home',{},admin.body.session)
+  assert.equal(home.body.onlineEmployees,1)
+})

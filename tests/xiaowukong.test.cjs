@@ -30,6 +30,8 @@ test('小悟空入口在网页端和小程序端固定在右下角',()=>{
   const miniCss=fs.readFileSync('miniprogram/pages/home/index.wxss','utf8')
   assert.match(webCss,/\.xiaowukong-fab\{position:fixed/)
   assert.match(webCss,/\.mobile-wukong-fab\{position:fixed!important/)
+  assert.match(webCss,/left:auto!important/)
+  assert.match(webCss,/max-width:calc\(100vw - 44px\)/)
   assert.match(miniCss,/\.wukong-fab\{position:fixed!important/)
   assert.match(miniCss,/z-index:1000/)
 })

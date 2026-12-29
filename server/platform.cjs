@@ -95,7 +95,8 @@ function dispatch(state,user,route,b,context){
     const notificationCount=(state.notifications?.items||[]).filter(x=>!x.archived&&(!x.expiresAt||Date.parse(x.expiresAt)>=Date.now())&&(x.audience==='all'||(x.audience==='staff'&&user.role!=='merchant')||(x.audience==='hr'&&['admin','manager','hr'].includes(user.role)))&&!state.notifications?.reads?.[user.id]?.[x.id]).length
     const announcementCount=(state.announcements?.items||[]).filter(x=>!x.archived&&(!x.expiresAt||Date.parse(x.expiresAt)>=Date.now())&&(x.audience==='all'||(x.audience==='staff'&&user.role!=='merchant')||(x.audience==='hr'&&['admin','manager','hr'].includes(user.role)))&&!state.announcements?.acks?.[user.id]?.[x.id]).length
     const trainingReportCount=(state.school?.reports||[]).filter(x=>x.status==='待查看'&&(user.role==='admin'||x.reviewerIds?.includes(user.id))).length
-    return {demo,user,grants:g,canHR:hr.authorized(user)&&hrOn,today:day(),tasks,messageCount,notificationCount,announcementCount,trainingReportCount,
+    const presence=context.presence?context.presence():{onlineEmployees:0,onlineStaff:0,updatedAt:new Date().toISOString()}
+    return {demo,user,grants:g,canHR:hr.authorized(user)&&hrOn,today:day(),tasks,messageCount,notificationCount,announcementCount,trainingReportCount,...presence,
       hasBattleScreen:!demo&&g.battle>0&&companyScreen(state,user),
       catalog,
       layout:layoutFor(),
