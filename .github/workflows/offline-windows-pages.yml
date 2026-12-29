@@ -1,0 +1,49 @@
+name: Publish offline Windows installer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/windows/runtime-parts/**'
+      - '.github/workflows/offline-windows-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout installer parts
+        uses: actions/checkout@v4
+
+      - name: Assemble the single EXE
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p site/assets/downloads
+          cat desktop/windows/runtime-parts/yimafu-workbench-windows-1.4.0.part*.bin > site/assets/downloads/yimafu-workbench-windows-1.4.0.exe
+          test "$(stat -c %s site/assets/downloads/yimafu-workbench-windows-1.4.0.exe)" = 437660672
+          printf '<!doctype html><meta charset="utf-8"><title>易码付工作台下载</title>' > site/index.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
