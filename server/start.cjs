@@ -334,20 +334,33 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       const chunked=chunkedDownloads[target]
       if(chunked){
         if(!['GET','HEAD'].includes(req.method))return send(405,JSON.stringify({error:'下载只支持 GET'}))
-        res.writeHead(200,{'Content-Type':chunked.type,'Content-Length':String(chunked.size),'Content-Disposition':'attachment; filename="'+chunked.name+'"','Cache-Control':'public, max-age=3600','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
-        if(req.method==='HEAD')return res.end()
         try{
-          for(let index=0;index<chunked.count;index++){
+          const responseFor=async index=>{
             const part=String(index).padStart(3,'0')
-            const response=await fetch(chunked.prefix+'.part'+part+'.bin',{signal:AbortSignal.timeout(120000)})
-            if(!response.ok||!response.body)throw Error('下载资源分片不可用')
+            return fetch(chunked.prefix+'.part'+part+'.bin',{signal:AbortSignal.timeout(120000)})
+          }
+          if(req.method==='HEAD'){
+            res.writeHead(200,{'Content-Type':chunked.type,'Content-Length':String(chunked.size),'Content-Disposition':'attachment; filename="'+chunked.name+'"','Cache-Control':'public, max-age=3600','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
+            return res.end()
+          }
+          const streamResponse=async response=>{
+            if(!response.ok||!response.body)throw Error('下载资源分片不可用（HTTP '+response.status+'）')
             for await(const piece of response.body){
               if(!res.write(piece))await new Promise(resolve=>res.once('drain',resolve))
             }
           }
+          const first=await responseFor(0)
+          if(!first.ok||!first.body)throw Error('下载资源分片不可用（HTTP '+first.status+'）')
+          res.writeHead(200,{'Content-Type':chunked.type,'Content-Length':String(chunked.size),'Content-Disposition':'attachment; filename="'+chunked.name+'"','Cache-Control':'public, max-age=3600','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
+          await streamResponse(first)
+          for(let index=1;index<chunked.count;index++){
+            await streamResponse(await responseFor(index))
+          }
           return res.end()
         }catch(error){
-          if(!res.destroyed)res.destroy(error)
+          console.error('chunked download failed',error.name,error.message)
+          if(res.headersSent){if(!res.destroyed)res.destroy(error)}
+          else send(502,JSON.stringify({error:'离线安装包分片暂时不可用'}))
           return
         }
       }
