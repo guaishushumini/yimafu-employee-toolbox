@@ -14,6 +14,7 @@ const web=path.join(root,'web')
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.pdf':'application/pdf','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.webmanifest':'application/manifest+json; charset=utf-8','.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8','.zip':'application/zip','.exe':'application/vnd.microsoft.portable-executable','.apk':'application/vnd.android.package-archive'}
 const virtualDownloads={
   '/assets/downloads/yimafu-workbench-windows-1.0.0.exe':{file:'/assets/downloads/yimafu-workbench-windows-1.0.0.exe.txt',type:mime['.exe'],name:'yimafu-workbench-windows-1.0.0.exe'},
+  '/assets/downloads/yimafu-workbench-windows-1.1.0.exe':{file:'/assets/downloads/yimafu-workbench-windows-1.1.0.exe.txt',type:mime['.exe'],name:'yimafu-workbench-windows-1.1.0.exe'},
   '/assets/downloads/yimafu-workbench-android-1.0.0.apk':{file:'/assets/downloads/yimafu-workbench-android-1.0.0.apk.txt',type:mime['.apk'],name:'yimafu-workbench-android-1.0.0.apk'}
 }
 const demoUsers=[
