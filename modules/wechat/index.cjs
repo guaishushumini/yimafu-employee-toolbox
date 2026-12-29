@@ -10,7 +10,7 @@ function handle(state,user,op,b={},ctx={}){
   return {
     projectName:'易码付百宝箱',
     appId:'wx63fe1c1eb7c9eb4d',
-    release:{version:'2.1.21',status:'已上传体验版',packageSize:'1.9 MB',updatedAt:'2026-12-29 23:15'},
+    release:{version:'2.1.21',status:'已上传体验版',packageSize:'1.9 MB',updatedAt:'2026-12-29 23:50'},
     design:{name:'小悟空右下角陪伴',version:'2.1.21',status:'已同步',summary:'网页端、移动端和小程序端统一保持在右下安全区，随页面滚动做小幅位移，并避开底部导航。',features:['网页端右下浮层','移动端右下安全区','小程序 onPageScroll 跟随','滚动后保持可见','小悟空聊天与每日话术']},
     notifications,
     checks:[
