@@ -15,20 +15,21 @@ test('下载中心入口和桌面客户端包完整',()=>{
   assert.match(read('web/workbench.js'),/ymf-hero-companion/)
   assert.match(page,/client-mac-apple-silicon-1\.3\.3\.zip/)
   assert.match(page,/client-mac-intel-1\.3\.3\.zip/)
+  assert.match(page,/YimafuWorkbench\.cmd\.txt/)
   assert.match(page,/client-windows-1\.3\.3\.zip/)
-  assert.match(page,/client-android-1\.3\.3\.zip/)
+  assert.match(page,/androidInstall/)
   assert.match(page,/wechat-mini-program-qr\.png/)
   assert.match(page,/扫码打开易码付百宝箱小程序并登录/)
   assert.match(page,/打开小程序登录/)
   assert(fs.existsSync(path.join(root,'web/assets/wechat-mini-program-qr.png')))
-  for(const file of ['web/assets/downloads/client-mac-apple-silicon-1.3.3.zip','web/assets/downloads/client-mac-intel-1.3.3.zip','web/assets/downloads/client-windows-1.3.3.zip','web/assets/downloads/client-android-1.3.3.zip']){
+  for(const file of ['web/assets/downloads/client-mac-apple-silicon-1.3.3.zip','web/assets/downloads/client-mac-intel-1.3.3.zip','web/assets/downloads/client-windows-1.3.3.zip','web/assets/downloads/YimafuWorkbench.cmd.txt']){
     assert(fs.existsSync(path.join(root,file)),file)
     assert(fs.statSync(path.join(root,file)).size>500,file)
   }
 })
 test('工作台自动更新资源和版本清单可用',()=>{
   const sw=read('web/service-worker.js'),version=JSON.parse(read('web/version.json'))
-  assert.equal(version.version,'2.1.16')
+  assert.equal(version.version,'2.1.17')
   assert.match(read('web/downloads.js'),/iPhone \/ iPad 版/)
   assert.match(read('web/index.html'),/apple-mobile-web-app-capable/)
   assert.match(sw,/ymf-workbench-shell-v4/)

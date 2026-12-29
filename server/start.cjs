@@ -11,7 +11,7 @@ const {dispatch}=require('./platform.cjs')
 const peopleSync=require('./people-sync.cjs')
 const root=path.join(__dirname,'..')
 const web=path.join(root,'web')
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.pdf':'application/pdf','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.webmanifest':'application/manifest+json; charset=utf-8','.json':'application/json; charset=utf-8','.zip':'application/zip'}
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.pdf':'application/pdf','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.webmanifest':'application/manifest+json; charset=utf-8','.json':'application/json; charset=utf-8','.txt':'text/plain; charset=utf-8','.zip':'application/zip'}
 const demoUsers=[
   {id:'admin',name:'林悦',role:'admin',no:'YM1006'},
   {id:'member',name:'陈明远',role:'employee',no:'YM1001'},
@@ -309,6 +309,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       const file=path.resolve(web,'.'+target)
       const type=['/shop/shops.jpg','/shop/devices.jpg','/shop/services.jpg'].includes(target)?'image/jpeg':target==='/assets/alipay-shop.zip'?'application/zip':mime[path.extname(file)]
       ensure(['GET','HEAD'].includes(req.method)&&file.startsWith(web+path.sep)&&type&&fs.existsSync(file)&&fs.statSync(file).isFile(),'找不到页面',404)
+      if(target==='/assets/downloads/YimafuWorkbench.cmd.txt')res.setHeader('Content-Disposition','attachment; filename="YimafuWorkbench.cmd"')
       send(200,fs.readFileSync(file),type)
     }catch(e){
       if(!e.status)console.error('服务异常',e.name)
