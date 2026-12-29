@@ -94,8 +94,9 @@ export function toast(s){
 export function closeAll(){
   document.body.append($('#toast'))
   document.querySelectorAll('dialog').forEach(d=>d.remove())
+  document.body.classList.remove('dialog-open')
 }
-function close(d){document.body.append($('#toast'));d?.remove()}
+function close(d){document.body.append($('#toast'));d?.remove();if(!document.querySelector('dialog[open]'))document.body.classList.remove('dialog-open')}
 export function dialog(title,body,foot='',cls=''){
   const d=document.createElement('dialog')
   d.setAttribute('aria-label',title);d.className=cls
@@ -103,7 +104,9 @@ export function dialog(title,body,foot='',cls=''){
   document.body.append(d)
   d.addEventListener('cancel',e=>{e.preventDefault();close(d)})
   d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close(d)}})
-  d.showModal()
+  if(typeof d.showModal==='function')d.showModal()
+  else{d.setAttribute('open','');document.body.classList.add('dialog-open')}
+  document.body.classList.add('dialog-open')
   return d
 }
 export function formDialog(title,body,save,submit,extra='',cls=''){

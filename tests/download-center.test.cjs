@@ -27,7 +27,9 @@ test('下载中心入口和桌面客户端包完整',()=>{
 })
 test('工作台自动更新资源和版本清单可用',()=>{
   const sw=read('web/service-worker.js'),version=JSON.parse(read('web/version.json'))
-  assert.equal(version.version,'2.1.13')
+  assert.equal(version.version,'2.1.14')
+  assert.match(read('web/downloads.js'),/iPhone \/ iPad 版/)
+  assert.match(read('web/index.html'),/apple-mobile-web-app-capable/)
   assert.match(sw,/ymf-workbench-shell-v4/)
   assert.match(sw,/event\.request\.mode==='navigate'/)
   assert.match(read('server/start.cjs'),/\.json':'application\/json/)

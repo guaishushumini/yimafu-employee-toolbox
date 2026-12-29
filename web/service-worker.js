@@ -1,5 +1,5 @@
 const CACHE='ymf-workbench-shell-v4'
-const SHELL=['/','/style.css?v=2.1.13','/mobile.css?v=2.1.13','/toolbox.css?v=2.1.13','/workbench.css?v=2.1.13','/app.js?v=2.1.13','/downloads.css?v=2.1.13','/downloads.js?v=2.1.13','/wukong-calls.js?v=2.1.13','/manifest.json','/assets/Xiaowukong.png','/assets/treasure.png','/wukong.css?v=2.1.13']
+const SHELL=['/','/style.css?v=2.1.14','/mobile.css?v=2.1.14','/toolbox.css?v=2.1.14','/workbench.css?v=2.1.14','/app.js?v=2.1.14','/downloads.css?v=2.1.14','/downloads.js?v=2.1.14','/wukong-calls.js?v=2.1.14','/manifest.json','/assets/Xiaowukong.png','/assets/treasure.png','/wukong.css?v=2.1.14']
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('ymf-workbench-shell-')&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())))
 self.addEventListener('fetch',event=>{

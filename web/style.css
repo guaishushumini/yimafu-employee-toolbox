@@ -90,3 +90,5 @@ dialog{border:0;padding:0;border-radius:16px;box-shadow:0 18px 80px #071e4833;co
 
 /* The companion stays attached to the viewport while the workbench scrolls. */
 body:not(:has(#app>.login)) .xiaowukong-fab{position:fixed!important;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:100;transform:translateZ(0)}
+
+.dialog-open{overflow:hidden}
