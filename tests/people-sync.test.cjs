@@ -60,3 +60,14 @@ test('allows null department and position without overwriting',()=>{
   assert.equal(s.hr.staff[0].dept,'未分配部门')
   assert.equal(s.hr.staff[0].job,'未分配岗位')
 })
+
+test('creates a managed employee account when a base user has no login entry',()=>{
+  const s=state(), p=payload(), raw=body(p)
+  const base={id:'base-employee',no:'A012345',name:'测试员工',role:'employee',openid:'openid-1'}
+  const result=receive({state:s,payload:p,rawBody:raw,req:signed(raw),config,users:[base]})
+  assert.equal(result.accountCreated,true)
+  assert.equal(s.accounts.length,1)
+  assert.equal(s.accounts[0].managed,true)
+  assert.notEqual(s.accounts[0].id,base.id)
+  assert.equal(s.passwords.length,1)
+})

@@ -22,7 +22,7 @@ const orgPage=()=>app.page==='agencies'
 const tags=g=>'<div class="perm-tags">'+(parts.filter(([k])=>g[k]).map(([k,name])=>badge(name.replace('易码付','').replace('数据大屏','')+' · '+levels[g[k]],g[k]===2?'blue':'gray')).join('')||'<small>未授权</small>')+'</div>'
 const root=()=>app.home.user.role==='admin'
 const openingOption=(org,u)=>root()&&org?.grants.verify?
- '<label class="agree"><input type="checkbox" name="canOpenVerify" value="1" '+(u?.canOpenVerify?'checked':'')+'>允许新增核验商户。门店归属本账号，不增加查询或绑机权限。关闭核验通时自动收回。</label>':''
+ '<label class="agree"><input type="checkbox" name="canOpenVerify" value="1" '+(u?.canOpenVerify?'checked':'')+'>允许新增核验商户并查看本人门店明细。设备绑定仍需综合平台授予 devices.bind。关闭核验通时自动收回。</label>':''
 const assigned=id=>app.access.agencies.filter(a=>a.managerId===id)
 const isManager=u=>u.role==='manager'
 const organizationOptions=()=>[['','全部组织'],...(root()?[['managers','管理员'],['internal','公司内部']]:[]),...app.access.agencies.map(a=>[a.id,a.name])]

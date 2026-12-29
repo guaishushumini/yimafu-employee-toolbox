@@ -33,29 +33,32 @@ function setup(){
  const open=(b={},u)=>run('openMerchant',{...body,...b},u)
  return {open,run,posted,who,store,options}
 }
-test('单独新增权限允许开首店，只有创建者可见，概览范围不扩大',async()=>{
+test('单独新增权限允许开首店并查看本人门店，设备绑定仍按网站权限校验',async()=>{
  const {open,run,posted,who,store}=setup()
  assert.equal((await run('stats')).status,'unbound')
- for(const b of [{agentId:'b'},{shopId:'123'},{external_id:'other'},{sn:'X123'},{device_sns:['abc']},{card_enabled:true},{min_age:21},{preview:true}]){
+ for(const b of [{agentId:'b'},{shopId:'123'},{external_id:'other'},{device_sns:['abc']},{card_enabled:true},{min_age:21},{preview:true}]){
    await assert.rejects(open(b),{status:403})
  }
  await assert.rejects(open({},who(1)),{status:403})
- for(const op of ['create','device','bind','records','members','shops','devices','platform','edit'])await assert.rejects(run(op),{status:403})
+ for(const op of ['create','device','bind','platform','edit'])await assert.rejects(run(op),{status:403})
  assert.equal(posted.length,0)
- const m=await open()
+ const m=await open({sn:'X123'})
  assert.equal(m.shopId,'19')
- assert.equal((await open()).existing,true)
+ assert.equal((await open({sn:'X123'})).existing,true)
  assert.equal(posted.length,1)
+ assert.deepEqual(posted[0].device_sns,['X123'])
  assert.match(m.code,/^FV[A-F0-9]{12}_[A-F0-9]{12}$/)
- assert.deepEqual(posted[0],{name:body.name,phone:body.phone,external_id:m.code,min_age:18,card_enabled:false})
+ assert.deepEqual(posted[0],{name:body.name,phone:body.phone,external_id:m.code,min_age:18,card_enabled:false,device_sns:['X123']})
  const s=store.get()
  assert.deepEqual(verificationShops(s,who()),['19'])
  assert.equal(visibleMerchants(s,who()).length,1)
  assert.equal(visibleMerchants(s,who(1)).length,0)
  assert.equal((await run('stats',{},who(1))).status,'unbound')
  assert.deepEqual((await run('stats')).ids,['19'])
+ assert.equal((await run('shops')).status,'live')
+ assert.deepEqual((await run('shops')).ids,['19'])
  await assert.rejects(run('stats',{shop:'19'},who(1)),{status:403})
- await assert.rejects(run('records'),{status:403})
+ assert.equal((await run('records')).status,'scope')
  assert(!JSON.stringify(s).includes(body.phone))
 })
 test('最高管理员代办检查目标权限、固定模板和设备，并保留代办记录',async()=>{

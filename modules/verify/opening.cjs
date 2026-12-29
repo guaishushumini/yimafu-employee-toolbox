@@ -19,7 +19,7 @@ function allowedOrg(state,user){
 // generated identifier across network retries without storing a phone in logs.
 async function openMerchant({store,operator,body,site,call,locks,guard,need}){
  const delegated=operator.role==='admin'
- const keys=['name','phone','contact','agree']
+ const keys=['name','phone','contact','agree','sn']
  let user=operator
  if(delegated){
    const state=store.get()
@@ -33,7 +33,7 @@ async function openMerchant({store,operator,body,site,call,locks,guard,need}){
  ensure(body.agree===true,'请核对商户信息并确认开户')
  const name=field(body.name,40),phone=body.phone,contact=field(body.contact,30,true)
  ensure(typeof phone==='string'&&/^1[3-9]\d{9}$/.test(phone),'请填写有效的 11 位商户登录手机号')
- const sn=delegated&&body.sn?identifier(body.sn,true):''
+ const sn=body.sn?identifier(body.sn,true):''
  const age=body.min_age??18,card=pick(body.card_enabled??false,[true,false])
  ensure(Number.isInteger(age)&&age>=18&&age<=100,'最低年龄须为 18 到 100 的整数')
  if(sn)need('devices.bind')

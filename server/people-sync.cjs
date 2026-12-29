@@ -78,7 +78,7 @@ function ensureEmployeeAccount(state,row,item,users=[]){
   state.accounts??=[]
   state.passwords??=[]
   const base=users.find(x=>String(x.no||'').toLowerCase()===String(row.no).toLowerCase())
-  if(base)return {created:false,account:base}
+  if(base&&state.passwords.some(x=>x.id===base.id))return {created:false,account:base}
   let account=state.accounts.find(x=>x.external?.provider===SOURCE&&String(x.external.id)===item.externalId)
   if(!account)account=state.accounts.find(x=>String(x.no||'').toLowerCase()===String(row.no).toLowerCase()&&!x.agencyId&&x.role!=='manager')
   let created=!account

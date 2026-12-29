@@ -31,9 +31,12 @@ page({
      if(n!==this.seq)return
      canOpen=!h.demo&&h.user.role==='agent'&&h.user.canOpenVerify===true&&h.grants.verify>0
    }
+   if(!preview&&!['pending','invalid','offline'].includes(r.status)){
+     canBind=r.canBind===true
+   }
    if(!preview&&r.admin&&!['pending','invalid','offline'].includes(r.status)&&Array.isArray(r.scopes)){
      canManage=r.scopes.includes('merchants.write')
-     canBind=r.scopes.includes('devices.bind')
+     canBind=canBind||r.scopes.includes('devices.bind')
    }
    const d=r.data,stats=d&&op==='stats'?[['今日核验',d.today.total],['核验通过',d.today.pass],['禁止通行',d.today.deny],['核验异常',d.today.error],['今日开卡',d.today.issued],['在线设备',d.devices.online+' / '+d.devices.total],['累计会员卡',d.cards],['刷脸会员',d.members],['核验商家',d.shops]]:[]
    if(r.grouped&&op==='stats')stats.splice(7,1)
@@ -44,7 +47,7 @@ page({
    else if(r.canCompare)options.unshift({id:'',label:'按门店汇总'})
    else if(!r.shop&&options.length)options.unshift({id:'',label:'请选择门店'})
    const which=Math.max(0,options.findIndex(m=>m.id===r.shop))
-   const visible=r.manager?tabs.filter(x=>x[0]!=='members'||r.canMembers&&!r.preview):tabs.slice(0,1)
+   const visible=(r.manager||r.detail)?tabs.filter(x=>x[0]!=='members'||r.canMembers&&!r.preview):tabs.slice(0,1)
    const trend=op==='stats'&&d?buildTrend(d.days):[]
    this.setData({trend,focus:trend[trend.length-1]||null,canOpen,canManage,canBind,result:r,shop:r.shop,page:d?.page||page,stats,options,which,label:status[r.status],tabs:visible,report:op==='records'||op==='temporary'||op==='members'})
    if(r.admin&&!r.preview&&r.status==='live')this.timer=setTimeout(()=>{if(!this.editing&&n===this.seq)this.retry()},60000)
@@ -82,7 +85,7 @@ page({
      if(!confirm)return
      const result=mode==='admin'
        ?await api('verify/create',{external,name,phone,contact,min_age:age,card_enabled:Array.isArray(values.card_enabled)&&values.card_enabled.includes('yes'),sns:this.data.canBind&&values.sn?(values.sn||'').trim().split(/[\\s,，、]+/).filter(Boolean):[],agree:true})
-       :await api('verify/openMerchant',{name,phone,contact,agree:true})
+       :await api('verify/openMerchant',Object.assign({name,phone,contact,agree:true},this.data.canBind&&(values.sn||'').trim()?{sn:(values.sn||'').trim()}:{}))
      if(mode==='agent'&&!result.shopId)throw Error('未收到门店编号，请先联系管理员核对')
      this.setData({opening:false,openMode:'',shop:result.shopId?String(result.shopId):'',op:'stats',...clean})
      await this.retry()

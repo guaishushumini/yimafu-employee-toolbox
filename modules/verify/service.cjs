@@ -176,10 +176,14 @@ function createVerify({store,demo,config,request=gateway()}){
  const locks=new Set()
  return async function verify(user,op,b,check){
    const s=store.get(),admin=user.role==='admin',manager=user.grants.verify===2
+  // An agent who was explicitly allowed to open merchants may inspect the
+  // detailed data for the merchants created by that login. The shop filter
+  // below still limits the result to that agent's own verified shops.
+   const selfService=user.role==='agent'&&user.canOpenVerify===true
    allow(user.grants.verify>0&&!s.disabled.includes('verify'))
    const opening=op==='openMerchant'
    if(opening)allow(!demo&&(admin||user.role==='agent'&&user.agencyId&&user.canOpenVerify))
-   else if(op!=='stats')allow(manager)
+   else if(op!=='stats')allow(manager||selfService)
    const write=Object.hasOwn(operations,op)
    const csv=['recordsExport','membersExport'].includes(op)
    if(write||csv||op==='connect'||op==='disconnect')allow(admin&&!demo)
@@ -191,7 +195,7 @@ function createVerify({store,demo,config,request=gateway()}){
    }
    const saved=current()
    const scoped=!!user.agencyId,bound=scoped?verificationShops(s,user):[]
-   const base={op,manager,admin,preview:false,scope:scoped?user.agencyName:'公司',updated:stamp(),shop:'',ids:[],choices:[],scopes:[],api:admin?root:undefined}
+   const base={op,manager,detail:manager||selfService,admin,preview:false,scope:scoped?user.agencyName:'公司',updated:stamp(),shop:'',ids:[],choices:[],scopes:[],api:admin?root:undefined}
    if(scoped&&b.shop)allow(bound.includes(String(b.shop)))
    if(scoped&&!bound.length&&!opening)return {...base,status:'unbound',message:user.canOpenVerify?
      '点击「新增核验商户」开通第一家门店，无需填写商家 ID。':user.role==='agent'?
@@ -246,7 +250,8 @@ function createVerify({store,demo,config,request=gateway()}){
        return {ok:true,name:label(cap.name)}
      }
      if(admin)Object.assign(base,{scopes:cap.scopes.filter(x=>typeof x==='string'),site:label(cap.name),all:cap.all_sns})
-     base.canMembers=manager&&has('members')
+     base.canMembers=(manager||selfService)&&has('members')
+     base.canBind=(admin||selfService)&&has('merchants.read')&&has('merchants.write')&&has('devices.bind')
      if(write){
        const key=op==='changePlatform'?'platform':String(b.external||b.sn||op)
        ensure(!locks.has(key),'相同目标正在处理，请稍后再试',409)

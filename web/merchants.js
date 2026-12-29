@@ -50,7 +50,7 @@ export function merchantPage(){
     '<section class="box list merchant-directory"><div class="head acc-filter"><label class="with">'+icon('Search')+input('merchantSearch','商户名称、编号、账号或商家 ID',60,f.q,'aria-label="查找商户" type="search"')+'</label>'+
     select('merchantStatus',[['','全部状态'],['on','已启用'],['off','已停用']],f.status,'aria-label="商户状态"')+
     btn('merchantReset','清空筛选','','link','',f.q||f.type||f.status?'':'hidden')+'</div><div id="merchant-list">'+list()+'</div></section>'+
-    notice(canOpen()?'通过「新增核验商户」开通综合平台门店后，可在核验通查看本人门店的统计。百宝箱商户登录需另行开通。':agent()?'有管理权限的业务可以新增商户。核验商户须使用管理员已授权的商家 ID。修改归属、重置密码或停用请联系最高管理员。':
+    notice(canOpen()?'通过「新增核验商户」开通综合平台门店后，可在核验通查看本人门店的明细。设备绑定仍需综合平台授权。百宝箱商户登录需另行开通。':agent()?'有管理权限的业务可以新增商户。核验商户须使用管理员已授权的商家 ID。修改归属、重置密码或停用请联系最高管理员。':
       '核验商户按综合平台商家 ID 隔离。商城、超市、硬件商城和服务类商户可在各自后台新建小程序，已有任务请在上架详情中关联商户。')
 }
 function paint(){

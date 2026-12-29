@@ -36,7 +36,8 @@ export function installVerifyTools(current,filters,can,reload){
   })
   actions.vfOpenMerchant=agentId=>{
     const proxy=app.home.user.role==='admin'&&app.access?.accounts.find(u=>u.id===agentId&&u.canOpenVerify)
-    if(!proxy&&!app.home.user.canOpenVerify)return
+    const own=app.home.user.role==='agent'&&app.home.user.canOpenVerify===true
+    if(!proxy&&!own)return
     const target=proxy?proxy.agencyName+' · '+proxy.name:'当前账号'
     const fields=notice('新店将归属'+esc(target)+'，系统自动分配商家 ID。手机号用于登录综合平台核验通。')+
       txt('name','门店名称','核验门店全称','',40)+
@@ -45,10 +46,12 @@ export function installVerifyTools(current,filters,can,reload){
       (proxy?'<div class="two">'+txt('min_age','最低年龄（岁）','','18',3,'required type="number" min="18" max="100"')+
         flag('card_enabled','自动开卡 · 平台默认模板',false)+'</div>'+
         txt('sn','绑定设备 SN（选填）','输入设备序列号，区分大小写','',64,''):
-        notice('默认最低年龄为 18 岁。开通会员卡、绑定设备请联系最高管理员。'))+
+        txt('sn','绑定设备 SN（选填）','输入设备序列号，区分大小写','',64,'')+
+        notice('默认最低年龄为 18 岁。设备绑定仍需综合平台授予 devices.bind 权限。'))+
       agree('已核对门店、登录手机号和归属，确认在综合平台开户。')
     formDialog(proxy?'代开核验商户':'新增核验商户',fields,'确认开户',async b=>{
       if(proxy)Object.assign(b,{agentId:proxy.id,min_age:Number(b.min_age),card_enabled:b.card_enabled==='1',sn:b.sn.trim()})
+      else b.sn=b.sn.trim()
       const r=await call('openMerchant',b)
       closeAll()
       if(app.page==='merchants')delete app.lists.merchants

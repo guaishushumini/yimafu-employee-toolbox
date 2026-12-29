@@ -7,7 +7,9 @@ let filter=initial(),owner='',v,serial=0,pending=0
 const active=()=>app.phone?app.view==='verify':app.page==='verify'
 export async function loadVerify(){
  if(owner!==app.home.user.id){owner=app.home.user.id;filter=initial();v=null}
- if(app.home.grants.verify===1)filter.op='stats'
+ // Agents allowed to open merchants can also inspect the detailed data for
+ // the merchants they created. Accounts without that flag stay on overview.
+ if(app.home.grants.verify===1&&!app.home.user.canOpenVerify)filter.op='stats'
  const seq=++serial
  pending++
  try{
@@ -103,11 +105,11 @@ export function verifyPage(){
  <div class="actions wrap">${v.preview?btn('vfSample','退出示例','ArrowLeft'):app.home.user.role!=='merchant'&&!v.data&&v.op!=='members'?btn('vfSample','体验示例','FlaskConical'):''}${btn('vfRefresh','刷新','RefreshCw','btn vf-ghost')}${app.home.user.role==='admin'&&!app.phone?btn('vfInfo',admin()?'接入设置':'接入说明','Settings2','btn vf-ghost'):''}</div></div>
  <img src="/assets/verify.svg" alt=""></section>
  ${more?'<div class="actions wrap vf-admin">'+more+'</div>':''}
- <div class="vf-bar"><div class="vf-tabs">${Object.entries(tabs).filter(([k])=>k==='stats'||v.manager&&(k!=='members'||v.canMembers)).map(([k,[t,ic]])=>btn('vfTab',t,ic,k===v.op?'selected':'',k)).join('')}</div>
+ <div class="vf-bar"><div class="vf-tabs">${Object.entries(tabs).filter(([k])=>k==='stats'||v.detail&&(k!=='members'||v.canMembers)).map(([k,[t,ic]])=>btn('vfTab',t,ic,k===v.op?'selected':'',k)).join('')}</div>
  <div class="actions wrap"><small>${esc(v.scope==='公司'?'公司范围':v.scope)}${v.preview?' · 体验模式':v.status==='live'?' · '+v.updated+(v.admin?' · 每分钟刷新':''):''}</small>${ctl}</div></div>
  ${scopeHint}${v.grouped&&v.data.pages>1?notice('本页展示第 '+v.data.page+' 页门店的数据，翻页可查看其他门店。'):''}
  ${v.op==='stats'?stats(v.data):''}${v.op!=='stats'||v.grouped?panel(v.op,v.data):''}
- <small class="vf-foot">${icon('LockKeyhole',14)}${v.status==='sample'?'当前为示例数据，未读取真实会员资料。':v.manager?'仅查看授权范围内的数据。核验操作由门店设备发起。':'当前账号可查看核验概览。'}</small></div>`
+ <small class="vf-foot">${icon('LockKeyhole',14)}${v.status==='sample'?'当前为示例数据，未读取真实会员资料。':v.detail?'仅查看授权范围内的数据。核验操作由门店设备发起。':'当前账号可查看核验概览。'}</small></div>`
 }
 async function update(patch){
  const previous=filter

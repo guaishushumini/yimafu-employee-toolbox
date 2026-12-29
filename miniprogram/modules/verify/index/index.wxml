@@ -21,7 +21,8 @@
     <checkbox-group name="card_enabled"><label class="agree"><checkbox value="yes" color="#2464ee"/>创建后开启会员卡</label></checkbox-group>
     <view class="info">外部商户编号创建后不可修改。提交会调用综合平台的商户开户接口。</view>
    </block>
-   <view wx:else class="info">最低年龄 18 岁。会员卡默认关闭，设备绑定请联系管理员。</view>
+   <view wx:else class="info">最低年龄 18 岁。会员卡默认关闭。</view>
+   <view wx:if="{{openMode!=='admin'&&canBind}}" class="field"><text class="label">设备 SN（选填）</text><input name="sn" maxlength="64" placeholder="可直接绑定一台设备"/></view>
    <checkbox-group name="agree"><label class="agree"><checkbox value="ok" color="#2464ee"/>已获商户授权，确认将以上信息提交至易码付综合平台开通门店。</label></checkbox-group>
    <view class="hint" wx:if="{{problem}}">{{problem}}</view>
    <view class="group"><button bindtap="cancel" disabled="{{busy}}">取消</button><button form-type="submit" class="primary" loading="{{busy}}" disabled="{{busy}}">核对并开通</button></view>
