@@ -16,6 +16,7 @@
             <view class="{{merchant?'chosen':''}}" data-type="merchant" bindtap="portal">商户</view>
           </view>
           <view class="sub">{{merchant?'请使用管理员开通的百宝箱商户账号':'员工、管理员、代理商从这里登录'}}</view>
+          <view class="sub loginRemember">登录一次，30 天内免重复登录，退出登录会清除本机登录状态。</view>
           <text class="label">账号</text>
           <input name="username" placeholder="{{merchant?'百宝箱商户账号':'登录编号或手机号'}}" maxlength="40" confirm-type="next"/>
           <text class="label">密码</text>
@@ -88,5 +89,5 @@
       <view class="wukong-chat"><view class="wukong-label">和小悟空聊聊</view><view class="wukong-prompts"><button bindtap="promptWukong" data-prompt="大话西游">讲讲《大话西游》</button><button bindtap="promptWukong" data-prompt="紫霞仙子">聊聊紫霞仙子</button></view><view class="wukong-log"><view wx:if="{{!wukongMessages.length}}" class="wukong-empty">把今天的心情告诉我，我会认真听。</view><view wx:for="{{wukongMessages}}" wx:key="index" class="wukong-line {{item.mine?'mine':''}}">{{item.text}}</view></view><form bindsubmit="sendWukong" class="wukong-input-row"><input name="message" placeholder="说说你现在的心情" maxlength="120"/><button form-type="submit">发送</button></form></view>
     </view>
   </view>
-  <button wx:if="{{!wukongOpen}}" class="wukong-fab" bindtap="openWukong"><view class="wukong-fab-bubble"><text>悟空碎碎念</text><text>{{wukongFloating}}</text></view><image src="/assets/Xiaowukong.png"/><view><text>小悟空</text><text>陪你聊两句</text></view></button>
+  <button wx:if="{{!wukongOpen}}" class="wukong-fab" style="top:{{wukongTop}};bottom:auto;" bindtap="openWukong"><view class="wukong-fab-bubble"><text>悟空碎碎念</text><text>{{wukongFloating}}</text></view><image src="/assets/Xiaowukong.png"/><view><text>小悟空</text><text>陪你聊两句</text></view></button>
 </block>

@@ -1,0 +1,22 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const fs=require('node:fs')
+const path=require('node:path')
+
+const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')
+
+test('网页、PC 后台和小程序使用 30 天持久会话',()=>{
+  const ui=read('web/ui.js')
+  const app=read('web/app.js')
+  const server=read('server/start.cjs')
+  const mini=read('miniprogram/api.js')
+  const miniApp=read('miniprogram/app.js')
+  const desktop=read('desktop/src/YimafuWorkbench.swift')
+  assert.match(ui,/ymfWebSession/)
+  assert.match(ui,/sessionLifetime=30\*24\*3600000/)
+  assert.match(app,/remember:true/)
+  assert.match(server,/b\.remember===true\?30\*24\*3600000:4\*3600000/)
+  assert.match(mini,/expiresAt:Date\.now\(\)\+30\*24\*3600000/)
+  assert.doesNotMatch(miniApp,/15\*60\*1000/)
+  assert.match(desktop,/websiteDataStore = \.default/)
+})

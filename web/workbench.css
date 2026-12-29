@@ -419,3 +419,14 @@ body:not(:has(#app>.login)) aside .section-label>span:nth-child(2){flex:1}
 .ymf-hero-companion small{font-size:11px;color:#7c6870;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ymf-hero-companion-arrow{display:grid;place-items:center;margin-left:auto;color:#bc352e;flex:none}
 @media(max-width:680px){.ymf-intro{width:100%}.ymf-hero-companion{width:100%}.ymf-hero-companion small{white-space:normal}}
+/* 小悟空跟随页面滚动，保持在右侧视线区域，不再固定在页面底部。 */
+body:not(:has(#app>.login)) .xiaowukong-fab{
+  top:var(--xw-top,70vh)!important;
+  bottom:auto!important;
+  right:max(18px,env(safe-area-inset-right));
+  transform:translate3d(var(--xw-drift,0px),-50%,0)!important;
+  transition:top .28s ease,transform .28s ease,box-shadow .18s ease;
+  will-change:top,transform;
+}
+body:not(:has(#app>.login)) .xiaowukong-fab:hover{transform:translate3d(var(--xw-drift,0px),calc(-50% - 3px),0)!important}
+@media(max-width:720px){body:not(:has(#app>.login)) .xiaowukong-fab{right:14px;top:var(--xw-top,70vh)!important}}

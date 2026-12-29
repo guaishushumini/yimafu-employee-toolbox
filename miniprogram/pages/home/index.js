@@ -10,7 +10,7 @@ function ordered(list,layout){
 }
 page({
   public:true,
-  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),setup:'',notice:'',wukongOpen:false,wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
+  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),setup:'',notice:'',wukongOpen:false,wukongTop:'70vh',wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
   async refresh(){
     if(!ready()){
       this.setData({home:null,catalog:[],tasks:[],count:0,setup:'',signIn:true})
@@ -31,6 +31,11 @@ page({
     this.startWukongTicker()
   },
   open,
+  onPageScroll(e){
+    const scroll=Number(e?.scrollTop)||0
+    const top=Math.min(78,70+scroll/1200*8+Math.sin(scroll/180)*0.7).toFixed(1)+'vh'
+    if(top!==this.data.wukongTop)this.setData({wukongTop:top})
+  },
   toggleLayout(){
     if(!this.data.layoutBusy)this.setData({layoutEditing:!this.data.layoutEditing})
   },

@@ -1,4 +1,4 @@
-import {$,app,api,actions,esc,icon,btn,link,badge,dialog,notice,field,area,select,input,kv,formDialog,closeAll,toast,agree,download} from './ui.js'
+import {$,app,api,actions,getSession,esc,icon,btn,link,badge,dialog,notice,field,area,select,input,kv,formDialog,closeAll,toast,agree,download} from './ui.js'
 const doc='<a href="https://yimafu-fv-api.ribbedangel256.chatgpt.site/" target="_blank" rel="noopener noreferrer">查看接口文档 '+icon('ArrowUpRight',15)+'</a>'
 const scopes={'merchants.read':'查询商户','merchants.write':'维护商户','devices.bind':'绑定设备','devices.unbind':'解绑设备','devices.read':'查询设备','devices.write':'维护设备',kiosk:'蜻蜓设置',cards:'会员卡',stats:'统计',records:'记录',members:'会员',password:'重置密码','device.rotate':'作废设备凭证','members.full':'完整会员导出',delete:'永久删除',platform:'平台设置'}
 const flag=(name,title,value)=>field(title,select(name,[['1','开启'],['0','关闭']],value?'1':'0'))
@@ -16,7 +16,7 @@ const file64=(file,max)=>new Promise((resolve,reject)=>{
   reader.readAsDataURL(file)
 })
 async function exportFile(op,data){
-  const res=await fetch('/api/verify/'+op,{method:'POST',headers:{Authorization:'Bearer '+sessionStorage.webSession,'Content-Type':'application/json'},body:JSON.stringify(data)})
+  const res=await fetch('/api/verify/'+op,{method:'POST',headers:{Authorization:'Bearer '+getSession('web'),'Content-Type':'application/json'},body:JSON.stringify(data)})
   if(!res.ok||!res.headers.get('content-type')?.includes('text/csv'))throw Error((await res.json().catch(()=>null))?.error||'导出未完成，请核对授权和筛选范围')
   const url=URL.createObjectURL(await res.blob())
   download(url,({recordsExport:'核验记录-脱敏',membersExport:'会员到访-脱敏',full:'会员资料-完整'})[op]+'.csv')

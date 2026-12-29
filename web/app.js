@@ -13,7 +13,7 @@ import {albumPage,loadAlbum} from './album.js'
 import {downloadCenterPage,mountDownloadQr} from './downloads.js'
 import {resonance,dailyAt,floatingAt,loveAt,contentCount,boost as wukongBoost,weekIndex} from './xiaowukong-content.js'
 const pcTraining=['training','培训中心','GraduationCap']
-import {$,app,actions,api,hr,btn,link,primary,icon,tile,badge,esc,canOpenSystem,roleName,dialog,closeAll,toast,fail,input,setSession,empty,formDialog,area,agree,notice,kv} from './ui.js'
+import {$,app,actions,api,hr,btn,link,primary,icon,tile,badge,esc,canOpenSystem,roleName,dialog,closeAll,toast,fail,input,setSession,getSession,empty,formDialog,area,agree,notice,kv} from './ui.js'
 import {nav,riskPage,pageList,listRows,sources,pending,channels} from './hr/pages.js'
 import {insurancePage} from './hr/insurance.js'
 import {steps} from './hr/actions.js'
@@ -88,12 +88,23 @@ actions.merchantProfile=()=>{
   dialog('商户账号',kv({'商户':u.name,'商户编号':u.code,'登录账号':u.username,'商户类型':u.typeName,'业务平台':u.business==='verify'?'易码付核验通':'支付宝小程序上架'}),
     btn('password','修改密码','LockKeyhole')+btn('logout','退出登录','LogOut'))
 }
+function detachFloatingWukong(){
+  document.querySelectorAll('body > .xiaowukong-fab,body > .mobile-wukong-fab').forEach(el=>el.remove())
+}
+function mountFloatingWukong(){
+  const selector=app.phone?'.mobile-wukong-fab':app.page==='work'?'.xiaowukong-fab':''
+  if(!selector)return
+  const fab=document.querySelector('#app '+selector)
+  if(fab)document.body.appendChild(fab)
+}
 function render(){
+  detachFloatingWukong()
   if(app.home.user.role==='merchant')return merchantHome()
-  if(app.phone)return mobile()
+  if(app.phone){mobile();mountFloatingWukong();return}
   if(isBattle(app.page)){ $('#app').innerHTML=battle();bindBattle();return }
   const fn=({work,modules,notifications:notificationsPage,announcements:announcementsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback,album:albumPage,downloads:downloadCenterPage})[app.page]||pageList
   $('#app').innerHTML=sidebar()+'<div class="shell">'+top()+'<main>'+fn()+'</main></div>'
+  mountFloatingWukong()
   if(app.page==='training')bindTraining()
   if(app.page==='downloads')mountDownloadQr().catch(()=>{})
 }
@@ -226,10 +237,11 @@ actions.demoTool=()=>{
   dialog('演示工具',`<div class="demo-switch-intro"><span class="demo-switch-mark">${icon('UsersRound',21)}</span><div><b>切换员工视角</b><p>用于查看不同角色的页面、应用权限和消息提醒。</p></div></div><div class="demo-switch-note">仅使用虚构演示身份，不会访问正式员工数据。</div><div class="demo-switch-grid">${cards}</div>`,'','demo-switch-dialog')
 }
 actions.switch=async id=>{
-  const {session}=await api('session',{demoUser:id})
+  const {session}=await api('session',sessionRequest({demoUser:id}))
   setSession(session);resetSidebar();closeAll();app.view='home';app.page='';await actions.refresh()
 }
 const merchantPortal=()=>new URLSearchParams(location.search).get('portal')==='merchant'
+const sessionRequest=body=>({...body,client:app.phone?'web-mobile':'web',remember:true})
 actions.logout=async()=>{
   let message=''
   try{await api('logout')}catch(e){
@@ -243,6 +255,7 @@ actions.logout=async()=>{
 }
 actions.login=()=>{
   version++
+  detachFloatingWukong()
   document.body.classList.remove('expanded','compact')
   leaveBattle()
   const merchant=app.home?app.home.user.role==='merchant':merchantPortal()
@@ -257,7 +270,8 @@ actions.login=()=>{
     submit.textContent='登录中…'
     form.setAttribute('aria-busy','true')
     try{
-      const {session}=await api('session',b.portal==='merchant'?{portal:'merchant',username:b.username,password:b.password}:app.demo?{demoUser:app.phone?'member':'admin'}:{portal:'provider',username:b.username,password:b.password})
+      const credentials=b.portal==='merchant'?{portal:'merchant',username:b.username,password:b.password}:app.demo?{demoUser:app.phone?'member':'admin'}:{portal:'provider',username:b.username,password:b.password}
+      const {session}=await api('session',sessionRequest(credentials))
       setSession(session);app.page=location.hash.slice(1);await actions.refresh()
     }catch(e){
       if(e.stale)return
@@ -277,7 +291,7 @@ actions.login=()=>{
 actions.preview=id=>{
   const d=dialog('小程序预览',`<iframe title="员工小程序" src="/?phone=1&mini=1&v=2.1.7${id==='hr'?'&page=hr':['verify','launch'].includes(app.page)?'&page='+app.page:''}"></iframe>`,'','phonebox')
   const frame=$('iframe',d)
-  const sync=()=>frame?.contentWindow?.postMessage({type:'ymf-preview-session',token:sessionStorage.getItem('webSession')||''},location.origin)
+  const sync=()=>frame?.contentWindow?.postMessage({type:'ymf-preview-session',token:getSession('web')||''},location.origin)
   frame?.addEventListener('load',sync)
   setTimeout(sync,300)
   d.addEventListener('cancel',()=>actions.refresh().catch(fail))
@@ -390,6 +404,22 @@ actions.myTask=id=>{
     (['待本人办理','待补充材料'].includes(t.state)?primary('respond','已办理','Check',id+'|本人已办理'):''))
 }
 let wukongSlot=-1
+let wukongMotionFrame=0
+function updateWukongMotion(){
+  const max=Math.max(document.documentElement.scrollHeight-window.innerHeight,1)
+  const progress=Math.min(1,Math.max(0,window.scrollY/max))
+  const top=70+progress*8
+  const drift=Math.sin(window.scrollY/180)*4
+  document.documentElement.style.setProperty('--xw-top',top.toFixed(2)+'vh')
+  document.documentElement.style.setProperty('--xw-drift',drift.toFixed(1)+'px')
+}
+function queueWukongMotion(){
+  if(wukongMotionFrame)return
+  wukongMotionFrame=requestAnimationFrame(()=>{wukongMotionFrame=0;updateWukongMotion()})
+}
+window.addEventListener('scroll',queueWukongMotion,{passive:true})
+window.addEventListener('resize',queueWukongMotion)
+updateWukongMotion()
 function syncWukongFloating(){
   const slot=Math.floor(Date.now()/600000)
   if(slot===wukongSlot)return
@@ -424,10 +454,10 @@ async function start(){
     const page=new URLSearchParams(location.search).get('page')
     app.view=['hr','verify','launch','feedback','album'].includes(page)?page:'home'
   }
-  if(!sessionStorage.getItem(app.phone?'miniSession':'webSession')){
-    if(!app.phone||!demo&&!sessionStorage.webSession||new URLSearchParams(location.search).get('portal')==='merchant')return actions.login()
+  if(!getSession()){
+    if(!app.phone||!demo&&!getSession('web')||new URLSearchParams(location.search).get('portal')==='merchant')return actions.login()
     if(demo){
-      const {session}=await api('session',{demoUser:app.phone?'member':'admin'})
+      const {session}=await api('session',sessionRequest({demoUser:app.phone?'member':'admin'}))
       setSession(session)
     }
   }
@@ -435,7 +465,7 @@ async function start(){
     if(e.status!==401)throw e
     setSession('')
     if(!demo||!app.phone)return actions.login()
-    const {session}=await api('session',{demoUser:app.phone?'member':'admin'})
+    const {session}=await api('session',sessionRequest({demoUser:app.phone?'member':'admin'}))
     setSession(session);await actions.refresh()
   }
 }
@@ -483,7 +513,7 @@ function setupAutoUpdate(){
 setupAutoUpdate()
 window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.data?.type!=='ymf-preview-session'||typeof e.data.token!=='string'||!e.data.token)return
-  sessionStorage.setItem('miniSession',e.data.token)
+  setSession(e.data.token)
   if(app.phone)actions.refresh().catch(fail)
 })
 start().catch(e=>{

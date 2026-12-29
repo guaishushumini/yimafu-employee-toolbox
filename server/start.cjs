@@ -8,6 +8,7 @@ const {createStore}=require('./store.cjs')
 const access=require('./access.cjs')
 const {setupFor,upgradeProviders,entryFor}=require('./provider.cjs')
 const {dispatch}=require('./platform.cjs')
+const peopleSync=require('./people-sync.cjs')
 const root=path.join(__dirname,'..')
 const web=path.join(root,'web')
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.pdf':'application/pdf','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.webmanifest':'application/manifest+json; charset=utf-8','.json':'application/json; charset=utf-8','.zip':'application/zip'}
@@ -138,7 +139,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     ensure(access.enabled(store.get(),u),'请使用编号或手机号和密码登录',401)
     for(const [key,x] of sessions)if(x.exp<Date.now())sessions.delete(key)
     const session=crypto.randomBytes(32).toString('hex')
-    const lifetime=b.client==='miniprogram'&&b.remember===true?30*24*3600000:4*3600000
+    const lifetime=b.remember===true?30*24*3600000:4*3600000
     sessions.set(session,{id:u.id,exp:Date.now()+lifetime})
     return {session,demo}
   }
@@ -262,6 +263,19 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       if(uri.startsWith('/internal/training-sync/')){
         const name=decodeURIComponent(uri.slice('/internal/training-sync/'.length))
         return send(200,JSON.stringify(await receiveTrainingChunk(req,name)))
+      }
+      if(uri==='/api/webhooks/yimafu/v1/employees/created'){
+        ensure(!demo,'人员同步接口仅在正式环境开放',404)
+        ensure(req.method==='POST','人员同步接口只接受 POST',405)
+        ensure(req.headers['content-type']?.split(';')[0]==='application/json','请求格式不正确',400)
+        const body=await requestBody(req,1024*1024)
+        let payload
+        try{payload=JSON.parse(body.toString('utf8'))}catch{ensure(false,'无法解析请求',400)}
+        const state=structuredClone(store.get())
+        peopleSync.receive({state,payload,rawBody:body,req,config})
+        store.save(state)
+        res.writeHead(204,{'Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
+        return res.end()
       }
       if(uri.startsWith('/api/')){
         const result=await api(req,res,uri.slice(5))

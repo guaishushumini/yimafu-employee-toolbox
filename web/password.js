@@ -28,7 +28,7 @@ export function loginFields(mode='provider'){
   return `<div class="login-choices">${[['provider','服务商登录'],['merchant','商户登录']].map(([k,title])=>`<button type="button" data-act="authType" data-id="${k}" aria-pressed="${merchant===(k==='merchant')}">${title}</button>`).join('')}</div>
     <input type="hidden" name="portal" value="${merchant?'merchant':'provider'}">
     <div class="stack login-inputs">${!merchant&&app.demo?'<small>使用虚构账号体验服务商管理后台</small>':field(merchant?'商户账号':'服务商编号或手机号',account('',merchant))+passwordField('密码','password','请输入密码')}</div>
-    ${merchant?'<small>使用服务商开通的账号，登录后进入所属业务后台。</small>':''}`
+    ${merchant?'<small>使用服务商开通的账号，登录后进入所属业务后台。</small>':''}<small class="login-remember">登录一次，30 天内免重复登录，退出登录会清除本机登录状态。</small>`
 }
 actions.authType=mode=>{
   const fields=$('#login-fields'),merchant=mode==='merchant'

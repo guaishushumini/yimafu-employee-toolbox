@@ -157,7 +157,7 @@ test('最高管理员可在小程序核验通新增商户并可选绑机和会�
  assert.equal(page.data.opening,false)
  page.onUnload()
 })
-test('百宝箱商户独立入口、后台超时回收、旧请求不能清空新会话',async t=>{
+test('百宝箱商户独立入口、30天免登录、旧请求不能清空新会话',async t=>{
  api.clear()
  t.after(()=>api.clear())
  const routes=[]
@@ -182,6 +182,6 @@ test('百宝箱商户独立入口、后台超时回收、旧请求不能清空�
  assert(api.ready())
  specs.app.hiddenAt=Date.now()-16*60*1000
  specs.app.onShow()
- assert(!api.ready())
- assert.equal(routes.at(-1),'logout')
+  assert(api.ready())
+  assert.notEqual(routes.at(-1),'logout')
 })

@@ -27,11 +27,36 @@ export const actions={}
 export const submitters={}
 export const app={lists:{},phone:new URLSearchParams(location.search).has('phone'),page:location.hash.slice(1),filter:'',query:'',index:1}
 const sk=app.phone?'miniSession':'webSession'
+const persistentSessionKey=app.phone?'ymfMiniWebSession':'ymfWebSession'
+const sessionLifetime=30*24*3600000
 let sessionVersion=0
+function readStorage(storage,key){try{return storage?.getItem(key)||''}catch{return ''}}
+function writeStorage(storage,key,value){try{storage?.setItem(key,value)}catch{}}
+function removeStorage(storage,key){try{storage?.removeItem(key)}catch{}}
+function readPersistent(key=persistentSessionKey){
+  const raw=readStorage(globalThis.localStorage,key)
+  if(!raw)return ''
+  try{
+    const saved=JSON.parse(raw)
+    if(saved?.token&&Number(saved.expiresAt)>Date.now())return saved.token
+  }catch{}
+  removeStorage(globalThis.localStorage,key)
+  return ''
+}
+export function getSession(kind='current'){
+  const key=kind==='web'?'webSession':sk
+  const persistent=kind==='web'?'ymfWebSession':persistentSessionKey
+  return readStorage(globalThis.sessionStorage,key)||readPersistent(persistent)
+}
 export function setSession(v){
   sessionVersion++
-  if(v)sessionStorage.setItem(sk,v)
-  else sessionStorage.removeItem(sk)
+  if(v){
+    writeStorage(globalThis.sessionStorage,sk,v)
+    writeStorage(globalThis.localStorage,persistentSessionKey,JSON.stringify({token:v,expiresAt:Date.now()+sessionLifetime}))
+  }else{
+    removeStorage(globalThis.sessionStorage,sk)
+    removeStorage(globalThis.localStorage,persistentSessionKey)
+  }
   app.lists={}
 }
 function responseError(status){
@@ -42,7 +67,7 @@ function responseError(status){
 }
 export async function api(path,data={}){
   const version=sessionVersion
-  const token=sessionStorage.getItem(sk)||(app.phone&&!app.demo&&sessionStorage.getItem('webSession'))||''
+  const token=getSession()||(app.phone&&!app.demo?getSession('web'):'')||''
   const timed=['mode','home','session','logout'].includes(path)&&globalThis.AbortSignal?.timeout
   let res,value
   try{

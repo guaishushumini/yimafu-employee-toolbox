@@ -59,6 +59,7 @@
 .sectionTitle{font-weight:650;font-size:33rpx}
 .login .primary{margin:36rpx 0 22rpx;min-height:90rpx;border-radius:20rpx}
 .login .help{text-align:center;font-size:24rpx}
+.loginRemember{margin-top:10rpx;color:#7788a3;font-size:21rpx;line-height:1.5}
 .login input{background:#f7f9fe;padding:20rpx 24rpx;height:94rpx}
 .login .sub+input{margin-top:16rpx}
 .foot.navlink{color:#245ed4;padding:15rpx}
@@ -76,3 +77,5 @@
 .wukong-fab-bubble{position:absolute;right:10rpx;bottom:89rpx;display:flex;flex-direction:column;gap:3rpx;min-width:320rpx;padding:10rpx 14rpx 12rpx;border:1rpx solid #f2d7c6;border-radius:20rpx 20rpx 5rpx 20rpx;background:linear-gradient(135deg,#fffaf2,#fff);color:#20283b;white-space:normal;text-align:left;box-shadow:0 8rpx 20rpx rgba(142,68,35,.14);animation:xwBubbleFloat 3.6s ease-in-out infinite}.wukong-fab-bubble text:first-child{color:#bc352e;font-size:19rpx;font-weight:650}.wukong-fab-bubble text:last-child{color:#20283b;font-size:19rpx;line-height:1.45}.wukong-hero{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:260rpx;overflow:hidden;margin-top:14rpx;border:1rpx solid #f5e0d4;border-radius:20rpx;background:linear-gradient(180deg,#fffaf3,#fff)}.wukong-hero image{position:relative;z-index:1;width:190rpx;height:190rpx;object-fit:contain;filter:drop-shadow(0 8rpx 8rpx rgba(150,64,35,.18))}.wukong-hero view{position:absolute;top:23rpx;width:184rpx;height:184rpx;border:3rpx solid #f4c2a7;border-radius:50%;box-shadow:0 0 0 12rpx #fff0e433;animation:xwOrbit 8s linear infinite}.wukong-hero text:nth-of-type(1){position:absolute;bottom:12rpx;z-index:2;color:#20283b;font-size:25rpx;font-weight:650}.wukong-hero text:nth-of-type(2){position:absolute;bottom:-10rpx;color:#7c6870;font-size:17rpx}.wukong-prompts{display:flex;gap:8rpx;flex-wrap:wrap;margin:10rpx 0}.wukong-prompts button{width:auto;min-height:0;margin:0;padding:7rpx 11rpx;border:1rpx solid #f3d0c6;border-radius:999rpx;background:#fffaf4;color:#bc352e;font-size:19rpx}
 @keyframes xwBubbleFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5rpx)}}
 @keyframes xwOrbit{to{transform:rotate(360deg)}}
+/* 小程序端通过 onPageScroll 更新 top，助手跟着页面上下移动。 */
+.wukong-fab{top:70vh;bottom:auto!important;transition:top .28s ease,transform .28s ease;will-change:top,transform}
