@@ -26,6 +26,10 @@ const chunkedDownloads={
   '/assets/downloads/yimafu-workbench-windows-1.4.0.exe':{
     source:'https://github.com/guaishushumini/yimafu-employee-toolbox/releases/download/v1.4.0/yimafu-workbench-windows-1.4.0.exe',
     count:1,size:437660672,partSize:437660672,type:mime['.exe'],name:'yimafu-workbench-windows-1.4.0.exe'
+  },
+  '/assets/downloads/yimafu-workbench-windows-1.5.0.exe':{
+    source:'https://github.com/guaishushumini/yimafu-employee-toolbox/releases/download/v1.5.0/yimafu-workbench-windows-1.5.0.exe',
+    count:1,size:295541760,partSize:295541760,type:mime['.exe'],name:'yimafu-workbench-windows-1.5.0.exe',redirect:true
   }
 }
 const demoUsers=[
@@ -334,6 +338,10 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       const chunked=chunkedDownloads[target]
       if(chunked){
         if(!['GET','HEAD'].includes(req.method))return send(405,JSON.stringify({error:'下载只支持 GET'}))
+        if(chunked.redirect){
+          res.writeHead(302,{'Location':chunked.source,'Cache-Control':'public, max-age=3600','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'})
+          return res.end()
+        }
         try{
           const responseFor=async index=>{
             if(chunked.source)return fetch(chunked.source,{signal:AbortSignal.timeout(600000)})

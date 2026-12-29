@@ -51,7 +51,7 @@ jobs:
           name: 易码付工作台 Windows 离线安装包 1.4.0
           body: Windows x64 离线安装包，内置固定版 WebView2 Runtime，安装后无需单独安装运行时。
           files: site/assets/downloads/yimafu-workbench-windows-1.4.0.exe
-          make_latest: true
+          make_latest: false
 
       - name: Deploy Pages
         id: deployment
