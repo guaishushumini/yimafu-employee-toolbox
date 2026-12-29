@@ -30,6 +30,10 @@ const chunkedDownloads={
   '/assets/downloads/yimafu-workbench-windows-1.5.0.exe':{
     source:'https://github.com/guaishushumini/yimafu-employee-toolbox/releases/download/v1.5.0/yimafu-workbench-windows-1.5.0.exe',
     count:1,size:295541760,partSize:295541760,type:mime['.exe'],name:'yimafu-workbench-windows-1.5.0.exe',redirect:true
+  },
+  '/assets/downloads/yimafu-workbench-windows-online-1.5.0.exe':{
+    source:'https://github.com/guaishushumini/yimafu-employee-toolbox/releases/download/v1.5.0/yimafu-workbench-windows-online-1.5.0.exe',
+    type:mime['.exe'],name:'yimafu-workbench-windows-online-1.5.0.exe',redirect:true
   }
 }
 const demoUsers=[

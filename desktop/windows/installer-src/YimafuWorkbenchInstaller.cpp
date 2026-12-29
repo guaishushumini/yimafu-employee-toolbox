@@ -12,6 +12,10 @@
 
 extern "C" const unsigned char g_webview2_loader[];
 extern "C" const unsigned int g_webview2_loader_size;
+#ifdef YMF_ONLINE_RUNTIME
+extern "C" const unsigned char g_webview2_bootstrapper[];
+extern "C" const unsigned int g_webview2_bootstrapper_size;
+#endif
 
 static const wchar_t *kProduct = L"易码付工作台";
 static const wchar_t *kUrl = L"https://yg.payymf.com/";
@@ -54,6 +58,10 @@ static bool runProcess(const std::wstring &application, const std::wstring &argu
 }
 
 static bool installEvergreenRuntime() {
+#ifdef YMF_ONLINE_RUNTIME
+    const unsigned char *data = g_webview2_bootstrapper;
+    const unsigned int size = g_webview2_bootstrapper_size;
+#else
     HMODULE module = GetModuleHandleW(nullptr);
     HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(IDR_WEBVIEW2_RUNTIME), RT_RCDATA);
     if (!resource) return false;
@@ -61,6 +69,7 @@ static bool installEvergreenRuntime() {
     const unsigned int size = SizeofResource(module, resource);
     const unsigned char *data = reinterpret_cast<const unsigned char *>(LockResource(loaded));
     if (!loaded || !data || !size) return false;
+#endif
     wchar_t tempDirectory[MAX_PATH] = {};
     if (!GetTempPathW(MAX_PATH, tempDirectory)) return false;
     const std::wstring installerPath = std::wstring(tempDirectory) + L"YimafuWebView2RuntimeInstallerX64.exe";

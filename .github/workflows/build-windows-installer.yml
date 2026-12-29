@@ -59,11 +59,33 @@ jobs:
           name: yimafu-workbench-windows-1.5.0
           path: desktop/windows/installer-src/yimafu-workbench-windows-1.5.0.exe
 
-      - name: Publish release
+      - name: Compile lightweight online installer
+        shell: pwsh
+        run: |
+          $root = $env:GITHUB_WORKSPACE
+          $src = Join-Path $root 'desktop/windows/installer-src'
+          $sdk = Join-Path $env:RUNNER_TEMP 'webview2-sdk/build/native/include'
+          Push-Location $src
+          rc.exe /nologo /fo online-installer.res WebView2Online.rc
+          cl.exe /nologo /std:c++17 /EHsc /DUNICODE /D_UNICODE /DYMF_ONLINE_RUNTIME /I$sdk YimafuWorkbenchInstaller.cpp WebView2LoaderData.cpp WebView2BootstrapperData.cpp online-installer.res /Fe:yimafu-workbench-windows-online-1.5.0.exe /link /SUBSYSTEM:WINDOWS shell32.lib ole32.lib advapi32.lib user32.lib
+          if ($LASTEXITCODE -ne 0) { throw "MSVC online build failed" }
+          $exe = Get-Item 'yimafu-workbench-windows-online-1.5.0.exe'
+          if ($exe.Length -lt 1500000 -or $exe.Length -gt 15000000) { throw "Unexpected online installer size: $($exe.Length)" }
+          Write-Host "Online installer bytes: $($exe.Length)"
+          Pop-Location
+
+      - name: Upload lightweight build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: yimafu-workbench-windows-online-1.5.0
+          path: desktop/windows/installer-src/yimafu-workbench-windows-online-1.5.0.exe
+
+      - name: Publish lightweight release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.5.0
-          name: 易码付工作台 Windows 离线安装包 1.5.0
-          body: Windows x64 离线安装包，内置 Evergreen WebView2 Runtime，安装时无需联网。相较固定版运行时，安装包体积更小。
-          files: desktop/windows/installer-src/yimafu-workbench-windows-1.5.0.exe
+          name: 易码付工作台 Windows 安装包 1.5.0
+          body: Windows x64 轻量安装包。安装器内置 WebView2 Bootstrapper，缺少运行时时会从微软官方服务安装。
+          files: desktop/windows/installer-src/yimafu-workbench-windows-online-1.5.0.exe
+          overwrite_files: true
           make_latest: true
