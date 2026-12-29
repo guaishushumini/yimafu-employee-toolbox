@@ -118,7 +118,7 @@ async function clearAsset(kind) {
 
 async function doSync() {
   $('#lastSync').textContent = '同步中'
-  try { const result = await api('/api/sync', {method:'POST'}); $('#lastSync').textContent = result.ok ? '已同步' : '待检查'; const message = result.stage === 'preflight' ? `${result.message}：${(result.errors || []).join('；')}` : result.message; toast(result.ok ? '服务器同步完成' : message, result.ok) }
+  try { const result = await api('/api/sync', {method:'POST'}); $('#lastSync').textContent = result.ok ? '已同步' : '待检查'; toast(syncMessage(result), result.ok) }
   catch (e) { $('#lastSync').textContent = '失败'; toast(e.message) }
 }
 
@@ -133,7 +133,12 @@ async function runPreflight(show = true) {
 $('#refresh').onclick = () => load().catch(e => toast(e.message))
 $('#search').oninput = renderList
 $('#preflight').onclick = () => runPreflight(true).catch(e => toast(e.message))
-$('#package').onclick = async () => { try { const r = await api('/api/sync', {method:'POST'}); const message = r.stage === 'preflight' ? `${r.message}：${(r.errors || []).join('；')}` : (r.packagePath ? `同步包已生成：${r.packagePath}` : r.message); toast(message, r.ok) } catch (e) { toast(e.message) } }
+const syncMessage = r => {
+  if (r.stage === 'preflight') return `${r.message}：${(r.errors || []).join('；')}`
+  if (r.desktopPath) return `${r.message || '更新完成'} 位置：${r.desktopPath}`
+  return r.message || (r.packagePath ? `同步包已生成：${r.packagePath}` : '更新完成')
+}
+$('#package').onclick = async () => { try { const r = await api('/api/sync', {method:'POST'}); toast(syncMessage(r), r.ok) } catch (e) { toast(e.message) } }
 $('#sync').onclick = doSync
 $('#autoSync').onchange = async e => { try { await api('/api/settings', {method:'POST', body:JSON.stringify({autoSync:e.target.checked})}); toast(e.target.checked ? '已开启保存后自动同步' : '已关闭自动同步', true) } catch (err) { toast(err.message) } }
 $('#add').onclick = () => { selected = {n:Math.max(0,...state.catalog.courses.map(c=>c.n))+1,g:state.catalog.groups.length-1,title:'新课程',variant:'本地工作台版',version:'1.0.0',updatedAt:new Date().toISOString().slice(0,10),changeNote:'',publishStatus:'published',activeFrom:'',activeUntil:'',sec:60,length:'01:00',summary:'',task:'',topics:[],portrait:false}; renderList(); renderEditor() }

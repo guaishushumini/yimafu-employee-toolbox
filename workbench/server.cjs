@@ -2,6 +2,7 @@ const http = require('node:http')
 const https = require('node:https')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
+const os = require('node:os')
 const fsp = fs.promises
 const path = require('node:path')
 const { spawn } = require('node:child_process')
@@ -16,6 +17,8 @@ const PORT = Number(process.env.TRAINING_WORKBENCH_PORT || 8790)
 const REMOTE = process.env.TRAINING_WORKBENCH_SERVER || 'https://yg.payymf.com'
 const MAX_BODY = 80 * 1024 * 1024
 const SYNC_CHUNK = 5 * 1024 * 1024
+const DESKTOP_DIR = process.env.YMF_WORKBENCH_DESKTOP_DIR || path.join(os.homedir(), 'Desktop')
+const DESKTOP_PACKAGE = path.join(DESKTOP_DIR, '易码付工作台-培训更新包.zip')
 
 function json(res, status, value) {
   const body = JSON.stringify(value)
@@ -250,6 +253,16 @@ async function mapLimit(items, limit, worker) {
   return output
 }
 
+async function mirrorPackageToDesktop(packagePath) {
+  try {
+    await fsp.mkdir(DESKTOP_DIR, { recursive: true })
+    await fsp.copyFile(packagePath, DESKTOP_PACKAGE)
+    return { desktopPath: DESKTOP_PACKAGE, desktopError: '' }
+  } catch (error) {
+    return { desktopPath: '', desktopError: error.message || '无法复制到桌面' }
+  }
+}
+
 async function sync() {
   await fsp.mkdir(BUILD, { recursive: true })
   const packagePath = path.join(BUILD, 'training-update.zip')
@@ -264,8 +277,9 @@ async function sync() {
   fileNames.push('catalog.json')
   const pack = await run('python3', ['-c', `from zipfile import ZipFile, ZIP_DEFLATED\nfrom pathlib import Path\nroot=Path('.private/training')\nout=Path('.private/build/training-update.zip')\nfiles=${JSON.stringify(fileNames)}\nwith ZipFile(out,'w',ZIP_DEFLATED) as z:\n    for name in files:\n        z.write(root/name, arcname=name)\nprint(out)`])
   if (pack.code !== 0) return { ok: false, stage: 'package', message: pack.stderr || '同步包生成失败' }
+  const desktop = await mirrorPackageToDesktop(packagePath)
   const token = await syncToken()
-  if (!token) return { ok: false, stage: 'transport', packagePath, message: '本地缺少线上同步凭证，培训包已生成。' }
+  if (!token) return { ok: false, stage: 'transport', packagePath, ...desktop, message: desktop.desktopPath ? '本地缺少线上同步凭证，培训包已生成并下载到桌面。' : `本地缺少线上同步凭证，培训包已生成，但${desktop.desktopError}。` }
   try {
     const remote = await remoteStatus(token)
     const local = {}
@@ -274,9 +288,9 @@ async function sync() {
     const beforeCatalog = changed.filter(name => name !== 'catalog.json')
     await mapLimit(beforeCatalog, 4, name => uploadRemoteFile(name, token))
     if (changed.includes('catalog.json')) await uploadRemoteFile('catalog.json', token)
-    return { ok: true, packagePath, files: changed, remote: REMOTE }
+    return { ok: true, packagePath, ...desktop, files: changed, remote: REMOTE, message: desktop.desktopPath ? '服务器同步完成，培训更新包已下载到桌面。' : `服务器同步完成，但${desktop.desktopError}。` }
   } catch (error) {
-    return { ok: false, stage: 'transport', packagePath, message: error.message || '线上同步失败' }
+    return { ok: false, stage: 'transport', packagePath, ...desktop, message: desktop.desktopPath ? `${error.message || '线上同步失败'} 培训更新包已下载到桌面。` : `${error.message || '线上同步失败'} 培训包已生成，但${desktop.desktopError}。` }
   }
 }
 
