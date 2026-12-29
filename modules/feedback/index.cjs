@@ -40,7 +40,7 @@ function handle(state,user,op,b,ctx){
   }
   if(op==='create'){
     const audience=pick(b.audienceType,['all','boss','person']),category=pick(b.category,['吐槽','建议','表扬','求助'])
-    const content=field(b.content,1000); const mode=pick(b.authorMode,['real','anonymous'])
+    const content=field(b.content,1000); const mode=pick(b.authorMode||'anonymous',['real','anonymous'])
     let targetUserId=''
     if(audience==='person'){targetUserId=String(b.targetUserId||'');ensure(users.some(x=>x.id===targetUserId&&x.id!==user.id&&x.role!=='merchant'&&!x.disabled),'请选择有效的指定人')}
     if(audience==='boss')targetUserId=users.find(x=>x.role==='admin')?.id||''

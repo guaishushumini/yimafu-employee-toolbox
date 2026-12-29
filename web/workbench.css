@@ -427,18 +427,17 @@ body:not(:has(#app>.login)) aside .section-label>span:nth-child(2){flex:1}
 .ymf-hero-companion small{font-size:11px;color:#7c6870;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ymf-hero-companion-arrow{display:grid;place-items:center;margin-left:auto;color:#bc352e;flex:none}
 @media(max-width:680px){.ymf-intro{width:100%}.ymf-hero-companion{width:100%}.ymf-hero-companion small{white-space:normal}}
-/* 小悟空跟随页面滚动，保持在右侧视线区域，不再固定在页面底部。 */
+/* 小悟空保持在右下角，避免占用工作台横向空间。 */
 body:not(:has(#app>.login)) .xiaowukong-fab{
-  top:var(--xw-top,70vh)!important;
-  bottom:auto!important;
+  top:auto!important;
+  bottom:max(22px,env(safe-area-inset-bottom))!important;
   left:auto!important;
   right:max(22px,env(safe-area-inset-right))!important;
-  width:min(258px,calc(100vw - 44px));
+  width:auto;
   max-width:calc(100vw - 44px);
   box-sizing:border-box;
-  transform:translateY(-50%)!important;
-  transition:top .28s ease,transform .28s ease,box-shadow .18s ease;
-  will-change:top;
+  transform:none!important;
+  transition:transform .18s ease,box-shadow .18s ease;
 }
-body:not(:has(#app>.login)) .xiaowukong-fab:hover{transform:translateY(calc(-50% - 3px))!important}
-@media(max-width:720px){body:not(:has(#app>.login)) .xiaowukong-fab{right:14px!important;width:calc(100vw - 28px);max-width:calc(100vw - 28px);top:var(--xw-top,70vh)!important}}
+body:not(:has(#app>.login)) .xiaowukong-fab:hover{transform:translateY(-3px)!important}
+@media(max-width:720px){body:not(:has(#app>.login)) .xiaowukong-fab{right:14px!important;bottom:18px!important;width:auto;max-width:calc(100vw - 28px);top:auto!important}}

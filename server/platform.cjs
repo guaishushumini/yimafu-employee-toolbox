@@ -60,7 +60,7 @@ function dispatch(state,user,route,b,context){
   const live=(g.modules?state.modules:[]).filter(m=>m.live&&m.active).map(m=>({...m.live,active:true,id:m.id,owner:m.owner,version:m.version}))
   const hrOn=!!g.hr&&!state.disabled.includes('hr')
   const catalogFor=()=>{
-    const visible=built.filter(m=>m.active&&(m.id!=='feedback'||user.staffId||g.hr>0||['admin','manager','hr'].includes(user.role))&&(m.id!=='training'||(!demo&&user.role!=='agent'))&&
+    const visible=built.filter(m=>m.active&&(m.id!=='feedback'||user.staffId||g.hr>0||['admin','manager','hr'].includes(user.role))&&(m.id!=='training'||user.role!=='agent')&&
       (user.role==='merchant'?m.id===user.business&&g[m.id]>0:(g[m.id]??!user.agencyId)))
     const training=visible.filter(m=>m.id==='training')
     return [...visible.filter(m=>m.id!=='training'),...live,...training]

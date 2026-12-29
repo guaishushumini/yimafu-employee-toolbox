@@ -10,11 +10,12 @@
 /* 小悟空原版暖色视觉覆盖 */
 .mobile-wukong-fab{background:linear-gradient(135deg,#fff9ef,#fff);border-color:#f5d9c5;color:#20283b;box-shadow:0 10px 24px rgba(126,44,30,.18)}.mobile-wukong-fab img{width:44px;height:47px;padding:0;border-radius:0;background:transparent;object-fit:contain}.mobile-wukong-fab b{color:#20283b}.mobile-wukong-fab small{color:#7c6870}.mobile-wukong-panel{background:linear-gradient(160deg,#fffaf4,#fff);border-color:#f5d9c5}.mobile-wukong-avatar{width:50px;height:50px;padding:0;border-radius:0;background:transparent}.mobile-wukong-avatar img{object-fit:contain}.mobile-wukong-head b{color:#20283b}.mobile-wukong-head small{color:#7c6870}.mobile-wukong-head button{background:#fff0e8;color:#bc352e}.mobile-wukong-greeting{background:linear-gradient(135deg,#fff2e7,#fffaf4);color:#20283b;border-color:#f8dfd0}.mobile-wukong-greeting small{color:#7c6870}.mobile-wukong-card{border-color:#f5dfd1;background:#fffdfa}.mobile-wukong-card.boost{background:#fff4e6;border-color:#f5cfb0}.mobile-wukong-label{color:#bc352e}.mobile-wukong-label button{border-color:#f3d0c6;background:#fffaf4;color:#bc352e}.mobile-wukong-card p{color:#20283b}.mobile-wukong-chat{background:#fffafa;border-color:#f2deda}.mobile-wukong-line.mine{background:#20283b;color:#fff}.mobile-wukong-input-row button{background:#d9272e}
 .mobile-wukong-bubble{position:absolute;right:8px;bottom:58px;max-width:210px;padding:7px 10px;border:1px solid #f2d7c6;border-radius:14px 14px 3px 14px;background:#fffaf2;color:#bc352e;font-size:10px;line-height:1.45;box-shadow:0 5px 14px rgba(142,68,35,.14);animation:xwBubbleFloat 3.6s ease-in-out infinite}.mobile-wukong-hero{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:126px;overflow:hidden;margin-top:9px;border:1px solid #f5e0d4;border-radius:15px;background:linear-gradient(180deg,#fffaf3,#fff)}.mobile-wukong-hero img{position:relative;z-index:1;width:100px;height:100px;object-fit:contain;filter:drop-shadow(0 6px 6px rgba(150,64,35,.16))}.mobile-wukong-hero>span{position:absolute;top:12px;width:98px;height:98px;border:2px solid #f4c2a7;border-radius:50%;box-shadow:0 0 0 6px #fff0e433;animation:xwOrbit 8s linear infinite}.mobile-wukong-hero b{position:absolute;bottom:6px;z-index:2;color:#20283b;font-size:11px}.mobile-wukong-hero small{position:absolute;bottom:-7px;color:#7c6870;font-size:8px}.mobile-wukong-prompts{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}.mobile-wukong-prompts button{padding:4px 7px;border:1px solid #f3d0c6;border-radius:999px;background:#fffaf4;color:#bc352e;font-size:9px}
-/* 移动网页端的小悟空随页面滚动上下移动，避开底部导航。 */
+/* 移动网页端的小悟空固定在右下角，避开底部导航。 */
 body:not(:has(#app>.login)) .mobile-wukong-fab{
-  top:var(--xw-top,70vh)!important;
-  bottom:auto!important;
-  transform:translate3d(var(--xw-drift,0px),-50%,0)!important;
-  transition:top .28s ease,transform .28s ease;
-  will-change:top,transform;
+  top:auto!important;
+  bottom:calc(73px + env(safe-area-inset-bottom))!important;
+  right:max(15px,env(safe-area-inset-right))!important;
+  width:auto!important;
+  max-width:calc(100vw - 30px);
+  transform:translateZ(0)!important;
 }

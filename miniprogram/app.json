@@ -43,7 +43,8 @@
       "root": "modules/feedback",
       "name": "feedback",
       "pages": [
-        "index/index"
+        "index/index",
+        "publish/index"
       ]
     },
     {

@@ -1,4 +1,4 @@
-import {app,api,actions,esc,primary,btn,empty,formDialog,field,input,area,select,toast,notice,dialog,closeAll,confirmAction} from './ui.js'
+import {app,api,actions,esc,primary,btn,empty,formDialog,field,input,area,select,toast,notice,dialog,closeAll,confirmAction,pageHead,submitters} from './ui.js'
 
 const canManage=()=>['admin','manager','hr'].includes(app.home.user.role)
 const canDelete=x=>canManage()&&(app.home.user.role==='admin'||x.authorId===app.home.user.id)
@@ -15,6 +15,7 @@ export async function loadFeedback(){
   app.feedback=await api('feedback/list',{status:filter==='全部'?'':filter})
   if(fbView==='messages')app.feedbackMessages=await api('feedback/messages')
 }
+export async function loadFeedbackPublish(){app.feedbackPeople=await api('feedback/people')}
 function rewardCard(x){
   if(!x.reward)return ''
   const pending=x.reward.status==='待领取'
@@ -30,7 +31,7 @@ function messages(){
 }
 function feed(){
   const rows=app.feedback||[]
-  return `<section class="fb-content">${viewNav()}<section class="fb-hero"><div><h2>说点真实想法</h2><p>实名或匿名都可以，反馈会被记录并跟进。</p></div><div class="fb-hero-art">💬</div></section><div class="fb-toolbar"><div class="fb-tabs">${filters.map(x=>btn('feedbackFilter',x,'','btn '+(filter===x?'active':''),x)).join('')}</div><div class="fb-toolbar-right"><span>${rows.length} 条反馈</span>${primary('feedbackCreate','发布反馈','Plus')}</div></div><div class="fb-grid">${rows.map(row).join('')||empty('暂时还没有反馈')}</div></section>`
+  return `<section class="fb-content">${viewNav()}<section class="fb-hero"><div><h2>说点真实想法</h2><p>实名或匿名都可以，反馈会被记录并跟进。</p></div><div class="fb-hero-art">💬</div></section><div class="fb-toolbar"><div class="fb-tabs">${filters.map(x=>btn('feedbackFilter',x,'','btn '+(filter===x?'active':''),x)).join('')}</div><div class="fb-toolbar-right"><span>${rows.length} 条反馈</span>${btn('nav','发布反馈','Plus','btn primary','feedbackPublish')}</div></div><div class="fb-grid">${rows.map(row).join('')||empty('暂时还没有反馈')}</div></section>`
 }
 function admin(){
   return `<section class="fb-content">${viewNav()}<section class="fb-hero"><div><h2>管理处理</h2><p>管理员可以查看匿名身份并推进处理状态。</p></div><div class="fb-hero-art">✓</div></section><div class="fb-grid">${(app.feedback||[]).map(x=>row(x,true)).join('')||empty('暂时还没有反馈')}</div></section>`
@@ -43,18 +44,29 @@ actions.feedbackView=async id=>{fbView=id||'feed';await actions.refresh()}
 actions.feedbackFilter=async id=>{filter=id;await actions.refresh()}
 actions.feedbackExit=()=>actions.nav('work')
 actions.feedbackRead=async id=>{await api('feedback/read',{id});await actions.refresh();toast('已标为已读')}
+actions.feedbackCreate=async()=>{
+  if(app.phone){await loadFeedbackPublish();app.view='feedbackPublish';await actions.refresh();return}
+  await actions.nav('feedbackPublish')
+}
 actions.feedbackDelete=id=>{
   const item=(app.feedback||[]).find(x=>x.id===id)
   if(!item)return
   confirmAction('删除反馈','删除后这条反馈、评论和支持记录都会从工作台隐藏，确认继续吗？','确认删除',async()=>{await api('feedback/delete',{id});closeAll();await actions.refresh();toast('反馈已删除')})
 }
-actions.feedbackCreate=async()=>{
-  const people=await api('feedback/people')
-  const d=formDialog('发布反馈',field('发布对象',select('audienceType',[['all','对全员说'],['boss','对老板说'],['person','对指定人说']],'all'))+field('指定人',select('targetUserId',[['','请选择指定人'],...people.map(x=>[x.id,x.name])],''),'target-person')+field('分类',select('category',[['吐槽','吐槽'],['建议','建议'],['表扬','表扬'],['求助','求助']],'吐槽'))+field('身份',select('authorMode',[['real','实名'],['anonymous','匿名']],'real'))+field('内容',area('content','请写下具体反馈，最多 1000 字','',1000)),'提交反馈',async b=>{await api('feedback/create',b);closeAll();await actions.refresh();toast('反馈已发布')})
-  const audienceEl=d.querySelector('[name=audienceType]'),person=d.querySelector('.target-person')
-  const toggle=()=>{const on=audienceEl.value==='person';person.hidden=!on;d.querySelector('[name=targetUserId]').required=on}
-  audienceEl.addEventListener('change',toggle);toggle()
+export function feedbackPublishPage({mobile=false}={}){
+  const people=app.feedbackPeople||[]
+  const back=mobile?btn('mobile','返回吐槽大会','ArrowLeft','btn','feedback'):btn('nav','返回吐槽大会','ArrowLeft','btn','feedback')
+  const cancel=mobile?btn('mobile','取消','ArrowLeft','btn','feedback'):'<button type="button" class="btn" data-act="nav" data-id="feedback">取消</button>'
+  return `<section class="fb-content fb-publish-page">${pageHead('发布反馈','填写完成后提交，默认使用匿名身份。你也可以在身份处改为实名。',back)}<form class="box fb-publish-form" data-form="feedbackPublish">${field('发布对象',select('audienceType',[['all','对全员说'],['boss','对老板说'],['person','对指定人说']],'all','data-feedback-audience'))}${field('指定人',select('targetUserId',[['','请选择指定人'],...people.map(x=>[x.id,x.name])],''),'target-person')}${field('分类',select('category',[['吐槽','吐槽'],['建议','建议'],['表扬','表扬'],['求助','求助']],'吐槽'))}${field('身份',select('authorMode',[['anonymous','匿名'],['real','实名']],'anonymous'))}${field('内容',area('content','请写下具体反馈，最多 1000 字','',1000))}<div class="actions">${cancel}<button type="submit" class="btn primary">发布反馈</button></div></form></section>`
 }
+submitters.feedbackPublish=async b=>{await api('feedback/create',{...b,authorMode:b.authorMode||'anonymous'});toast('反馈已发布');if(app.phone){app.view='feedback';await actions.refresh()}else await actions.nav('feedback')}
+document.addEventListener('change',e=>{
+  const audienceEl=e.target.closest('[data-feedback-audience]')
+  if(!audienceEl)return
+  const form=audienceEl.closest('[data-form]')||audienceEl.closest('.mobile')||document
+  const target=form.querySelector('.target-person'),selectEl=target?.querySelector('[name=targetUserId]')
+  if(target){target.hidden=audienceEl.value!=='person';if(selectEl)selectEl.required=audienceEl.value==='person'}
+})
 function rewardBlock(x){
   if(!x.reward)return ''
   const pending=x.reward.status==='待领取'

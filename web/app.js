@@ -6,7 +6,7 @@ import {loadVerify,verifyPage} from './verify.js'
 import {accessPage} from './access.js'
 import {loadBattle,battle,bindBattle,leaveBattle} from './battle.js'
 import {loadTraining,training,bindTraining} from './training.js'
-import {loadFeedback,feedback} from './feedback.js'
+import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage} from './feedback.js'
 import {loadWechat,wechatPage} from './wechat.js'
 import {loadNotifications,notificationsPage} from './notifications.js'
 import {loadAnnouncements,announcementsPage,announcementGate} from './announcements.js'
@@ -27,9 +27,9 @@ const quick=[['downloads','下载中心','Download']]
 const isBattle=k=>k==='battle'||k==='campaigns'
 const admin=[['members','账号权限','UsersRound'],['merchants','商户管理','House'],['agencies','代理商管理','Landmark'],['wechat','微信小程序上架','Smartphone'],['appDisplay','应用显示','PanelsTopLeft'],['logs','操作日志','History'],['demoTool','演示工具','UsersRound'],['xiaowukongConfig','小悟空配置','Sparkles']]
 const sectionIcons={services:'WalletCards',business:'Activity',hr:'BriefcaseBusiness',system:'ShieldCheck'}
-const current=()=>[...main,...services,...business,...nav,...admin,pcTraining,campaigns,...quick].find(x=>x[0]===app.page)
+const current=()=>[...main,...services,...business,...nav,...admin,pcTraining,campaigns,...quick,['feedbackPublish','发布反馈','MessageSquare']].find(x=>x[0]===app.page)
 const isHr=()=>nav.some(x=>x[0]===app.page)
-const permitted=k=>k==='feedback'?app.home.user.role!=='merchant'&&app.home.catalog.some(m=>m.id==='feedback'):services.some(([id])=>id===k)?app.home.catalog.some(m=>m.id===k):isBattle(k)?app.home.grants.battle>0:k!=='training'||app.home.grants.training>0
+const permitted=k=>['feedback','feedbackPublish'].includes(k)?app.home.user.role!=='merchant'&&app.home.catalog.some(m=>m.id==='feedback'):services.some(([id])=>id===k)?app.home.catalog.some(m=>m.id===k):isBattle(k)?app.home.grants.battle>0:k!=='training'||app.home.grants.training>0
 function sections(){
   const {canHR}=app.home
   return [
@@ -106,7 +106,7 @@ function render(){
   if(app.home.user.role==='merchant')return merchantHome()
   if(app.phone){mobile();mountFloatingWukong();return}
   if(isBattle(app.page)){ $('#app').innerHTML=battle();bindBattle();return }
-  const fn=({work,modules,notifications:notificationsPage,announcements:announcementsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback,album:albumPage,downloads:downloadCenterPage})[app.page]||pageList
+  const fn=({work,modules,notifications:notificationsPage,announcements:announcementsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback,feedbackPublish:feedbackPublishPage,album:albumPage,downloads:downloadCenterPage})[app.page]||pageList
   $('#app').innerHTML=sidebar()+'<div class="shell">'+top()+'<main>'+fn()+'</main></div>'
   mountFloatingWukong()
   if(app.page==='training')bindTraining()
@@ -144,6 +144,7 @@ actions.refresh=async()=>{
   }
   if(isBattle(app.page)){await loadBattle();if(v===version)render();return}
   if(app.page==='feedback'){await loadFeedback();if(v===version)render();return}
+  if(app.page==='feedbackPublish'){await loadFeedbackPublish();if(v===version)render();return}
   if((app.phone?app.view:app.page)==='album')await loadAlbum()
   if(app.page==='wechat'){await loadWechat();if(v===version)render();return}
   if(app.page==='notifications'){await loadNotifications();if(v===version)render();return}
@@ -308,7 +309,7 @@ actions.preview=id=>{
   $('.dtop button',d).addEventListener('click',()=>actions.refresh().catch(fail))
 }
 const taskRow=t=>`<button class="mrow" data-act="myTask" data-id="${t.id}">${tile('FileCheck2','blue')}<span><b>${t.autoCheck?'全量核验':'个人征信自查'}</b><small>截止 ${t.expiry}</small></span>${badge(t.state)}${icon('ChevronRight',15)}</button>`
-const pages={launch:'支付宝小程序上架',verify:'易码付核验通',feedback:'吐槽大会',album:'王牌军相册',home:'易码付百宝箱',hr:'人事百宝箱',create:'创作中心',me:'我的',desk:'风险排查',guide:'自查指引'}
+const pages={launch:'支付宝小程序上架',verify:'易码付核验通',feedback:'吐槽大会',feedbackPublish:'发布反馈',album:'王牌军相册',home:'易码付百宝箱',hr:'人事百宝箱',create:'创作中心',me:'我的',desk:'风险排查',guide:'自查指引'}
 function miniIcon(id){return ({feedback:'MessageSquare',hr:'ShieldCheck',launch:'Boxes',verify:'ScanSearch',training:'BookOpen'}[id]||'LayoutGrid')}
 function miniLogo(id){return ({feedback:'feedback',hr:'hr',launch:'launch',wechat:'wechat',verify:'verify',training:'training'}[id]||'custom')}
 function mobileCatalog(){
@@ -350,6 +351,7 @@ function mobile(){
   if(p==='launch')body=launchPage()
   if(p==='verify')body=verifyPage()
   if(p==='feedback')body=feedback()
+  if(p==='feedbackPublish')body=feedbackPublishPage({mobile:true})
   if(p==='album')body=albumPage()
   if(p==='hr')body=`<div class="mhero"><img class="art" src="/assets/shield.svg" alt=""><h1>人事百宝箱</h1><p>员工自查与进度跟踪</p></div>
     <section class="box mini-insurance"><div class="row"><span class="mini-insurance-icon">${tile('HeartHandshake','teal',22)}</span><span class="grow"><b>我的商业险</b><small>我的保障</small></span><span class="mini-insurance-status">在保</span></div><div class="mini-insurance-grid"><div><small>保障类型</small><b>员工</b></div><div><small>投保日期</small><b>2025-12-01</b></div><div><small>保障状态</small><b class="ok">保障中</b></div></div></section>
@@ -364,7 +366,8 @@ function mobile(){
     body=`${title('我的任务')}<div class="box">${tasks.map(taskRow).join('')||empty('暂无任务')}</div>${presence}<div class="box item">${kv({'姓名':user.name,'登录编号':user.username,'手机号':maskPhone(user.phone),'工号':user.no,'角色':roleName[user.role]})}${switches()}${!app.home.demo?btn('password','账号密码','LockKeyhole')+btn('logout','退出登录','LogOut'):''}${btn('refresh','刷新数据','RefreshCw')}</div>`
   }
   const back=!['home','create','me'].includes(p)
-  $('#app').innerHTML=`<div class="mobile"><div class="mtop">${back?btn('mobile','','ChevronLeft','ico',p==='desk'||p==='guide'?'hr':'home'):''}${pages[p]}<span>•••　◉</span></div>
+  const backPage=p==='feedbackPublish'?'feedback':p==='desk'||p==='guide'?'hr':'home'
+  $('#app').innerHTML=`<div class="mobile"><div class="mtop">${back?btn('mobile','','ChevronLeft','ico',backPage):''}${pages[p]||'发布反馈'}<span>•••　◉</span></div>
     <div class="mbody">${body}</div><div class="mtabs">${[['home','首页','House'],['create','创作','LayoutGrid'],['me','我的','UserRound']].filter(([k])=>k!=='create'||app.home.grants.modules).map(([id,name,ic])=>btn('mobile',name,ic,'mtab '+(id===p?'on':''),id)).join('')}</div>${p==='home'?mobileWukong():''}</div>`
 }
 actions.xiaowukong=()=>{
