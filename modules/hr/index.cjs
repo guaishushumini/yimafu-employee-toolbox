@@ -11,10 +11,12 @@ const options={
   creditResults:['仅核对报告身份和日期','约定范围内未见相关记录','约定范围内见相关记录'],
   kinds
 }
+const taskChannels=[...options.channels,'个人征信']
+const taskChannel=t=>t.channel||'个人征信'
 const status=r=>r.invalid?'需重新核验':screen.waiting(r.batch)?'查询中':r.review?.outcome||(r.batch?[r.batch.notice,r.batch.vendor].some(a=>['empty','list','data'].includes(a.status))||r.hits.length||r.manual.length?'待复核':'待补充资料':r.hits.length||r.manual.length?'待复核':r.scope?'未匹配':'待补充资料')
 const taskState=t=>['已复核','已撤回','已取消'].includes(t.state)?t.state:t.expiry<day()?'授权已到期':t.state
 const closed=t=>['已复核','已撤回','已取消','授权已到期'].includes(taskState(t))
-const employeeTask=t=>({id:t.id,scope:t.scope,purpose:t.purpose,start:t.start,expiry:t.expiry,state:taskState(t),time:t.time,by:t.by,version:t.version,feedback:t.feedback,reply:t.reply,recordId:t.recordId,autoCheck:!!t.autoCheck,autoArchive:t.autoArchive,attachments:(t.attachments||[]).map(({file,...x})=>({...x,attached:!!file})),closed:closed(t)})
+const employeeTask=t=>({id:t.id,channel:taskChannel(t),scope:t.scope,purpose:t.purpose,start:t.start,expiry:t.expiry,state:taskState(t),time:t.time,by:t.by,version:t.version,feedback:t.feedback,reply:t.reply,recordId:t.recordId,autoCheck:!!t.autoCheck,autoArchive:t.autoArchive,attachments:(t.attachments||[]).map(({file,...x})=>({...x,attached:!!file})),closed:closed(t)})
 const mine=(hr,user)=>hr.tasks.filter(t=>user.staffId && t.staffId===user.staffId).map(employeeTask)
 const authorized=user=>['admin','hr'].includes(user.role)||user.role==='manager'&&user.grants?.hr===2
 function dashboard(hr) {
@@ -66,6 +68,7 @@ function handle(hr,user,op,b,log,ctx={}) {
     current(t,b)
     if(b.state==='本人已办理') {
       ensure(['待本人办理','待补充材料'].includes(t.state),'任务状态已改变')
+      ensure((t.attachments||[]).some(x=>x.channel===taskChannel(t)&&x.file),'请先上传'+taskChannel(t)+'材料')
       consent(b)
     }
     t.state=pick(b.state,['本人已办理','异议处理中','已撤回'])
@@ -78,7 +81,8 @@ function handle(hr,user,op,b,log,ctx={}) {
     const t=find(hr.tasks,b.id)
     allow(t.staffId===user.staffId||authorized(user))
     ensure(!closed(t),'任务已结束，无法上传材料')
-    const channel=pick(b.channel,[...options.channels,'个人征信'])
+    const channel=pick(b.channel,taskChannels)
+    ensure(channel===taskChannel(t),'请上传当前任务对应的材料')
     const file=attach(b.file)
     const note=field(b.note,180,true)
     const item={id:uid(),channel,note,date:day(),time,by,file}
@@ -163,10 +167,11 @@ function handle(hr,user,op,b,log,ctx={}) {
     consent(b)
     const s=find(hr.staff,b.staffId)
     if(b.recordId)ensure(find(hr.records,b.recordId).staffId===s.id,'请选择对应员工')
-    ensure(!hr.tasks.some(t=>t.staffId===s.id&&!closed(t)),'此员工已有进行中的任务')
     const start=validDate(b.start),expiry=validDate(b.expiry,true)
     ensure(expiry>=day(),'授权已过期')
     const scope=pick(b.scope,[...options.scopes,'全部可查项'])
+    const channel=pick(b.channel,taskChannels)
+    ensure(!hr.tasks.some(t=>t.staffId===s.id&&!closed(t)&&taskChannel(t)===channel),'此员工已有进行中的'+channel+'任务')
     let recordId=b.recordId||''
     let autoArchive=''
     if(scope==='全部可查项'){
@@ -177,7 +182,7 @@ function handle(hr,user,op,b,log,ctx={}) {
       autoArchive=record.autoArchive
       log('全量核验并回传员工档案',record.id)
     }
-    const t={id:uid(),staffId:s.id,recordId,scope,purpose:field(b.purpose),proof:field(b.proof,60),start,expiry,state:'待本人办理',time,by,version:1,autoCheck:scope==='全部可查项',autoArchive}
+    const t={id:uid(),staffId:s.id,recordId,channel,scope,purpose:field(b.purpose),proof:field(b.proof,60),start,expiry,state:'待本人办理',time,by,version:1,autoCheck:scope==='全部可查项',autoArchive}
     hr.tasks.unshift(t)
     log('发起征信自查',t.id)
     return {id:t.id}
@@ -189,6 +194,7 @@ function handle(hr,user,op,b,log,ctx={}) {
     const next=pick(b.state,['待补充材料','已出示待复核','已复核','已取消'])
     t.reply=field(b.reply,180,!['待补充材料','已取消'].includes(next)&&t.state!=='异议处理中')
     if(['已出示待复核','已复核'].includes(next)){
+      ensure((t.attachments||[]).some(x=>x.channel===taskChannel(t)&&x.file),'请先确认员工已上传'+taskChannel(t)+'材料')
       consent(b)
       if(next==='已复核')ensure(t.state==='已出示待复核','请先核对本人出示的材料')
       ensure(t.state!=='异议处理中','请先回复异议并重新确认范围')

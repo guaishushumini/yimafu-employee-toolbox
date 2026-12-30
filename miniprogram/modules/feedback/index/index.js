@@ -1,9 +1,9 @@
 const {page,api,tip}=require('../../../api')
 page({
-  data:{rows:[],people:[],tab:'all',form:false,busy:false,claiming:false,password:'',commentMode:'real',audience:'all',category:'吐槽',authorMode:'anonymous',targetName:'',targetUserId:'',content:'',detail:null},
-  async refresh(){const [rows,people]=await Promise.all([api('feedback/list',{status:this.data.tab==='all'?'':this.data.tab}),api('feedback/people')]);this.setData({rows,people});if(this.query&&this.query.id){const detail=await api('feedback/detail',{id:this.query.id});this.setData({detail,form:false})}},
+  data:{rows:[],people:[],tab:'all',sort:'latest',categoryFilter:'all',form:false,busy:false,claiming:false,password:'',commentMode:'real',audience:'all',category:'吐槽',authorMode:'anonymous',targetName:'',targetUserId:'',content:'',detail:null},
+  async refresh(){const [rows,people]=await Promise.all([api('feedback/list',{status:this.data.tab==='all'?'':this.data.tab,category:this.data.categoryFilter==='all'?'':this.data.categoryFilter,sort:this.data.sort}),api('feedback/people')]);this.setData({rows,people});if(this.query&&this.query.id){const detail=await api('feedback/detail',{id:this.query.id});this.setData({detail,form:false})}},
   showForm(){wx.navigateTo({url:'/modules/feedback/publish/index'})}, hideForm(){this.setData({form:false})},
-  choose(e){const k=e.currentTarget.dataset.k,v=e.currentTarget.dataset.v;this.setData({[k]:v})},
+  choose(e){const k=e.currentTarget.dataset.k,v=e.currentTarget.dataset.v;this.setData({[k]:v},()=>{if(k==='tab'||k==='sort'||k==='categoryFilter')this.refresh()})},
   input(e){this.setData({[e.currentTarget.dataset.k]:e.detail.value})},
   person(e){const p=this.data.people[Number(e.detail.value)];if(p)this.setData({targetUserId:p.id,targetName:p.name})},
   async submit(e){

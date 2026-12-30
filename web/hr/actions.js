@@ -152,8 +152,9 @@ actions.startTask=token=>{
   const options=app.h.staff.filter(s=>!recordId||s.id===id).map(s=>[s.id,s.name+' · '+s.no+' · '+s.dept])
   if(!options.length)return actions.newStaff()
   const full=mode==='full'
-  formDialog(full?'全量核验并回传档案':'发起征信自查',notice(full?'系统会自动比对核验资料库中的全部可查项，并把初筛结果回传员工档案。官网渠道仍需授权后核实。':'任务将出现在该工号绑定的员工端。仅登记授权范围，不收取征信报告。')+
+  formDialog(full?'全量核验并回传档案':'发起单项核验任务',notice(full?'系统会自动比对核验资料库中的全部可查项，并把初筛结果回传员工档案。员工仍需上传所选渠道材料。':'每次只建立一个渠道任务，任务会出现在该工号绑定的员工端。员工必须上传该渠道材料后才能提交。')+
     field('关联员工',select('staffId',[['','请选择员工'],...options],id,'required'))+
+    field('核验渠道',select('channel',channels.map(x=>[x[0],x[0]]),'个人征信','required'))+
     field('岗位及具体目的',input('purpose','填写岗位、核验原因及约定时段',100))+
     field('授权范围',select('scope',[['','请选择约定事项'],...(full?[['全部可查项','全部可查项 · 自动回传档案']]:[]),...o.scopes],full?'全部可查项':'','required'))+
     field('书面授权编号',input('proof','内部凭据编号，勿填证件号'))+
@@ -165,8 +166,9 @@ actions.startTask=token=>{
 actions.startFullTask=token=>actions.startTask((token||'')+'|full')
 actions.task=id=>{
   const t=get('tasks',id)
-  dialog('征信自查任务',`<div class="row profile">${person(t)}${badge(t.state)}</div>`+kv({'核对目的':t.purpose,'授权范围':t.scope,'书面凭据':t.proof,'有效期':t.start+' 至 '+t.expiry,'经办人':t.by,'更新于':t.time,'本人反馈':t.feedback,'人事回复':t.reply,'办理渠道':t.method,'出具日期':t.date,'核实情况':t.result,'档案回传':t.autoArchive})+
-    notice(t.autoCheck?'已自动完成资料库比对并回传员工档案。官网渠道结果仍需授权后核实。':'仅限授权范围内核对。请勿留存完整报告或无关的个人信息。'),
+  const channel=t.channel||'个人征信'
+  dialog(channel+'任务',`<div class="row profile">${person(t)}${badge(t.state)}</div>`+kv({'核验渠道':channel,'核对目的':t.purpose,'授权范围':t.scope,'书面凭据':t.proof,'有效期':t.start+' 至 '+t.expiry,'经办人':t.by,'更新于':t.time,'本人反馈':t.feedback,'人事回复':t.reply,'办理渠道':t.method,'出具日期':t.date,'核实情况':t.result,'档案回传':t.autoArchive})+
+    notice(t.autoCheck?'已自动完成资料库比对并回传员工档案。员工仍需上传本渠道材料后才能提交。':'每个核验渠道单独建立任务，员工必须上传本渠道材料后才能提交。请勿留存完整报告或无关的个人信息。'),
     btn('guide','自查指引','BookOpen')+(t.closed?btn('removeTask','清理记录','Trash2','link danger',id):primary('progress','更新进度','ClipboardCheck',id)))
 }
 actions.removeTask=id=>confirmAction('清理自查任务','将删除这条授权登记和办理记录。','确认清理',()=>latest('removeTask',{id},'已清理'))

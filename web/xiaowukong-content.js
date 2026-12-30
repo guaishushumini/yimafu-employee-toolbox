@@ -1,4 +1,4 @@
-// 小悟空情绪内容库。1008 条共鸣内容按周轮换，漂浮话术按 10 分钟轮换。
+// 小悟空情绪内容库。1008 条共鸣内容按周轮换，漂浮话术按 5 分钟轮换。
 const resonanceSeeds = [
   "你不是走得慢，只是背着别人看不见的重量",
   "很多时候真正需要被安慰的不是结果，而是那个已经尽力的你",
@@ -232,7 +232,7 @@ function weekIndex(date = new Date()) {
 }
 function dailyAt(date = new Date()) { const week = weekIndex(date); return resonance[(week * 31 + dayNumber(date)) % resonance.length] }
 function weeklyAt(date = new Date()) { const start = ((weekIndex(date) * 17) % resonance.length + resonance.length) % resonance.length; return Array.from({length: 7}, (_, index) => resonance[(start + index * 19) % resonance.length]) }
-function floatingAt(date = new Date()) { const slot = Math.floor(date.getTime() / 600000); return floating[((slot % floating.length) + floating.length) % floating.length] }
+function floatingAt(date = new Date()) { const slot = Math.floor(date.getTime() / 300000); return floating[((slot % floating.length) + floating.length) % floating.length] }
 function loveAt(date = new Date()) { return love[(weekIndex(date) + date.getDate()) % love.length] }
 function contentCount() { return resonance.length }
 

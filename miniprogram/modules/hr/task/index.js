@@ -5,7 +5,8 @@ page({
    if(!this.query.id){wx.setNavigationBarTitle({title:'自查指引'});return}
    const tasks=await api('hr/mine')
    const item=tasks.find(x=>x.id===this.query.id)
-   this.setData({item:item||null})
+   const channel=item?.channel||'个人征信',channelInfo=this.data.channels.find(x=>x.name===channel)||this.data.channels[4]
+   this.setData({item:item||null,channelInfo,hasRequiredAttachment:!!item?.attachments?.some(x=>x.channel===channel&&x.attached)})
    if(!item)throw Error('任务不存在或已清理')
  },
  input(e){this.setData({feedback:e.detail.value})},
@@ -16,7 +17,7 @@ page({
   if(!t||this.data.busy)return
   wx.chooseMessageFile({count:1,type:'file',extension:['pdf','png','jpg','jpeg'],success:res=>{
    const file=res.tempFiles[0];if(file.size>2*1024*1024)return tip('文件请控制在 2 MB 内')
-   this.setData({busy:true});wx.getFileSystemManager().readFile({filePath:file.path,encoding:'base64',success:async r=>{try{const ext=(file.name||'pdf').split('.').pop().toLowerCase(),mime=ext==='pdf'?'application/pdf':ext==='png'?'image/png':'image/jpeg';const item=await api('hr/taskAttachment',{id:t.id,channel,file:'data:'+mime+';base64,'+r.data});this.setData({item});tip('材料已上传并回传员工档案')}catch(err){tip(err)}finally{this.setData({busy:false})}},fail:()=>{this.setData({busy:false});tip('文件读取失败')}})
+   this.setData({busy:true});wx.getFileSystemManager().readFile({filePath:file.path,encoding:'base64',success:async r=>{try{const ext=(file.name||'pdf').split('.').pop().toLowerCase(),mime=ext==='pdf'?'application/pdf':ext==='png'?'image/png':'image/jpeg';const item=await api('hr/taskAttachment',{id:t.id,channel,file:'data:'+mime+';base64,'+r.data});this.setData({item,hasRequiredAttachment:true});tip('材料已上传并回传员工档案')}catch(err){tip(err)}finally{this.setData({busy:false})}},fail:()=>{this.setData({busy:false});tip('文件读取失败')}})
   }})
  },
  respond(e){

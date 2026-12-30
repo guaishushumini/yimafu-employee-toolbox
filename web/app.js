@@ -6,7 +6,7 @@ import {loadVerify,verifyPage} from './verify.js'
 import {accessPage} from './access.js'
 import {loadBattle,battle,bindBattle,leaveBattle} from './battle.js'
 import {loadTraining,training,bindTraining} from './training.js'
-import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage} from './feedback.js'
+import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage} from './feedback.js?v=2.1.27'
 import {loadWechat,wechatPage} from './wechat.js'
 import {loadNotifications,notificationsPage} from './notifications.js'
 import {loadAnnouncements,announcementsPage,announcementGate} from './announcements.js'
@@ -16,9 +16,9 @@ import {downloadCenterPage,mountDownloadQr} from './downloads.js?v=2.1.23'
 import {resonance,dailyAt,floatingAt,loveAt,contentCount,boost as wukongBoost,weekIndex} from './xiaowukong-content.js'
 const pcTraining=['training','培训中心','GraduationCap']
 import {$,app,actions,api,hr,btn,link,primary,icon,tile,badge,esc,canOpenSystem,roleName,dialog,closeAll,toast,fail,input,setSession,getSession,empty,formDialog,area,agree,notice,kv} from './ui.js'
-import {nav,riskPage,pageList,listRows,sources,pending,channels} from './hr/pages.js'
+import {nav,riskPage,pageList,listRows,sources,pending,channels} from './hr/pages.js?v=2.1.27'
 import {insurancePage} from './hr/insurance.js'
-import {steps} from './hr/actions.js'
+import {steps} from './hr/actions.js?v=2.1.27'
 import {work,modules,logs,logRows,moduleCards,manage,appVisibility,xiaowukongConfig} from './platform.js'
 const main=[['work','工作台','LayoutDashboard'],['modules','模块中心','Boxes'],['notifications','重要通知','Bell'],['announcements','公告中心','Megaphone']]
 const services=[['verify','易码付核验通','ScanFace'],['launch','支付宝小程序上架','Rocket']]
@@ -311,7 +311,7 @@ actions.preview=id=>{
   d.addEventListener('cancel',()=>actions.refresh().catch(fail))
   $('.dtop button',d).addEventListener('click',()=>actions.refresh().catch(fail))
 }
-const taskRow=t=>`<button class="mrow" data-act="myTask" data-id="${t.id}">${tile('FileCheck2','blue')}<span><b>${t.autoCheck?'全量核验':'个人征信自查'}</b><small>截止 ${t.expiry}</small></span>${badge(t.state)}${icon('ChevronRight',15)}</button>`
+const taskRow=t=>`<button class="mrow" data-act="myTask" data-id="${t.id}">${tile('FileCheck2','blue')}<span><b>${t.autoCheck?'全量核验 · ':''}${esc(t.channel||'个人征信')}任务</b><small>截止 ${t.expiry}</small></span>${badge(t.state)}${icon('ChevronRight',15)}</button>`
 const pages={launch:'支付宝小程序上架',verify:'易码付核验通',feedback:'吐槽大会',feedbackPublish:'发布反馈',album:'王牌军相册',duty:'易码付值日',home:'易码付百宝箱',hr:'人事百宝箱',create:'创作中心',me:'我的',desk:'风险排查',guide:'自查指引'}
 function miniIcon(id){return ({feedback:'MessageSquare',hr:'ShieldCheck',launch:'Boxes',verify:'ScanSearch',training:'BookOpen',duty:'CalendarCheck'}[id]||'LayoutGrid')}
 function miniLogo(id){return ({feedback:'feedback',hr:'hr',launch:'launch',wechat:'wechat',verify:'verify',training:'training',duty:'duty'}[id]||'custom')}
@@ -417,12 +417,13 @@ actions.mobile=async id=>{closeAll();app.view=id;await actions.refresh();scrollT
 actions.mobileMessage=async(id,el)=>{const row=(app.messages||[]).find(x=>(x.dutyId||x.feedbackId)===id);if(row)await api('feedback/read',{id:row.id});if(el?.dataset.kind==='duty'){const x=await api('duty/detail',{id}),e=x.entry;return dialog('值日安排',`<p>${esc(x.plan.title)} · ${esc(e.date)}</p><div class="kv"><span>事项</span><div>${esc(e.task)}</div><span>地点</span><div>${esc(e.location||'—')}</div><span>时间</span><div>${esc(e.time||'全天')}</div><span>状态</span><div>${badge(e.status,e.status==='已完成'?'teal':'orange')}</div></div>`,e.status==='已完成'?'':btn('dutyComplete','标记已完成','Check','btn primary',e.id))}return actions.mobile('feedback')}
 actions.myTask=id=>{
   const t=app.home.tasks.find(x=>x.id===id)
+  const channel=t.channel||'个人征信',channelInfo=channels.find(c=>c[0]===channel)||channels[4],hasUpload=(t.attachments||[]).some(x=>x.channel===channel&&x.attached)
   const files=(t.attachments||[]).map(x=>`<div class="mini-uploaded"><b>${esc(x.channel)}</b><small>${esc(x.date)} · 已回传员工档案</small></div>`).join('')
-  const slots=[...channels.slice(0,4),['个人征信','中国人民银行征信中心','','','https://www.pbccrc.org.cn/']].map(c=>`<label class="mini-upload-slot"><span>${esc(c[0])}</span><a href="${esc(c[4])}" target="_blank" rel="noreferrer noopener">先打开查询网址 ↗</a><input type="file" accept=".pdf,.png,.jpg,.jpeg" data-task-upload data-task-id="${esc(id)}" data-task-channel="${esc(c[0])}"><small>完成查询后上传 PDF / 图片</small></label>`).join('')
-  dialog('个人征信自查',badge(t.state)+kv({'目的':t.purpose,'查阅范围':t.scope,'授权期':t.start+' 至 '+t.expiry,'经办人':t.by,'本人反馈':t.feedback,'人事回复':t.reply})+`<h3 class="mini-upload-title">查询后逐项上传</h3><p class="mini-upload-hint">先打开对应官方查询网址，按页面流程完成查询，最后上传结果。每份材料都会自动回传员工档案，由人事逐项复核。</p><div class="mini-upload-grid">${slots}</div>${files?'<h3 class="mini-upload-title">已上传材料</h3>'+files:''}`+steps+
+  const slot=`<label class="mini-upload-slot"><span>${esc(channel)}（必传）</span><a href="${esc(channelInfo[4])}" target="_blank" rel="noreferrer noopener">先打开查询网址 ↗</a><input type="file" accept=".pdf,.png,.jpg,.jpeg" data-task-upload data-task-id="${esc(id)}" data-task-channel="${esc(channel)}"><small>完成查询后上传 PDF / 图片，未上传不能提交</small></label>`
+  dialog(channel+'任务',badge(t.state)+kv({'核验渠道':channel,'目的':t.purpose,'查阅范围':t.scope,'授权期':t.start+' 至 '+t.expiry,'经办人':t.by,'人事回复':t.reply})+`<h3 class="mini-upload-title">${channel}材料</h3><p class="mini-upload-hint">先打开对应官方查询网址，按页面流程完成查询，上传本渠道结果。每条任务必须上传材料后才能点击已办理。</p><div class="mini-upload-grid">${slot}</div>${files?'<h3 class="mini-upload-title">已上传材料</h3>'+files:''}${hasUpload?'':'<div class="notice orange">请先上传本渠道材料</div>'}`+steps+
     link('copy','复制官方渠道说明','https://www.pbccrc.org.cn/zxfw/gr/cx/20241029/6bb3ada5b92641779ee33e06c30f1e4c.html','Copy'),
     (!t.closed?link('respond','撤回',id+'|已撤回'):'')+((!t.closed||t.state==='已复核')&&t.state!=='异议处理中'?btn('respond','提出异议','','btn',id+'|异议处理中'):'')+
-    (['待本人办理','待补充材料'].includes(t.state)?primary('respond','已办理','Check',id+'|本人已办理'):''))
+    (hasUpload&&['待本人办理','待补充材料'].includes(t.state)?primary('respond','已办理','Check',id+'|本人已办理'):''))
 }
 let wukongSlot=-1
 let wukongMotionFrame=0
@@ -442,7 +443,7 @@ window.addEventListener('scroll',queueWukongMotion,{passive:true})
 window.addEventListener('resize',queueWukongMotion)
 updateWukongMotion()
 function syncWukongFloating(){
-  const slot=Math.floor(Date.now()/600000)
+  const slot=Math.floor(Date.now()/300000)
   if(slot===wukongSlot)return
   wukongSlot=slot
   const text=floatingAt(new Date())

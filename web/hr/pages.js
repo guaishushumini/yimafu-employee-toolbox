@@ -85,7 +85,7 @@ export function listRows(){
   const filter=(s)=>!app.filter||s===app.filter
   if(app.page==='staff')return paginate(staff.filter(r=>filter(r.dept)&&matches(r.name,r.no,r.dept)),['员工','部门','岗位','证件号','关联核验','操作'],s=>[person(s),esc(s.dept),esc(s.job),s.masked,app.h.records.filter(r=>r.staffId===s.id).length,(app.h.records.find(r=>r.staffId===s.id)?link('record','查看档案',app.h.records.find(r=>r.staffId===s.id).id):'')+link('choose','核验',s.id)+link('startTask','发起自查',s.id)])
   if(app.page==='library')return paginate(lib.filter(r=>filter(r.type)&&matches(r.name,r.source,r.ref)),['姓名','信息类型','来源','核实日期','证件号','操作'],r=>[esc(r.name),esc(r.type),esc(r.source),r.date,r.masked,link('sourceDetail','详情',r.id)])
-  if(app.page==='credit')return paginate(tasks.filter(r=>filter(r.state)&&matches(r.name,r.no,r.dept)),['员工','核对范围','授权截止','进度','经办人','操作'],t=>[person(t),esc(t.scope),t.expiry,badge(t.state),esc(t.by),link('task','查看任务',t.id)])
+  if(app.page==='credit')return paginate(tasks.filter(r=>filter(r.state)&&matches(r.name,r.no,r.dept)),['员工','核验渠道','核对范围','授权截止','进度','经办人','操作'],t=>[person(t),esc(t.channel||'个人征信'),esc(t.scope),t.expiry,badge(t.state),esc(t.by),link('task','查看任务',t.id)])
   return paginate(filteredRecords(),rowsTitle,r=>recordCells(r))
 }
 export function sources(){
