@@ -48,10 +48,12 @@ test('小悟空各端直接使用胸前红色易标识原图',()=>{
 test('手机端小悟空是右下角紧凑立体悬浮球',()=>{
   const web=fs.readFileSync('web/mobile.css','utf8')
   const mini=fs.readFileSync('miniprogram/pages/home/index.wxss','utf8')
+  const miniWxml=fs.readFileSync('miniprogram/pages/home/index.wxml','utf8')
   assert.match(web,/mobile-wukong-fab[\s\S]*width:52px!important;min-width:52px!important;height:52px!important/)
   assert.match(web,/mobile-wukong-fab>span:nth-child\(2\),\.xiaowukong-fab \.xiaowukong-fab-copy\{display:none!important/)
   assert.match(web,/mobile-wukong-fab \.mobile-wukong-bubble,\.xiaowukong-fab \.xiaowukong-fab-bubble\{display:block!important/)
   assert.match(mini,/\.wukong-fab\{top:auto!important;right:20rpx!important;bottom:calc\(112rpx/)
   assert.match(mini,/width:82rpx!important;min-width:82rpx!important;height:82rpx!important;min-height:0!important;margin:0!important/)
   assert.match(mini,/\.wukong-fab-bubble\{display:flex!important/)
+  assert.match(miniWxml,/<view wx:if="\{\{!wukongOpen\}\}" class="wukong-fab"[\s\S]*bindtap="openWukong"/)
 })
