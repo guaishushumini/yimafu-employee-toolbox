@@ -35,3 +35,12 @@ test('小悟空入口在网页端和小程序端固定在右下角',()=>{
   assert.match(miniCss,/\.wukong-fab\{position:fixed!important/)
   assert.match(miniCss,/z-index:1000/)
 })
+
+test('小悟空各端直接使用胸前红色易标识原图',()=>{
+  const web=fs.readFileSync('web/app.js','utf8')+fs.readFileSync('web/companion.html','utf8')
+  const mini=fs.readFileSync('miniprogram/pages/home/index.wxml','utf8')
+  assert.match(web,/Xiaowukong\.png/)
+  assert.match(mini,/Xiaowukong\.png/)
+  assert.doesNotMatch(web,/chest-badge|brand\.svg/)
+  assert.doesNotMatch(mini,/wukong-chest-badge|brand\.png/)
+})

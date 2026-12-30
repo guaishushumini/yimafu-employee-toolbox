@@ -18,9 +18,13 @@ function findPeople(people,query){
 function parseVoice(text,people){
   const value=String(text||'').trim(),norm=normalize(value)
   const found=people.filter(x=>normalize(x.name)&&norm.includes(normalize(x.name))||x.no&&norm.includes(normalize(x.no))).sort((a,b)=>normalize(b.name).length-normalize(a.name).length)
+  const target=found[0]
   const action=/来一下|过来|到我这里/.test(value)?'请到我这里来':/马上联系|联系我/.test(value)?'请马上联系我':/回个电话|打电话/.test(value)?'请回个电话':'请处理一项工作'
   const mode=/语音|播报|朗读/.test(value)?'voice':'strong'
-  return {target:found[0]||null,action,mode,content:value}
+  let content=value
+  if(target){content=content.replace(target.name,'');if(target.no)content=content.replace(target.no,'')}
+  content=content.replace(/请到我这里来|请马上联系我|请处理一项工作|请回个电话|来一下|过来|到我这里|马上联系|联系我|回个电话|打电话|语音|播报|朗读/g,'').replace(/[，,。.!！?？]/g,' ').replace(/\s+/g,' ').trim()
+  return {target:target||null,action,mode,content}
 }
 function dispose(d){
   if(d?.contains(document.querySelector('#toast')))document.body.append(document.querySelector('#toast'))
@@ -67,7 +71,7 @@ window.addEventListener('focus',poll)
 function renderTargetResults(d,people,query){
   const box=d.querySelector('#wk-target-results'),hidden=d.querySelector('[name="targetUserId"]'),input=d.querySelector('[name="targetQuery"]'),send=d.querySelector('.formfoot .primary')
   const rows=findPeople(people,query)
-  box.innerHTML=rows.map(x=>`<button type="button" class="wk-target-option" data-target-id="${esc(x.id)}"><b>${esc(x.name)}</b><small>${esc(x.no||roleName[x.role]||x.role)}</small></button>`).join('')||'<small class="wk-target-empty">没有匹配员工</small>'
+  box.innerHTML=rows.map(x=>`<button type="button" class="wk-target-option${hidden.value===x.id?' selected':''}" data-target-id="${esc(x.id)}" aria-pressed="${hidden.value===x.id}"><b>${esc(x.name)}</b><small>${esc(x.no||roleName[x.role]||x.role)}</small></button>`).join('')||'<small class="wk-target-empty">没有匹配员工</small>'
   box.querySelectorAll('[data-target-id]').forEach(button=>button.onclick=()=>{const x=people.find(p=>p.id===button.dataset.targetId);if(!x)return;hidden.value=x.id;input.value=`${x.name}${x.no?' · '+x.no:''}`;send.disabled=false;renderTargetResults(d,people,input.value)})
   if(!hidden.value){const exact=rows.filter(x=>normalize(x.name)===normalize(query)||normalize(x.no)===normalize(query));if(exact.length===1){hidden.value=exact[0].id;send.disabled=false}}
 }
@@ -79,7 +83,7 @@ function startVoiceCall(d,people){
   recognition.onresult=e=>{
     const text=e.results?.[0]?.[0]?.transcript?.trim()||'';const parsed=parseVoice(text,people);const query=d.querySelector('[name="targetQuery"]');const hidden=d.querySelector('[name="targetUserId"]');const action=d.querySelector('[name="action"]');const mode=d.querySelector('[name="mode"]');const content=d.querySelector('[name="content"]')
     query.value=text;hidden.value=parsed.target?.id||'';if(parsed.target)query.value=`${parsed.target.name}${parsed.target.no?' · '+parsed.target.no:''}`;if(parsed.target)action.value=parsed.action;mode.value=parsed.mode;content.value=parsed.content;renderTargetResults(d,people,query.value)
-    if(parsed.target)d.querySelector('form').requestSubmit();else toast('没有听清员工姓名，请从搜索结果点选')
+    if(parsed.target){d.querySelector('.formfoot .primary').disabled=false;d.querySelector('form').requestSubmit()}else toast('没有听清员工姓名，请从搜索结果点选')
   }
   recognition.onerror=()=>toast('没有听清，请再说一次员工姓名和事项')
   recognition.onend=()=>{button.disabled=false;button.textContent='语音呼叫'}
@@ -98,7 +102,7 @@ actions.xiaowukongCall=async()=>{
       if(active!==token||getSession()!==token)throw Error('账号已切换，请重新打开呼叫面板')
       const call=await api('wukong/call',b);if(active!==token)return;dispose(d);toast('已发送给'+call.targetName+'，等待对方确认')
     },btn('wkHistory','呼叫记录','','link'),'wk-card wk-compose')
-    const input=d.querySelector('[name="targetQuery"]');const send=d.querySelector('.formfoot .primary');input.addEventListener('input',()=>{d.querySelector('[name="targetUserId"]').value='';send.disabled=true;renderTargetResults(d,people,input.value)});d.querySelector('#wk-voice-call').onclick=()=>startVoiceCall(d,people);renderTargetResults(d,people,'')
+    const input=d.querySelector('[name="targetQuery"]');const send=d.querySelector('.formfoot .primary');send.disabled=true;input.addEventListener('input',()=>{d.querySelector('[name="targetUserId"]').value='';send.disabled=true;renderTargetResults(d,people,input.value)});d.querySelector('#wk-voice-call').onclick=()=>startVoiceCall(d,people);renderTargetResults(d,people,'')
     if(!people.length){d.querySelector('.error').textContent='暂无可呼叫的员工';send.disabled=true}
   }finally{opening=false}
 }
