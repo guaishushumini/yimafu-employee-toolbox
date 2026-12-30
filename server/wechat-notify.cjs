@@ -7,13 +7,23 @@ const templateKey={
   feedback_status:'status',
   feedback_report:'feedback'
 }
+// The current public WeChat mini-program template is used as the safe default
+// when the production config has AppID/AppSecret but no template mapping yet.
+// A deployment-specific mapping in config.wechat.templates still takes
+// precedence, so the template can be replaced without changing source code.
+const defaultTemplateId='s8p0mP-GYTAv_GB3_t2tAZ-CdiSF3ihryIR62zrYkEs'
+const defaultTemplates={
+  feedback:{id:defaultTemplateId,fields:{thing1:'title',thing2:'summary',time3:'createdAt'}},
+  status:{id:defaultTemplateId,fields:{thing1:'title',thing2:'summary',time3:'createdAt'}},
+  reward:{id:defaultTemplateId,fields:{thing1:'title',thing2:'summary',time3:'createdAt'}}
+}
 const now=()=>new Date().toISOString()
 
 function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
   const raw=config.wechat||{}
   const appid=raw.appid||config.appid||''
   const secret=raw.secret||config.secret||''
-  const templates=raw.templates||config.subscribeTemplates||{}
+  const templates={...defaultTemplates,...(raw.templates||config.subscribeTemplates||{})}
   const stateName=raw.miniprogramState||'formal'
   let accessToken='',accessExpiry=0,running=false
   const templateInfo=key=>{
