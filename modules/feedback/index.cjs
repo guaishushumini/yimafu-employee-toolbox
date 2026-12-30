@@ -4,6 +4,7 @@ const {stamp}=require('../hr/matching.cjs')
 
 function seed(){return {items:[],comments:[],reactions:[],reports:[],messages:[],deliveries:[]}}
 const manager=u=>['admin','manager','hr'].includes(u.role)
+const canRevealAnonymous=u=>u?.role==='admin'
 function notify(state,userIds,type,title,summary,feedbackId,ctx){
   state.feedback.messages??=[]
   const created=[]
@@ -26,7 +27,9 @@ function people(users,user){return users.filter(x=>x.id!==user.id&&x.role!=='mer
 function summary(item,users,viewer){
   const author=users.find(x=>x.id===item.authorId)
   const reward=item.reward?{amount:item.reward.amount,status:item.reward.status,claimedAt:item.reward.claimedAt||'',expiresAt:item.reward.expiresAt||''}:null
-  return {...item,reward,authorName:item.authorMode==='anonymous'&&!manager(viewer)?'匿名':author?.name||'已离职',targetName:users.find(x=>x.id===item.targetUserId)?.name||'',comments:0,reactions:0}
+  const row={...item,reward,authorName:item.authorMode==='anonymous'&&!canRevealAnonymous(viewer)?'匿名':author?.name||'已离职',targetName:users.find(x=>x.id===item.targetUserId)?.name||'',comments:0,reactions:0}
+  if(item.authorMode==='anonymous'&&!canRevealAnonymous(viewer))delete row.authorId
+  return row
 }
 function handle(state,user,op,b,ctx){
   state.feedback??=seed(); const f=state.feedback, users=ctx.users
@@ -68,7 +71,15 @@ function handle(state,user,op,b,ctx){
     allow(visible(state,user,item));const reward=item.reward;ensure(reward,'这条反馈还没有打赏');ensure(reward.status==='待领取','打赏已领取或不可用');if(reward.expiresAt)ensure(reward.expiresAt>=new Date().toISOString().slice(0,10),'打赏已过期');if(item.audienceType==='person')allow(item.targetUserId===user.id);const password=field(b.password,20);const hash=crypto.createHash('sha256').update(password).digest('hex');ensure(hash===reward.passwordHash,'口令不正确');reward.status='已领取';reward.claimedBy=user.id;reward.claimedAt=stamp();item.updatedAt=stamp();ctx.changed=true;return {amount:reward.amount,status:reward.status}
   }
   const item=find(f.items,b.id); ensure(!item.deletedAt,'反馈已移除',404)
-  if(op==='detail'){allow(visible(state,user,item));return {...summary(item,users,user),comments:f.comments.filter(c=>c.feedbackId===item.id&&!c.deletedAt).map(c=>({...c,authorName:c.authorMode==='anonymous'&&!manager(user)?'匿名':(users.find(x=>x.id===c.authorId)?.name||'已离职')})),reports:f.reports.filter(x=>x.feedbackId===item.id).length}}
+  if(op==='detail'){
+    allow(visible(state,user,item))
+    const comments=f.comments.filter(c=>c.feedbackId===item.id&&!c.deletedAt).map(c=>{
+      const row={...c,authorName:c.authorMode==='anonymous'&&!canRevealAnonymous(user)?'匿名':(users.find(x=>x.id===c.authorId)?.name||'已离职')}
+      if(c.authorMode==='anonymous'&&!canRevealAnonymous(user))delete row.authorId
+      return row
+    })
+    return {...summary(item,users,user),comments,reports:f.reports.filter(x=>x.feedbackId===item.id).length}
+  }
   if(op==='comment'){allow(visible(state,user,item));const content=field(b.content,500);const authorMode=pick(b.authorMode||'real',['real','anonymous']);f.comments.push({id:uid(),feedbackId:item.id,authorId:user.id,authorMode,content,createdAt:stamp(),deletedAt:''});ctx.changed=true;notify(state,[item.authorId,item.targetUserId],'feedback_comment','收到新评论','你的反馈收到一条新评论',item.id,ctx);return {}}
   if(op==='react'){allow(visible(state,user,item));const old=f.reactions.find(x=>x.feedbackId===item.id&&x.userId===user.id);if(old)f.reactions=f.reactions.filter(x=>x!==old);else f.reactions.push({feedbackId:item.id,userId:user.id,type:'support',createdAt:stamp()});ctx.changed=true;return {active:!old}}
   if(op==='report'){allow(visible(state,user,item));f.reports.push({id:uid(),feedbackId:item.id,reporterId:user.id,reason:field(b.reason,80),note:field(b.note||'',300,true),status:'待处理',handledBy:'',createdAt:stamp(),handledAt:''});ctx.changed=true;notify(state,users.filter(x=>manager(x)).map(x=>x.id),'feedback_report','有新的反馈举报','请及时处理举报',item.id,ctx);return {}}

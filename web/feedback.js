@@ -34,7 +34,7 @@ function feed(){
   return `<section class="fb-content">${viewNav()}<section class="fb-hero"><div><h2>说点真实想法</h2><p>实名或匿名都可以，反馈会被记录并跟进。</p></div><div class="fb-hero-art">💬</div></section><div class="fb-toolbar"><div class="fb-tabs">${filters.map(x=>btn('feedbackFilter',x,'','btn '+(filter===x?'active':''),x)).join('')}</div><div class="fb-toolbar-right"><span>${rows.length} 条反馈</span>${btn('nav','发布反馈','Plus','btn primary','feedbackPublish')}</div></div><div class="fb-grid">${rows.map(row).join('')||empty('暂时还没有反馈')}</div></section>`
 }
 function admin(){
-  return `<section class="fb-content">${viewNav()}<section class="fb-hero"><div><h2>管理处理</h2><p>管理员可以查看匿名身份并推进处理状态。</p></div><div class="fb-hero-art">✓</div></section><div class="fb-grid">${(app.feedback||[]).map(x=>row(x,true)).join('')||empty('暂时还没有反馈')}</div></section>`
+  return `<section class="fb-content">${viewNav()}<section class="fb-hero"><div><h2>管理处理</h2><p>只有最高管理员可以查看匿名身份，其他管理员只能看到匿名标识。</p></div><div class="fb-hero-art">✓</div></section><div class="fb-grid">${(app.feedback||[]).map(x=>row(x,true)).join('')||empty('暂时还没有反馈')}</div></section>`
 }
 export function feedback(){
   const body=fbView==='messages'?messages():fbView==='admin'?admin():feed()
