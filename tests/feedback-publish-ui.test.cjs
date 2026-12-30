@@ -33,3 +33,14 @@ test('小悟空固定在右下角，不再占满中间横条',()=>{
   assert.match(mobile,/\.mobile-wukong-fab\{[\s\S]*bottom:calc\(73px \+ env\(safe-area-inset-bottom\)\)/)
   assert.match(mobile,/width:auto!important/)
 })
+
+test('手机版吐槽大会使用紧凑泡泡卡片并保留横向筛选',()=>{
+  const web=read('web/feedback.css')
+  const mini=read('miniprogram/modules/feedback/index/index.wxml')
+  const miniCss=read('miniprogram/modules/feedback/index/index.wxss')
+  assert.match(mini,/class="wrap feedback-page"/)
+  assert.match(mini,/class="card feedback-bubble"/)
+  assert.match(miniCss,/\.feedback-page \.feedback-bubble\{position:relative/)
+  assert.match(miniCss,/\.feedback-page \.group\{margin:10rpx 0;gap:8rpx;justify-content:flex-start;flex-wrap:nowrap/)
+  assert.match(web,/\.fb-card\{position:relative;[^}]*border-radius:20px 20px 20px 6px/)
+})

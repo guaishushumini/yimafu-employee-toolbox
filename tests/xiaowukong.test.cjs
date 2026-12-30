@@ -44,3 +44,12 @@ test('小悟空各端直接使用胸前红色易标识原图',()=>{
   assert.doesNotMatch(web,/chest-badge|brand\.svg/)
   assert.doesNotMatch(mini,/wukong-chest-badge|brand\.png/)
 })
+
+test('手机端小悟空是右下角紧凑立体悬浮球',()=>{
+  const web=fs.readFileSync('web/mobile.css','utf8')
+  const mini=fs.readFileSync('miniprogram/pages/home/index.wxss','utf8')
+  assert.match(web,/mobile-wukong-fab[\s\S]*width:52px;height:52px/)
+  assert.match(web,/mobile-wukong-fab \.mobile-wukong-bubble\{display:none/)
+  assert.match(mini,/\.wukong-fab\{top:auto!important;right:20rpx!important;bottom:calc\(112rpx/)
+  assert.match(mini,/\.wukong-fab-bubble\{display:none!important\}/)
+})
