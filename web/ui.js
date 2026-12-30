@@ -124,6 +124,7 @@ export function fail(err){
 actions.close=(_,el)=>close(el.closest('dialog'))
 document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-act]')
+  if(el?.dataset.act==='feedbackDetail'&&e.target.closest('[data-inline-comment]'))return
   if(el&&!el.disabled){
     const fn=actions[el.dataset.act]
     if(fn){e.preventDefault();try{await fn(el.dataset.id,el)}catch(err){fail(err)}}

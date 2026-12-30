@@ -32,7 +32,7 @@ function dispatch(state,user,route,b,context){
   if(route.startsWith('feedback/')){
     allow(!state.disabled.includes('feedback'))
     const op=route.slice(9)
-    if(['list','detail','people','messages','read','create','comment','react','report','claimReward'].includes(op))return feedback.handle(state,user,op,b,context)
+    if(['list','detail','people','messages','read','create','comment','react','report','claimReward','reward'].includes(op))return feedback.handle(state,user,op,b,context)
     allow(['admin','manager','hr'].includes(user.role))
     return feedback.handle(state,user,op,b,context)
   }

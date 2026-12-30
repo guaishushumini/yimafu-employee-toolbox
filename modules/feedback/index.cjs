@@ -34,7 +34,7 @@ function visible(state,user,item){
 function people(users,user){return users.filter(x=>x.id!==user.id&&x.role!=='merchant'&&!x.disabled).map(x=>({id:x.id,name:x.name,role:x.role}))}
 function summary(item,users,viewer){
   const author=users.find(x=>x.id===item.authorId)
-  const reward=item.reward?{amount:item.reward.amount,status:item.reward.status,claimedAt:item.reward.claimedAt||'',expiresAt:item.reward.expiresAt||''}:null
+  const reward=item.reward?{amount:item.reward.amount,status:item.reward.status,claimedAt:item.reward.claimedAt||'',expiresAt:item.reward.expiresAt||'',note:item.reward.note||''}:null
   const row={...item,reward,authorName:item.authorMode==='anonymous'&&!canRevealAnonymous(viewer)?item.anonymousAlias||'匿名':author?.name||'已离职',targetName:users.find(x=>x.id===item.targetUserId)?.name||'',comments:0,reactions:0}
   if(!canRevealAnonymous(viewer)){
     delete row.authorMode
@@ -80,14 +80,15 @@ function handle(state,user,op,b,ctx){
   if(op==='reward'){
     const item=find(f.items,b.id); ensure(!item.deletedAt,'反馈已移除',404)
     allow(['admin','manager'].includes(user.role));
-    ensure(['建议','表扬'].includes(item.category),'只有建议和表扬可以发放打赏')
     ensure(!item.reward||item.reward.status==='已领取','这条反馈已经有待领取的打赏')
-    const amount=Number(b.amount);ensure(Number.isFinite(amount)&&amount>=1&&amount<=200,'打赏金额需在 1 至 200 元之间')
+    const amountText=String(b.amount??'').trim()
+    const amount=amountText?Number(amountText):null
+    if(amountText)ensure(Number.isFinite(amount)&&amount>=1&&amount<=200,'打赏金额需在 1 至 200 元之间')
     const password=field(b.password,20);ensure(password.length>=4,'口令至少 4 个字符')
-    item.reward={id:uid(),amount:Number(amount.toFixed(2)),passwordHash:crypto.createHash('sha256').update(password).digest('hex'),status:'待领取',claimedBy:'',claimedAt:'',expiresAt:field(b.expiresAt||'',30,true),createdBy:user.id,createdAt:stamp(),note:field(b.note||'',100,true)}
+    item.reward={id:uid(),amount:amount==null?'':Number(amount.toFixed(2)),passwordHash:crypto.createHash('sha256').update(password).digest('hex'),status:'待领取',claimedBy:'',claimedAt:'',expiresAt:field(b.expiresAt||'',30,true),createdBy:user.id,createdAt:stamp(),note:field(b.note||'搜索口令红包，领取',100,true)}
     item.updatedAt=stamp();ctx.changed=true
     const recipients=item.audienceType==='person'?[item.targetUserId]:item.audienceType==='boss'?[item.authorId]:users.filter(x=>x.role==='employee'||x.role==='hr').map(x=>x.id)
-    notify(state,recipients,'feedback_reward','老板已发放口令红包','这条反馈已获得 '+item.reward.amount+' 元打赏，可凭口令领取',item.id,ctx)
+    notify(state,recipients,'feedback_reward','老板已发放口令红包',item.reward.amount?`这条反馈已获得 ${item.reward.amount} 元打赏，可凭口令领取`:'这条反馈已获得口令红包，可凭口令领取',item.id,ctx)
     return summary(item,users,user)
   }
   if(op==='claimReward'){

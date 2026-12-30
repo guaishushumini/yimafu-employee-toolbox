@@ -18,6 +18,10 @@ test('吐槽大会发布反馈跳转到独立页面并默认匿名',()=>{
   assert.doesNotMatch(miniList,/textarea name="content"/)
   assert.match(miniPublish,/data-k="authorMode" data-v="anonymous"/)
   assert.match(miniPublish,/默认匿名提交/)
+  assert.match(web,/data-form="feedbackInlineComment"/)
+  assert.match(web,/feedbackInlineComment/)
+  assert.match(miniIndex,/inlineComment\(e\)/)
+  assert.match(miniList,/class="inline-comment"/)
   assert.ok(miniConfig.subPackages.find(x=>x.root==='modules/feedback').pages.includes('publish/index'))
 })
 

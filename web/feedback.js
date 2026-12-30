@@ -21,12 +21,16 @@ export async function loadFeedbackPublish(){app.feedbackPeople=await api('feedba
 function rewardCard(x){
   if(!x.reward)return ''
   const pending=x.reward.status==='待领取'
-  return `<div class="fb-reward"><b>🎁 老板已打赏 ¥${esc(x.reward.amount)}</b><span>${pending?'可以凭口令领取':'该口令红包已领取'}</span>${pending?btn('feedbackClaim','输入口令','KeyRound','btn primary',x.id):''}</div>`
+  const title=x.reward.amount?`🎁 老板已打赏 ¥${esc(x.reward.amount)}`:'🎁 老板已发放口令红包'
+  return `<div class="fb-reward"><b>${title}</b><span>${pending?esc(x.reward.note||'可以凭口令领取'):'该口令红包已领取'}</span>${pending?btn('feedbackClaim','输入口令','KeyRound','btn primary',x.id):''}</div>`
 }
 function row(x,admin=false){
   const deleteAction=admin&&canDelete(x)?btn('feedbackDelete','删除发布','Trash2','btn danger',x.id):''
   const identity=admin&&app.home.user.role==='admin'?`<span class="fb-identity ${x.authorMode==='anonymous'?'anonymous':'real'}">${x.authorMode==='anonymous'?'匿名发布':'实名发布'}</span>`:''
-  return `<article class="fb-card" data-act="feedbackDetail" data-id="${esc(x.id)}"><div class="row"><div class="grow"><div><span class="fb-tag">${esc(x.category)}</span><b> ${esc(audience(x.audienceType))}</b></div><small>${esc(x.authorName)}　·　${esc(x.createdAt)} ${identity}</small></div><span class="fb-status">${esc(x.status)}</span></div><p>${esc(x.content)}</p>${rewardCard(x)}<small>${x.comments||0} 条评论　♡ ${x.reactions||0} 人支持</small>${admin?'<div class="fb-admin-action">'+btn('feedbackDetail','处理反馈','Settings2','btn')+deleteAction+'</div>':''}</article>`
+  const inlineComment=`<form class="fb-inline-comment" data-form="feedbackInlineComment" data-inline-comment><div class="fb-inline-comment-head"><b>直接评论</b><select name="authorMode" aria-label="评论身份"><option value="real" selected>实名评论</option><option value="anonymous">匿名评论</option></select></div><div class="fb-inline-comment-row"><input name="content" placeholder="写下你的看法" maxlength="500" autocomplete="off" required><input type="hidden" name="id" value="${esc(x.id)}"><button type="submit" class="btn primary">发表评论</button></div></form>`
+  const rewardAction=canManage()?btn('feedbackReward','发放打赏','Gift','btn',x.id):''
+  const actionBlock=rewardAction||admin?`<div class="fb-admin-action">${rewardAction}${admin?btn('feedbackDetail','处理反馈','Settings2','btn',x.id)+deleteAction:''}</div>`:''
+  return `<article class="fb-card" data-act="feedbackDetail" data-id="${esc(x.id)}"><div class="row"><div class="grow"><div><span class="fb-tag">${esc(x.category)}</span><b> ${esc(audience(x.audienceType))}</b></div><small>${esc(x.authorName)}　·　${esc(x.createdAt)} ${identity}</small></div><span class="fb-status">${esc(x.status)}</span></div><p>${esc(x.content)}</p>${rewardCard(x)}<small>${x.comments||0} 条评论　♡ ${x.reactions||0} 人支持</small>${inlineComment}${actionBlock}</article>`
 }
 function messages(){
   const rows=app.feedbackMessages||[]
@@ -65,6 +69,7 @@ export function feedbackPublishPage({mobile=false}={}){
   return `<section class="fb-content fb-publish-page">${pageHead('发布反馈','填写完成后提交，默认使用匿名身份。你也可以在身份处改为实名。',back)}<form class="box fb-publish-form" data-form="feedbackPublish">${field('发布对象',select('audienceType',[['all','对全员说'],['boss','对老板说'],['person','对指定人说']],'all','data-feedback-audience'))}${field('指定人',select('targetUserId',[['','请选择指定人'],...people.map(x=>[x.id,x.name])],''),'target-person')}${field('分类',select('category',[['吐槽','吐槽'],['建议','建议'],['表扬','表扬'],['求助','求助']],'吐槽'))}${field('身份',select('authorMode',[['anonymous','匿名'],['real','实名']],'anonymous'))}${field('内容',area('content','请写下具体反馈，最多 1000 字','',1000))}<div class="actions">${cancel}<button type="submit" class="btn primary">发布反馈</button></div></form></section>`
 }
 submitters.feedbackPublish=async b=>{await api('feedback/create',{...b,authorMode:b.authorMode||'anonymous'});toast('反馈已发布');if(app.phone){app.view='feedback';await actions.refresh()}else await actions.nav('feedback')}
+submitters.feedbackInlineComment=async b=>{const content=String(b.content||'').trim();if(!content)return;await api('feedback/comment',{id:b.id,content,authorMode:b.authorMode||'real'});toast('评论已发布');await actions.refresh()}
 document.addEventListener('change',e=>{
   const audienceEl=e.target.closest('[data-feedback-audience]')
   if(!audienceEl)return
@@ -75,13 +80,14 @@ document.addEventListener('change',e=>{
 function rewardBlock(x){
   if(!x.reward)return ''
   const pending=x.reward.status==='待领取'
-  return `<div class="fb-reward"><b>🎁 老板已打赏 ¥${esc(x.reward.amount)}</b><span>${pending?'可以凭口令领取':'该口令红包已领取'}</span>${pending?btn('feedbackClaim','输入口令','KeyRound','btn primary',x.id):''}</div>`
+  const title=x.reward.amount?`🎁 老板已打赏 ¥${esc(x.reward.amount)}`:'🎁 老板已发放口令红包'
+  return `<div class="fb-reward"><b>${title}</b><span>${pending?esc(x.reward.note||'可以凭口令领取'):'该口令红包已领取'}</span>${pending?btn('feedbackClaim','输入口令','KeyRound','btn primary',x.id):''}</div>`
 }
 actions.feedbackClaim=id=>formDialog('领取口令红包',notice('请输入老板公布的口令，领取后状态会同步到反馈详情。')+field('口令',input('password','请输入口令',20)),'确认领取',async b=>{await api('feedback/claimReward',{id,password:b.password});closeAll();await actions.refresh();toast('领取成功')})
-actions.feedbackReward=id=>formDialog('发放口令红包',notice('当前先登记虚拟红包，真实微信现金发放需配置商户支付能力。')+field('金额',input('amount','1 至 200 元',6))+field('口令',input('password','至少 4 个字符',20))+field('有效期',input('expiresAt','可选，例如 2026-12-31',10,'','type="date"')),'确认打赏',async b=>{await api('feedback/reward',{id,...b});closeAll();toast('已发放口令红包');await actions.refresh()})
+actions.feedbackReward=id=>formDialog('发放口令红包',notice('员工可凭口令领取。备注：搜索口令红包，领取')+field('口令',input('password','至少 4 个字符',20)),'确认打赏',async b=>{await api('feedback/reward',{id,password:b.password,note:'搜索口令红包，领取'});closeAll();toast('已发放口令红包');await actions.refresh()})
 actions.feedbackDetail=async id=>{
   const x=await api('feedback/detail',{id})
-  const rewardAction=canManage()&&['建议','表扬'].includes(x.category)?btn('feedbackReward','发放打赏','Gift','btn',id):''
+  const rewardAction=canManage()?btn('feedbackReward','发放打赏','Gift','btn',id):''
   const deleteAction=canDelete(x)?btn('feedbackDelete','删除发布','Trash2','btn danger',id):''
   const identity=app.home.user.role==='admin'?`<span class="fb-identity ${x.authorMode==='anonymous'?'anonymous':'real'}">${x.authorMode==='anonymous'?'匿名发布':'实名发布'}</span>`:''
   const comments=x.comments.map(c=>`<div class="fb-comment"><b>${esc(c.authorName)}</b>${app.home.user.role==='admin'?`<span class="fb-identity ${c.authorMode==='anonymous'?'anonymous':'real'}">${c.authorMode==='anonymous'?'匿名评论':'实名评论'}</span>`:''}<small>${esc(c.createdAt)}</small><p>${esc(c.content)}</p></div>`).join('')||empty('还没有评论')

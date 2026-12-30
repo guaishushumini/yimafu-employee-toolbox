@@ -1,9 +1,10 @@
 const {page,api,tip}=require('../../../api')
 page({
-  data:{rows:[],people:[],tab:'all',sort:'latest',categoryFilter:'all',form:false,busy:false,claiming:false,password:'',commentMode:'real',audience:'all',category:'吐槽',authorMode:'anonymous',targetName:'',targetUserId:'',content:'',detail:null},
-  async refresh(){const [rows,people]=await Promise.all([api('feedback/list',{status:this.data.tab==='all'?'':this.data.tab,category:this.data.categoryFilter==='all'?'':this.data.categoryFilter,sort:this.data.sort}),api('feedback/people')]);this.setData({rows,people});if(this.query&&this.query.id){const detail=await api('feedback/detail',{id:this.query.id});this.setData({detail,form:false})}},
+  data:{rows:[],people:[],tab:'all',sort:'latest',categoryFilter:'all',form:false,busy:false,claiming:false,password:'',commentMode:'real',audience:'all',category:'吐槽',authorMode:'anonymous',targetName:'',targetUserId:'',content:'',detail:null,canReward:false,rewardingId:'',rewardAmount:'',rewardPassword:'',rewardNote:'搜索口令红包，领取',rewardBusy:false},
+  async refresh(){const [rows,people,home]=await Promise.all([api('feedback/list',{status:this.data.tab==='all'?'':this.data.tab,category:this.data.categoryFilter==='all'?'':this.data.categoryFilter,sort:this.data.sort}),api('feedback/people'),api('home')]);this.setData({rows,people,canReward:['admin','manager'].includes(home.user.role)});if(this.query&&this.query.id){const detail=await api('feedback/detail',{id:this.query.id});this.setData({detail,form:false})}},
   showForm(){wx.navigateTo({url:'/modules/feedback/publish/index'})}, hideForm(){this.setData({form:false})},
   choose(e){const k=e.currentTarget.dataset.k,v=e.currentTarget.dataset.v;this.setData({[k]:v},()=>{if(k==='tab'||k==='sort'||k==='categoryFilter')this.refresh()})},
+  noop(){},
   input(e){this.setData({[e.currentTarget.dataset.k]:e.detail.value})},
   person(e){const p=this.data.people[Number(e.detail.value)];if(p)this.setData({targetUserId:p.id,targetName:p.name})},
   async submit(e){
@@ -20,6 +21,24 @@ page({
   },
   async open(e){const detail=await api('feedback/detail',{id:e.currentTarget.dataset.id});this.setData({detail,form:false})},
   async comment(e){const content=e.detail.value.content;if(!content)return;await api('feedback/comment',{id:this.data.detail.id,content,authorMode:this.data.commentMode});tip('已评论');this.open({currentTarget:{dataset:{id:this.data.detail.id}}})},
+  async inlineComment(e){
+    if(this.data.commentBusy)return
+    const id=e.currentTarget.dataset.id
+    const content=String(e.detail.value.content||'').trim()
+    if(!content)return tip('请先填写评论')
+    this.setData({commentBusy:true})
+    try{await api('feedback/comment',{id,content,authorMode:this.data.commentMode});tip('评论已发布');await this.refresh()}catch(error){tip(error)}finally{this.setData({commentBusy:false})}
+  },
+  rewardOpen(e){this.setData({rewardingId:e.currentTarget.dataset.id,rewardPassword:'',rewardNote:'搜索口令红包，领取'})},
+  rewardInput(e){this.setData({[e.currentTarget.dataset.k]:e.detail.value})},
+  async reward(e){
+    if(this.data.rewardBusy)return
+    const id=e.currentTarget.dataset.id
+    const password=String(this.data.rewardPassword||'').trim()
+    if(!password)return tip('请填写口令')
+    this.setData({rewardBusy:true})
+    try{await api('feedback/reward',{id,password,note:'搜索口令红包，领取'});tip('已发放口令红包');this.setData({rewardingId:'',rewardAmount:'',rewardPassword:'',rewardNote:'搜索口令红包，领取'});await this.refresh()}catch(error){tip(error)}finally{this.setData({rewardBusy:false})}
+  },
   async react(){await api('feedback/react',{id:this.data.detail.id});this.open({currentTarget:{dataset:{id:this.data.detail.id}}})},
   claimOpen(){this.setData({claiming:true,password:''})},
   claimInput(e){this.setData({password:e.detail.value})},

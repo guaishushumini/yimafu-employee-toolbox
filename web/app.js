@@ -1,12 +1,12 @@
 import {connectCalls,bindPress} from './wukong-calls.js?v=2.1.23'
 import {merchantPage} from './merchants.js'
-import {loginFields,syncPortal,setupLogin,maskPhone} from './password.js'
+import {loginFields,syncPortal,setupLogin,maskPhone} from './password.js?v=2.1.28'
 import {loadLaunch,launchPage} from './launch.js'
 import {loadVerify,verifyPage} from './verify.js'
 import {accessPage} from './access.js'
 import {loadBattle,battle,bindBattle,leaveBattle} from './battle.js'
 import {loadTraining,training,bindTraining} from './training.js'
-import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage} from './feedback.js?v=2.1.27'
+import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage} from './feedback.js?v=2.1.28'
 import {loadWechat,wechatPage} from './wechat.js'
 import {loadNotifications,notificationsPage} from './notifications.js'
 import {loadAnnouncements,announcementsPage,announcementGate} from './announcements.js'
@@ -16,9 +16,9 @@ import {downloadCenterPage,mountDownloadQr} from './downloads.js?v=2.1.23'
 import {resonance,dailyAt,floatingAt,loveAt,contentCount,boost as wukongBoost,weekIndex} from './xiaowukong-content.js'
 const pcTraining=['training','培训中心','GraduationCap']
 import {$,app,actions,api,hr,btn,link,primary,icon,tile,badge,esc,canOpenSystem,roleName,dialog,closeAll,toast,fail,input,setSession,getSession,empty,formDialog,area,agree,notice,kv} from './ui.js'
-import {nav,riskPage,pageList,listRows,sources,pending,channels} from './hr/pages.js?v=2.1.27'
+import {nav,riskPage,pageList,listRows,sources,pending,channels} from './hr/pages.js?v=2.1.28'
 import {insurancePage} from './hr/insurance.js'
-import {steps} from './hr/actions.js?v=2.1.27'
+import {steps} from './hr/actions.js?v=2.1.28'
 import {work,modules,logs,logRows,moduleCards,manage,appVisibility,xiaowukongConfig} from './platform.js'
 const main=[['work','工作台','LayoutDashboard'],['modules','模块中心','Boxes'],['notifications','重要通知','Bell'],['announcements','公告中心','Megaphone']]
 const services=[['verify','易码付核验通','ScanFace'],['launch','支付宝小程序上架','Rocket']]
@@ -278,13 +278,13 @@ actions.login=()=>{
   resetSidebar()
   Object.assign(app,{launch:null,home:null,h:null,access:null,logs:null,lists:{},query:'',filter:'',index:1})
   closeAll()
-  $('#app').innerHTML=`<div class="login box"><img class="login-brand" src="/assets/Xiaowukong.png" width="56" alt="小悟空"><h1>易码付百宝箱</h1><p>业务管理平台</p><form class="stack"><div id="login-fields">${loginFields(merchant?'merchant':'provider')}</div><div class="error" role="alert"></div><button class="btn primary">${app.demo&&!merchant?'进入服务商演示':'登录'}</button></form></div>`
+  $('#app').innerHTML=`<div class="login box"><img class="login-brand" src="/assets/Xiaowukong.png" width="56" alt="小悟空"><h1>易码付百宝箱</h1><p>业务管理平台</p><form class="stack"><div id="login-fields">${loginFields(merchant?'merchant':'provider')}</div><div class="error" role="alert"></div><button class="btn primary">${app.demo&&!merchant?'登录或进入服务商演示':'登录'}</button></form></div>`
   $('form').onSave=async (b,form)=>{
     const submit=$('.primary',form),label=submit.textContent
     submit.textContent='登录中…'
     form.setAttribute('aria-busy','true')
     try{
-      const credentials=b.portal==='merchant'?{portal:'merchant',username:b.username,password:b.password}:app.demo?{demoUser:app.phone?'member':'admin'}:{portal:'provider',username:b.username,password:b.password}
+      const credentials=b.portal==='merchant'?{portal:'merchant',username:b.username,password:b.password}:app.demo&&!(b.username||b.password)?{demoUser:app.phone?'member':'admin'}:{portal:'provider',username:b.username,password:b.password}
       const {session}=await api('session',sessionRequest(credentials))
       setSession(session);app.page=location.hash.slice(1);await actions.refresh()
     }catch(e){
