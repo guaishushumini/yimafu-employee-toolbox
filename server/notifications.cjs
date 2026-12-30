@@ -1,5 +1,6 @@
 const {ensure,allow,field,find,uid}=require('./common.cjs')
 const {stamp}=require('../modules/hr/matching.cjs')
+const {queueStaffMessage}=require('./message-delivery.cjs')
 function seed(){return {items:[],reads:{}}}
 function handle(state,user,op,b,ctx){
   state.notifications??=seed()
@@ -21,7 +22,7 @@ function handle(state,user,op,b,ctx){
     const title=field(b.title,80),body=field(b.body,5000)
     const item={id:uid(),title,body,level:['urgent','important','normal'].includes(b.level)?b.level:'important',audience:['all','staff','hr'].includes(b.audience)?b.audience:'all',pinned:b.pinned===true,expiresAt:b.expiresAt||'',authorId:user.id,author:user.name,createdAt:stamp(),archived:false}
     if(item.expiresAt)ensure(/^\d{4}-\d{2}-\d{2}$/.test(item.expiresAt),'有效期格式不正确')
-    n.items.unshift(item);n.items=n.items.slice(0,500);ctx.changed=true
+    n.items.unshift(item);n.items=n.items.slice(0,500);queueStaffMessage(state,item,ctx,'notification');ctx.changed=true
     return item
   }
   if(op==='archive'){const item=find(n.items,b.id);item.archived=true;item.archivedAt=stamp();ctx.changed=true;return {ok:true}}

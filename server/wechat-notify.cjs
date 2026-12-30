@@ -6,7 +6,9 @@ const templateKey={
   feedback_reward:'reward',
   feedback_status:'status',
   feedback_report:'feedback',
-  duty_reminder:'feedback'
+  duty_reminder:'feedback',
+  notification:'feedback',
+  announcement:'feedback'
 }
 // The current public WeChat mini-program template is used as the safe default
 // when the production config has AppID/AppSecret but no template mapping yet.
