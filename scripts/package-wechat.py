@@ -19,14 +19,14 @@ if not re.fullmatch(r'[\w-]+',brand) or any(title != brand for title in [
         config['description'],app['window']['navigationBarTitleText'],home['navigationBarTitleText']]):
     parser.error('请核对工程名称、窗口标题与首页标题')
 pages = app['pages'] + [p['root']+'/'+n for p in app['subPackages'] for n in p['pages']]
-files = ['app.json', 'app.js', 'app.wxss', 'api.js', 'apps.js', 'sitemap.json', 'xiaowukong-content.js', 'training-catalog.json']
+files = ['app.json', 'app.js', 'app.wxss', 'api.js', 'apps.js', 'sitemap.json', 'xiaowukong-content.js', 'training-catalog.js']
 for page in pages:
     if not re.fullmatch('[a-zA-Z0-9_/-]+', page):
         raise ValueError('页面路径无效')
     files.extend(page+suffix for suffix in ['.js','.json','.wxml','.wxss'])
 config['appid'] = appid
 config['setting']['urlCheck'] = True
-version = '2.1.29'
+version = '2.1.30'
 if f'{brand} · {version}' not in (src/'pages/me/index.wxml').read_text():
     parser.error('请核对我的页面名称和版本号')
 name = f'{brand}-微信提审包-{version}-{appid}'
