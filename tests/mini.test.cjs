@@ -59,6 +59,9 @@ test('模拟微信运行环境并通过本地服务验证员工与人事跨端�
   const employee=await open('modules/hr/index/index')
   assert.equal(employee.data.h,null)
   const task=await open('modules/hr/task/index',{id:employee.data.tasks[0].id})
+  const {api:miniApi}=require('../miniprogram/api.js')
+  await miniApi('hr/taskAttachment',{id:task.data.item.id,channel:task.data.item.channel,file:'data:application/pdf;base64,JVBERi0xLjQK'})
+  await task.retry()
   task.respond({currentTarget:{dataset:{state:'本人已办理'}}});await global.pending
   assert.equal(task.data.item.state,'本人已办理')
   const creator=await open('pages/create/index')

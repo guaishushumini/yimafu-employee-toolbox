@@ -61,9 +61,12 @@ test('生产空库、角色开通、停用与加密保存',async t=>{
   const m=await admin('issue',{phone:'13800000101',staffId:staff.id,role:'employee'})
   const employee=await client('13800000101',true)
   await employee('hr/dashboard',{},403)
-  const task=await admin('hr/startTask',{staffId:staff.id,purpose:'测试岗位',proof:'TEST',scope:h.options.scopes[0],start:day(),expiry:day(),agree:true})
+  const task=await admin('hr/startTask',{staffId:staff.id,purpose:'测试岗位',proof:'TEST',scope:h.options.scopes[0],channel:'个人征信',start:day(),expiry:day(),agree:true})
   const [mine]=await employee('hr/mine')
   assert.equal(mine.id,task.id)
+  assert.equal(mine.channel,'个人征信')
+  await employee('hr/respond',{id:task.id,version:1,state:'本人已办理',agree:true},400)
+  await employee('hr/taskAttachment',{id:task.id,channel:'个人征信',file:'data:application/pdf;base64,JVBERi0xLjQK'})
   await employee('hr/respond',{id:task.id,version:1,state:'本人已办理',agree:true})
   const b={id:task.id,version:2,state:'已出示待复核',date:day(),agree:true,method:h.options.methods[0],result:h.options.creditResults[0]}
   await admin('hr/updateTask',{...b,result:h.options.creditResults[1]},400)
