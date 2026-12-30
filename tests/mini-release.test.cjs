@@ -59,6 +59,8 @@ test('正式模式从空会话开始，独立验证编号登录、首次修改�
  assert.deepEqual(routes,[])
  await login.bind(event({username:'',password:''}))
  assert(login.data.notice&&!routes.length)
+  assert.match(login.data.notice,/阅读并勾选同意/)
+  login.data.privacyAgreed=true
  await login.bind(event({username:'testadmin',password:'invalid-login'}))
  assert(login.data.signIn&&login.data.notice)
  await login.bind(event({username:' testadmin ',password}))
@@ -72,6 +74,7 @@ test('正式模式从空会话开始，独立验证编号登录、首次修改�
  assert.equal(routes.at(-1),'logout')
  assert.equal((await request('home')).status,401)
  const initial=await open('pages/home')
+  initial.data.privacyAgreed=true
  await initial.bind(event({username:phone,password:'a'+phone}))
  assert.equal(initial.data.setup,'activate')
  await initial.bind(event({password,repeat:'different'}))
@@ -172,6 +175,7 @@ test('百宝箱商户独立入口、30天免登录、旧请求不能清空新会
  }
  const page=await open('pages/home')
  page.portal(tap({type:'merchant'}))
+ page.data.privacyAgreed=true
  await page.bind(event({username:'shop',password:'example'}))
  assert.equal(page.data.home.user.role,'merchant')
  const pending=api.api('pending')

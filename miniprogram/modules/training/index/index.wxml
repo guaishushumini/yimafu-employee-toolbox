@@ -1,6 +1,7 @@
 <view class="wrap">
   <view wx:if="{{error}}" class="error" bindtap="backHome">{{error}} · 返回首页</view>
   <block wx:elif="{{school}}">
+    <view wx:if="{{school.offline}}" class="offlineNotice">课程目录已加载。网络恢复后重新进入此页即可同步学习进度和播放课程。</view>
     <view class="trainingHero">
       <view class="heroKicker">易码付学习中心</view>
       <view class="heroTitle">培训中心</view>

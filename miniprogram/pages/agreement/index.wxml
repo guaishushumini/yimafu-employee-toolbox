@@ -1,0 +1,16 @@
+<view class="wrap">
+  <view class="card">
+    <view class="title">用户服务协议</view>
+    <view class="sub">欢迎使用易码付百宝箱。你可以在获得授权的范围内使用工作台、培训中心、消息中心和其他已开通功能。</view>
+    <view class="line"></view>
+    <view class="title">账号与权限</view>
+    <view class="sub">请使用本人账号登录并妥善保管密码。你只能查看和处理管理员授予的业务，不能转让账号或越权访问他人资料。</view>
+    <view class="line"></view>
+    <view class="title">内容与反馈</view>
+    <view class="sub">提交反馈、照片、学习记录或任务资料时，请确保内容真实、合法并已获得必要授权。涉及匿名反馈时，系统会按照权限保护发布人的身份。</view>
+    <view class="line"></view>
+    <view class="title">服务说明</view>
+    <view class="sub">部分业务依赖网络和管理员配置。遇到加载失败时可以稍后重试，或联系为你开通账号的管理员。</view>
+  </view>
+  <navigator class="foot navlink" url="/pages/privacy/index">查看隐私政策　›</navigator>
+</view>

@@ -10,10 +10,10 @@ function ordered(list,layout){
 }
 page({
   public:true,
-  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),setup:'',notice:'',wukongOpen:false,wukongTop:'70vh',wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
+  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),privacyAgreed:false,setup:'',notice:'',wukongOpen:false,wukongTop:'70vh',wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
   async refresh(){
     if(!ready()){
-      this.setData({home:null,catalog:[],tasks:[],count:0,setup:'',signIn:true})
+      this.setData({home:null,catalog:[],tasks:[],count:0,setup:'',signIn:true,privacyAgreed:false})
       return
     }
     this.setData({signIn:false})
@@ -91,6 +91,10 @@ page({
   portal(e){
     if(!this.data.busy)this.setData({merchant:e.currentTarget.dataset.type==='merchant',notice:''})
   },
+  privacyChange(e){
+    const values=Array.isArray(e?.detail?.value)?e.detail.value:[]
+    this.setData({privacyAgreed:values.includes('agree')})
+  },
   async bind(e){
     if(this.data.busy)return
     this.setData({busy:true,notice:''})
@@ -114,7 +118,10 @@ page({
         await api('access/password',args)
         this.setData({setup:'',phone:''})
         tip('账号设置已保存')
-      }else await login({...b,portal:this.data.merchant?'merchant':'provider'})
+      }else{
+        if(!this.data.privacyAgreed)throw Error('请先阅读并勾选同意《用户服务协议》和《隐私政策》')
+        await login({...b,portal:this.data.merchant?'merchant':'provider'})
+      }
       await this.retry()
     }catch(err){this.setData({notice:err.message})}finally{this.setData({busy:false})}
   }

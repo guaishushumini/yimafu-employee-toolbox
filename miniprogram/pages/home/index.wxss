@@ -60,6 +60,7 @@
 .login .primary{margin:36rpx 0 22rpx;min-height:90rpx;border-radius:20rpx}
 .login .help{text-align:center;font-size:24rpx}
 .loginRemember{margin-top:10rpx;color:#7788a3;font-size:21rpx;line-height:1.5}
+.privacy-consent{display:flex;align-items:center;flex-wrap:wrap;gap:4rpx 8rpx;margin:24rpx 0 4rpx;color:#617391;font-size:23rpx;line-height:1.6}.privacy-check label{display:flex;align-items:center;white-space:nowrap}.privacy-check checkbox{margin:0 2rpx 0 0}.privacy-links{display:flex;align-items:center;gap:4rpx}.privacy-links navigator{color:#2464ee}
 .login input{background:#f7f9fe;padding:20rpx 24rpx;height:94rpx}
 .login .sub+input{margin-top:16rpx}
 .foot.navlink{color:#245ed4;padding:15rpx}

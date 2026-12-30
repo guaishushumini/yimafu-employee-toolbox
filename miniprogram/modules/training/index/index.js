@@ -1,4 +1,5 @@
 const {page,api,tip,downloadTraining,openTrainingDocument}=require('../../../api')
+const bundled=require('../../../training-catalog.json')
 
 const pad=n=>String(n).padStart(2,'0')
 const done=(school,n)=>Array.isArray(school?.me?.done)&&school.me.done.includes(n)
@@ -10,7 +11,15 @@ const rows=(school,group,query)=>{
 page({
   data:{school:null,group:0,query:'',courses:[],selected:null,video:'',videoLoading:false,tab:'courses',busy:false,lastSecond:0,resources:[],exams:[]},
   async refresh(){
-    const school=await api('training/catalog')
+    let school
+    try{
+      school=await api('training/catalog')
+    }catch(e){
+      if(e.status===401||e.status===403)throw e
+      const courses=(bundled.courses||[]).map(c=>({...c,availability:c.publishStatus||'published'}))
+      school={...bundled,courses,requiredCourses:[],requirements:{},reviewers:[],mine:[],canGrade:false,offline:true,me:{done:[],positions:{},last:1,lastTitle:'',progressPercent:0}}
+      tip('课程目录已加载，网络恢复后可同步学习进度')
+    }
     const group=school.groups.length?Math.min(this.data.group,school.groups.length-1):0
     const selected=this.data.selected&&school.courses.find(c=>c.n===this.data.selected.n)||school.courses.find(c=>c.n===school.me.last)||school.courses[0]||null
     this.setData({school,group,selected,video:'',videoLoading:false,resources:school.files||[],exams:school.exams||[],courses:rows(school,group,this.data.query),lastSecond:Number(school.me.positions?.[selected?.n]||0)})

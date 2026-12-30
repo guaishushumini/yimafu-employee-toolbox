@@ -5,7 +5,8 @@
     "pages/me/index",
     "pages/messages/index",
     "pages/module/index",
-    "pages/privacy/index"
+    "pages/privacy/index",
+    "pages/agreement/index"
   ],
   "subPackages": [
     {

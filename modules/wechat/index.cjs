@@ -10,11 +10,11 @@ function handle(state,user,op,b={},ctx={}){
   return {
     projectName:'易码付百宝箱',
     appId:'wx63fe1c1eb7c9eb4d',
-    release:{version:'2.1.28',status:'已上传体验版，待重新提审',packageSize:'1.9 MB',updatedAt:'2026-12-30 14:48'},
-    design:{name:'小悟空右下角陪伴',version:'2.1.28',status:'已同步',summary:'网页端、移动端和小程序端统一使用右下角紧凑立体悬浮球，避免全局按钮样式把入口拉成横条。',features:['网页端右下紧凑悬浮球','移动端右下安全区','小程序固定右下角','横条样式已修复','小悟空聊天与每日话术']},
+    release:{version:'2.1.29',status:'已上传体验版，待重新提审',packageSize:'1.9 MB',updatedAt:'2026-12-30 15:30'},
+    design:{name:'隐私授权与培训加载修复',version:'2.1.29',status:'已同步',summary:'登录前主动勾选隐私政策，培训中心提供稳定目录加载和网络异常提示。',features:['主动勾选用户服务协议','主动勾选隐私政策','培训目录异常降级展示','课程页面加载提示','小悟空右下紧凑悬浮球']},
     notifications,
     checks:[
-      {name:'体验版代码',status:'待重新提审',note:'小程序样式已更新至 2.1.28，需要重新提交公众平台审核。'},
+      {name:'体验版代码',status:'待重新提审',note:'小程序隐私授权与培训中心已更新至 2.1.29，需要重新提交公众平台审核。'},
       {name:'小悟空右下角陪伴',status:'已同步',note:'网页端、移动端和小程序端的右下浮层位置已统一。'},
       {name:'口令红包',status:'演示流程',note:'当前为金额记录和一次性口令领取，不发放真实微信零钱红包。'}
     ]

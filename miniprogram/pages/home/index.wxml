@@ -21,6 +21,10 @@
           <input name="username" placeholder="{{merchant?'百宝箱商户账号':'登录编号或手机号'}}" maxlength="40" confirm-type="next"/>
           <text class="label">密码</text>
           <input name="password" password placeholder="请输入登录密码" maxlength="128"/>
+          <view class="privacy-consent">
+            <checkbox-group class="privacy-check" bindchange="privacyChange"><label><checkbox value="agree" color="#2464ee"/><text>我已阅读并同意</text></label></checkbox-group>
+            <view class="privacy-links"><navigator url="/pages/agreement/index">《用户服务协议》</navigator><text>和</text><navigator url="/pages/privacy/index">《隐私政策》</navigator></view>
+          </view>
         </block>
         <block wx:else>
           <view class="sub">{{setup==='activate'?'首次登录请更换临时密码。':'填写手机号后也可用它登录。'}}</view>
