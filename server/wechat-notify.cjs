@@ -5,7 +5,8 @@ const templateKey={
   feedback_comment:'feedback',
   feedback_reward:'reward',
   feedback_status:'status',
-  feedback_report:'feedback'
+  feedback_report:'feedback',
+  duty_reminder:'feedback'
 }
 // The current public WeChat mini-program template is used as the safe default
 // when the production config has AppID/AppSecret but no template mapping yet.
@@ -77,7 +78,7 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     const key=templateKey[message.type]
     if(!key)return
     for(const userId of new Set(users.filter(Boolean))){
-      state.feedback.deliveries.push({id:uid(),messageId:message.id,userId,templateKey:key,feedbackId:message.feedbackId||'',status:'pending',attempts:0,nextAt:0,error:'',createdAt:now(),sentAt:''})
+      state.feedback.deliveries.push({id:uid(),messageId:message.id,userId,templateKey:key,feedbackId:message.feedbackId||'',dutyId:message.dutyId||'',status:'pending',attempts:0,nextAt:0,error:'',createdAt:now(),sentAt:''})
     }
     state.feedback.deliveries=state.feedback.deliveries.slice(-20000)
   }
@@ -99,7 +100,8 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     }
     try{
       const access=await token()
-      const res=await fetchImpl('https://api.weixin.qq.com/cgi-bin/message/subscribe/send?access_token='+encodeURIComponent(access),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({touser:binding.openid,template_id:selected.id,page:delivery.feedbackId?'/modules/feedback/index/index?id='+encodeURIComponent(delivery.feedbackId):'/pages/messages/index',miniprogram_state:stateName,lang:'zh_CN',data:selected.data}),signal:AbortSignal.timeout(8000)})
+      const page=delivery.dutyId?'/modules/duty/detail/index?id='+encodeURIComponent(delivery.dutyId):delivery.feedbackId?'/modules/feedback/index/index?id='+encodeURIComponent(delivery.feedbackId):'/pages/messages/index'
+      const res=await fetchImpl('https://api.weixin.qq.com/cgi-bin/message/subscribe/send?access_token='+encodeURIComponent(access),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({touser:binding.openid,template_id:selected.id,page,miniprogram_state:stateName,lang:'zh_CN',data:selected.data}),signal:AbortSignal.timeout(8000)})
       const body=await res.json()
       if(body.errcode){
         if(body.errcode===40001){accessToken='';accessExpiry=0}

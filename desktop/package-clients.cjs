@@ -4,7 +4,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'web/assets/downloads
 const desktopOut=process.env.YMF_DESKTOP_DOWNLOAD_DIR||path.join(os.homedir(),'Desktop')
 fs.mkdirSync(out,{recursive:true})
 fs.mkdirSync(desktopOut,{recursive:true})
-const version='1.3.3'
+const version='1.3.4'
 const macApp=path.join(src,'mac','易码付工作台.app')
 const macExecutable=path.join(macApp,'Contents','MacOS','易码付工作台')
 const macResources=path.join(macApp,'Contents','Resources')
@@ -43,6 +43,7 @@ function prepareNativeMac(stage){
   const executable=path.join(app,'Contents','MacOS','易码付工作台')
   fs.renameSync(executable,path.join(app,'Contents','MacOS','YimafuWorkbench'))
   execFileSync('/usr/bin/plutil',['-replace','CFBundleExecutable','-string','YimafuWorkbench',path.join(app,'Contents','Info.plist')])
+  execFileSync('/usr/bin/codesign',['--force','--deep','--sign','-','--timestamp=none',app],{stdio:'ignore'})
   writeReadme(path.join(stage,'README.txt'),'易码付工作台 · Apple Silicon 版\n\n适用于 M1、M2、M3、M4 等 Apple Silicon 芯片的 Mac。双击 YimafuWorkbench.app 启动完整工作台。首次打开若提示无法验证开发者，请在系统设置的隐私与安全性中选择仍要打开。\n')
 }
 function prepareIntelMac(stage){

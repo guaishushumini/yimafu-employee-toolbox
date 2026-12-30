@@ -10,8 +10,9 @@ const album=require('../modules/album/index.cjs')
 const notifications=require('./notifications.cjs')
 const announcements=require('./announcements.cjs')
 const wukong=require('../modules/wukong/index.cjs')
+const duty=require('../modules/duty/index.cjs')
 function initial(demo){
-  return {hr:require('../modules/hr/seed.cjs')(demo),feedback:feedback.seed(),notifications:notifications.seed(),announcements:announcements.seed(),wukong:{calls:[]},album:{photos:[]},logs:[],modules:[],disabled:[],layouts:{}}
+  return {hr:require('../modules/hr/seed.cjs')(demo),feedback:feedback.seed(),notifications:notifications.seed(),announcements:announcements.seed(),wukong:{calls:[]},album:{photos:[]},duty:{...duty.seed(),adminIds:demo?['admin']:[]},logs:[],modules:[],disabled:[],layouts:{}}
 }
 const admin=user=>user.role==='admin'
 function dispatch(state,user,route,b,context){
@@ -51,6 +52,10 @@ function dispatch(state,user,route,b,context){
   if(route.startsWith('wukong/')){
     return wukong.handle(state,user,route.slice(7),b,context)
   }
+  if(route.startsWith('duty/')){
+    allow(!state.disabled.includes('duty')||duty.manager(state,user))
+    return duty.handle(state,user,route.slice(5),b,context)
+  }
   if(route.startsWith('battle/')){
     allow(g.battle>0)
     if(route==='battle/setScreen'||route==='battle/screen')allow(!demo)
@@ -60,7 +65,7 @@ function dispatch(state,user,route,b,context){
   const live=(g.modules?state.modules:[]).filter(m=>m.live&&m.active).map(m=>({...m.live,active:true,id:m.id,owner:m.owner,version:m.version}))
   const hrOn=!!g.hr&&!state.disabled.includes('hr')
   const catalogFor=()=>{
-    const visible=built.filter(m=>m.active&&(m.id!=='feedback'||user.staffId||g.hr>0||['admin','manager','hr'].includes(user.role))&&(m.id!=='training'||user.role!=='agent')&&
+    const visible=built.filter(m=>m.active&&(m.id!=='feedback'||user.staffId||g.hr>0||['admin','manager','hr'].includes(user.role))&&(m.id!=='training'||user.role!=='agent')&&(m.id!=='duty'||duty.manager(state,user))&&
       (user.role==='merchant'?m.id===user.business&&g[m.id]>0:(g[m.id]??!user.agencyId)))
     const training=visible.filter(m=>m.id==='training')
     return [...visible.filter(m=>m.id!=='training'),...live,...training]

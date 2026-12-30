@@ -71,5 +71,16 @@
       "index/index"
     ],
     "version": "1.1.0"
+  },
+  {
+    "id": "duty",
+    "name": "易码付值日",
+    "summary": "发布每日和每周值日安排，提醒对应员工",
+    "route": "/modules/duty/index/index",
+    "pages": [
+      "index/index",
+      "detail/index"
+    ],
+    "version": "1.0.0"
   }
 ]

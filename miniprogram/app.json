@@ -60,6 +60,14 @@
       "pages": [
         "index/index"
       ]
+    },
+    {
+      "root": "modules/duty",
+      "name": "duty",
+      "pages": [
+        "index/index",
+        "detail/index"
+      ]
     }
   ],
   "window": {

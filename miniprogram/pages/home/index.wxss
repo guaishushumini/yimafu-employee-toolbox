@@ -79,3 +79,9 @@
 @keyframes xwOrbit{to{transform:rotate(360deg)}}
 /* 小程序端通过 onPageScroll 更新 top，助手跟着页面上下移动。 */
 .wukong-fab{top:70vh;bottom:auto!important;transition:top .28s ease,transform .28s ease;will-change:top,transform}
+.wukong-hero-orbit{position:absolute;top:23rpx;width:184rpx;height:184rpx;border:3rpx solid #f4c2a7;border-radius:50%;box-shadow:0 0 0 12rpx #fff0e433;animation:xwOrbit 8s linear infinite}
+.wukong-hero-character{position:relative;z-index:1;width:190rpx;height:190rpx;display:block}
+.wukong-hero-character>image:first-child{width:190rpx;height:190rpx}
+.wukong-hero-character .wukong-chest-badge{position:absolute;left:50%;top:56%;z-index:2;width:30rpx;height:30rpx;transform:translate(-50%,-50%);filter:drop-shadow(0 2rpx 3rpx rgba(22,65,140,.35))}
+
+.logo-duty .app-icon{background:linear-gradient(145deg,#79d8ff,#2863ef);box-shadow:inset 0 2rpx 2rpx rgba(255,255,255,.55),0 8rpx 18rpx rgba(40,99,239,.2)}

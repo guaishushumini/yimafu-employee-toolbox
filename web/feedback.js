@@ -27,7 +27,7 @@ function row(x,admin=false){
 }
 function messages(){
   const rows=app.feedbackMessages||[]
-  return `<section class="fb-content">${viewNav()}<section class="fb-panel"><div class="fb-message-list">${rows.length?rows.map(x=>`<div class="fb-message row"><div class="grow"><b>${esc(x.title)}</b><small>${esc(x.summary)}　·　${esc(x.createdAt)}</small></div>${x.feedbackId?btn('feedbackDetail','打开','','link',x.feedbackId):''}${!x.readAt?btn('feedbackRead','标为已读','Check','link',x.id):''}</div>`).join(''):empty('暂无消息')}</div></section></section>`
+  return `<section class="fb-content">${viewNav()}<section class="fb-panel"><div class="fb-message-list">${rows.length?rows.map(x=>`<div class="fb-message row"><div class="grow"><b>${esc(x.title)}</b><small>${esc(x.summary)}　·　${esc(x.createdAt)}</small></div>${x.dutyId?btn('dutyDetail','查看值日','CalendarCheck','link',x.dutyId):x.feedbackId?btn('feedbackDetail','打开','','link',x.feedbackId):''}${!x.readAt?btn('feedbackRead','标为已读','Check','link',x.id):''}</div>`).join(''):empty('暂无消息')}</div></section></section>`
 }
 function feed(){
   const rows=app.feedback||[]

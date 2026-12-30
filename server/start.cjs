@@ -187,6 +187,20 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     return {name,received:range.end+1,total:range.total,complete}
   }
   const actors=()=>[...users,...(store.get().accounts||[])]
+  const duty=require('../modules/duty/index.cjs')
+  let dutyTicking=false
+  const runDutyReminders=()=>{
+    if(dutyTicking)return
+    dutyTicking=true
+    try{
+      const state=structuredClone(store.get()),ctx={changed:false,wechat:wechatNotifier}
+      duty.tick(state,actors(),ctx)
+      if(ctx.changed){store.save(state);wechatNotifier.processSoon()}
+    }finally{dutyTicking=false}
+  }
+  runDutyReminders()
+  const dutyTimer=setInterval(runDutyReminders,60000)
+  dutyTimer.unref?.()
   upgradeProviders(store,actors())
   const verify=require('../modules/verify/service.cjs').createVerify({store,demo,config:config.verification})
   const launch=require('../modules/launch/index.cjs').createLaunch({store,actors,demo})
@@ -235,6 +249,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     const actor=actors().find(u=>u.id===auth.id)
     ensure(access.enabled(store.get(),actor),'账号已停用',401)
     const user=access.identity(store.get(),actor)
+    runDutyReminders()
     const setup=!demo&&setupFor(store.get(),actor)
     if(setup){
       if(route==='home')return {demo,setup,user:{role:'provider',username:setup==='activate'?'':user.username,phone:setup==='register'?user.phone:''}}

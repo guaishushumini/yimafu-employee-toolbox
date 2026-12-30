@@ -1,4 +1,4 @@
-import {connectCalls,bindPress} from './wukong-calls.js?v=2.1.21'
+import {connectCalls,bindPress} from './wukong-calls.js?v=2.1.22'
 import {merchantPage} from './merchants.js'
 import {loginFields,syncPortal,setupLogin,maskPhone} from './password.js'
 import {loadLaunch,launchPage} from './launch.js'
@@ -11,7 +11,8 @@ import {loadWechat,wechatPage} from './wechat.js'
 import {loadNotifications,notificationsPage} from './notifications.js'
 import {loadAnnouncements,announcementsPage,announcementGate} from './announcements.js'
 import {albumPage,loadAlbum} from './album.js'
-import {downloadCenterPage,mountDownloadQr} from './downloads.js?v=2.1.21'
+import {loadDuty,dutyPage} from './duty.js'
+import {downloadCenterPage,mountDownloadQr} from './downloads.js?v=2.1.22'
 import {resonance,dailyAt,floatingAt,loveAt,contentCount,boost as wukongBoost,weekIndex} from './xiaowukong-content.js'
 const pcTraining=['training','培训中心','GraduationCap']
 import {$,app,actions,api,hr,btn,link,primary,icon,tile,badge,esc,canOpenSystem,roleName,dialog,closeAll,toast,fail,input,setSession,getSession,empty,formDialog,area,agree,notice,kv} from './ui.js'
@@ -21,7 +22,7 @@ import {steps} from './hr/actions.js'
 import {work,modules,logs,logRows,moduleCards,manage,appVisibility,xiaowukongConfig} from './platform.js'
 const main=[['work','工作台','LayoutDashboard'],['modules','模块中心','Boxes'],['notifications','重要通知','Bell'],['announcements','公告中心','Megaphone']]
 const services=[['verify','易码付核验通','ScanFace'],['launch','支付宝小程序上架','Rocket']]
-const business=[['battle','战役数据大屏','Activity'],['feedback','吐槽大会','MessageSquare'],['album','王牌军相册','LibraryBig']]
+const business=[['battle','战役数据大屏','Activity'],['feedback','吐槽大会','MessageSquare'],['album','王牌军相册','LibraryBig'],['duty','易码付值日','CalendarCheck']]
 const campaigns=['campaigns','自定义战役','Activity']
 const quick=[['downloads','下载中心','Download']]
 const isBattle=k=>k==='battle'||k==='campaigns'
@@ -29,7 +30,7 @@ const admin=[['members','账号权限','UsersRound'],['merchants','商户管理'
 const sectionIcons={services:'WalletCards',business:'Activity',hr:'BriefcaseBusiness',system:'ShieldCheck'}
 const current=()=>[...main,...services,...business,...nav,...admin,pcTraining,campaigns,...quick,['feedbackPublish','发布反馈','MessageSquare']].find(x=>x[0]===app.page)
 const isHr=()=>nav.some(x=>x[0]===app.page)
-const permitted=k=>['feedback','feedbackPublish'].includes(k)?app.home.user.role!=='merchant'&&app.home.catalog.some(m=>m.id==='feedback'):services.some(([id])=>id===k)?app.home.catalog.some(m=>m.id===k):isBattle(k)?app.home.grants.battle>0:k!=='training'||app.home.grants.training>0
+const permitted=k=>['feedback','feedbackPublish'].includes(k)?app.home.user.role!=='merchant'&&app.home.catalog.some(m=>m.id==='feedback'):k==='duty'?app.home.catalog.some(m=>m.id==='duty'):services.some(([id])=>id===k)?app.home.catalog.some(m=>m.id===k):isBattle(k)?app.home.grants.battle>0:k!=='training'||app.home.grants.training>0
 function sections(){
   const {canHR}=app.home
   return [
@@ -106,7 +107,7 @@ function render(){
   if(app.home.user.role==='merchant')return merchantHome()
   if(app.phone){mobile();mountFloatingWukong();return}
   if(isBattle(app.page)){ $('#app').innerHTML=battle();bindBattle();return }
-  const fn=({work,modules,notifications:notificationsPage,announcements:announcementsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback,feedbackPublish:feedbackPublishPage,album:albumPage,downloads:downloadCenterPage})[app.page]||pageList
+  const fn=({work,modules,notifications:notificationsPage,announcements:announcementsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback,feedbackPublish:feedbackPublishPage,album:albumPage,duty:dutyPage,downloads:downloadCenterPage})[app.page]||pageList
   $('#app').innerHTML=sidebar()+'<div class="shell">'+top()+'<main>'+fn()+'</main></div>'
   mountFloatingWukong()
   if(app.page==='training')bindTraining()
@@ -145,7 +146,9 @@ actions.refresh=async()=>{
   if(isBattle(app.page)){await loadBattle();if(v===version)render();return}
   if(app.page==='feedback'){await loadFeedback();if(v===version)render();return}
   if(app.page==='feedbackPublish'){await loadFeedbackPublish();if(v===version)render();return}
+  if(app.page==='duty'){await loadDuty();if(v===version)render();return}
   if((app.phone?app.view:app.page)==='album')await loadAlbum()
+  if((app.phone?app.view:app.page)==='duty')await loadDuty()
   if(app.page==='wechat'){await loadWechat();if(v===version)render();return}
   if(app.page==='notifications'){await loadNotifications();if(v===version)render();return}
   if(app.page==='announcements'){await loadAnnouncements();if(v===version)render();return}
@@ -309,9 +312,9 @@ actions.preview=id=>{
   $('.dtop button',d).addEventListener('click',()=>actions.refresh().catch(fail))
 }
 const taskRow=t=>`<button class="mrow" data-act="myTask" data-id="${t.id}">${tile('FileCheck2','blue')}<span><b>${t.autoCheck?'全量核验':'个人征信自查'}</b><small>截止 ${t.expiry}</small></span>${badge(t.state)}${icon('ChevronRight',15)}</button>`
-const pages={launch:'支付宝小程序上架',verify:'易码付核验通',feedback:'吐槽大会',feedbackPublish:'发布反馈',album:'王牌军相册',home:'易码付百宝箱',hr:'人事百宝箱',create:'创作中心',me:'我的',desk:'风险排查',guide:'自查指引'}
-function miniIcon(id){return ({feedback:'MessageSquare',hr:'ShieldCheck',launch:'Boxes',verify:'ScanSearch',training:'BookOpen'}[id]||'LayoutGrid')}
-function miniLogo(id){return ({feedback:'feedback',hr:'hr',launch:'launch',wechat:'wechat',verify:'verify',training:'training'}[id]||'custom')}
+const pages={launch:'支付宝小程序上架',verify:'易码付核验通',feedback:'吐槽大会',feedbackPublish:'发布反馈',album:'王牌军相册',duty:'易码付值日',home:'易码付百宝箱',hr:'人事百宝箱',create:'创作中心',me:'我的',desk:'风险排查',guide:'自查指引'}
+function miniIcon(id){return ({feedback:'MessageSquare',hr:'ShieldCheck',launch:'Boxes',verify:'ScanSearch',training:'BookOpen',duty:'CalendarCheck'}[id]||'LayoutGrid')}
+function miniLogo(id){return ({feedback:'feedback',hr:'hr',launch:'launch',wechat:'wechat',verify:'verify',training:'training',duty:'duty'}[id]||'custom')}
 function mobileCatalog(){
   const catalog=[...(app.home?.catalog||[])],order=app.home?.layout?.order||[],byId=new Map(catalog.map(m=>[m.id,m]))
   const result=order.map(id=>byId.get(id)).filter(Boolean)
@@ -319,7 +322,7 @@ function mobileCatalog(){
   return result
 }
 function miniCard(m,index,editing,total){return `<div class="mini-app-card logo-${miniLogo(m.id)}"><button class="mini-app-open" data-act="mobile" data-id="${esc(m.id)}"><span class="mini-app-icon">${icon(miniIcon(m.id),25)}</span><span class="mini-app-copy"><b>${esc(m.name)}</b><small>${esc(m.summary)}</small></span></button>${editing?`<div class="mini-layout-controls"><button data-act="layoutMove" data-id="${index}|-1" ${index?'':'disabled'}>上移</button><button data-act="layoutMove" data-id="${index}|1" ${index===total-1?'disabled':''}>下移</button></div>`:''}</div>`}
-function miniMessage(m){return `<button class="mini-message" data-act="mobile" data-id="feedback"><span class="mini-message-icon">${icon('Bell',21)}</span><span><b>${esc(m.title)}</b><small>${esc(m.summary)} · ${esc(m.createdAt)}</small></span>${m.readAt?'':'<em>未读</em>'}</button>`}
+function miniMessage(m){return `<button class="mini-message" data-act="mobileMessage" data-id="${esc(m.dutyId||m.feedbackId||'')}" data-kind="${m.dutyId?'duty':'feedback'}"><span class="mini-message-icon">${icon(m.dutyId?'CalendarCheck':'Bell',21)}</span><span><b>${esc(m.title)}</b><small>${esc(m.summary)} · ${esc(m.createdAt)}</small></span>${m.readAt?'':'<em>未读</em>'}</button>`}
 const wukongQuotes=resonance
 function wukongNow(){
   const now=new Date(),week=weekIndex(now)
@@ -327,10 +330,10 @@ function wukongNow(){
 }
 function mobileWukong(){
   const now=wukongNow(),quote=app.wukongManualQuote||now.quote,messages=app.wukongMessages||[]
-  const fab='<button class="mobile-wukong-fab" data-act="xiaowukong" aria-label="打开小悟空"><img src="/assets/Xiaowukong.png" alt=""><span><b>小悟空</b><small>陪你聊两句</small></span><span class="mobile-wukong-bubble">'+esc(now.floating)+'</span></button>'
+  const fab='<button class="mobile-wukong-fab" data-act="xiaowukong" aria-label="打开小悟空"><span class="mobile-wukong-character"><img src="/assets/Xiaowukong.png" alt=""><img class="mobile-wukong-chest-badge" src="/assets/brand.svg" alt="易码付"></span><span><b>小悟空</b><small>陪你聊两句</small></span><span class="mobile-wukong-bubble">'+esc(now.floating)+'</span></button>'
   if(!app.xiaowukongOpen)return fab
   const log=messages.map(m=>`<div class="mobile-wukong-line ${m.mine?'mine':''}"><span>${esc(m.text)}</span></div>`).join('')
-  return `<div class="mobile-wukong-layer"><div class="mobile-wukong-panel"><div class="mobile-wukong-head"><div class="mobile-wukong-avatar"><img src="/assets/Xiaowukong.png" alt=""></div><div><b>小悟空</b><small>J A R V I S · 情绪陪伴</small></div><button data-act="xiaowukong" aria-label="关闭">×</button></div><div class="mobile-wukong-greeting">师父，今天也辛苦了，先喝口水再继续。<small>想聊天、听一句喜欢的话，或者来点打气，我都在。</small></div><div class="mobile-wukong-hero"><span></span><img src="/assets/Xiaowukong.png" alt=""><b>师父，我在！</b><small>点一下就能继续聊</small></div><div class="mobile-wukong-card"><div class="mobile-wukong-label">今日共鸣 <button data-act="mobileWukongRefresh">换一句</button></div><p>${esc(quote)}</p></div><div class="mobile-wukong-card"><div class="mobile-wukong-label">至尊宝情话</div><p>${esc(now.love)}</p></div><div class="mobile-wukong-card boost"><div class="mobile-wukong-label">今日打气</div><p>${esc(now.boost)}</p></div><div class="mobile-wukong-chat"><div class="mobile-wukong-label">和小悟空聊聊</div><div class="mobile-wukong-prompts"><button data-act="mobileWukongPrompt" data-id="大话西游">讲讲《大话西游》</button><button data-act="mobileWukongPrompt" data-id="紫霞仙子">聊聊紫霞仙子</button></div><div class="mobile-wukong-log">${log||'<p class="mobile-wukong-empty">把今天的心情告诉我，我会认真听。</p>'}</div><div class="mobile-wukong-input-row"><input class="mobile-wukong-input" placeholder="说说你现在的心情" maxlength="120"><button data-act="mobileWukongSend" aria-label="发送">${icon('Send',18)}</button></div></div></div></div>${fab}`
+  return `<div class="mobile-wukong-layer"><div class="mobile-wukong-panel"><div class="mobile-wukong-head"><div class="mobile-wukong-avatar"><img src="/assets/Xiaowukong.png" alt=""></div><div><b>小悟空</b><small>J A R V I S · 情绪陪伴</small></div><button data-act="xiaowukong" aria-label="关闭">×</button></div><div class="mobile-wukong-greeting">师父，今天也辛苦了，先喝口水再继续。<small>想聊天、听一句喜欢的话，或者来点打气，我都在。</small></div><div class="mobile-wukong-hero"><span></span><span class="mobile-wukong-hero-character"><img src="/assets/Xiaowukong.png" alt=""><img class="mobile-wukong-chest-badge" src="/assets/brand.svg" alt="易码付"></span><b>师父，我在！</b><small>点一下就能继续聊</small></div><div class="mobile-wukong-card"><div class="mobile-wukong-label">今日共鸣 <button data-act="mobileWukongRefresh">换一句</button></div><p>${esc(quote)}</p></div><div class="mobile-wukong-card"><div class="mobile-wukong-label">至尊宝情话</div><p>${esc(now.love)}</p></div><div class="mobile-wukong-card boost"><div class="mobile-wukong-label">今日打气</div><p>${esc(now.boost)}</p></div><div class="mobile-wukong-chat"><div class="mobile-wukong-label">和小悟空聊聊</div><div class="mobile-wukong-prompts"><button data-act="mobileWukongPrompt" data-id="大话西游">讲讲《大话西游》</button><button data-act="mobileWukongPrompt" data-id="紫霞仙子">聊聊紫霞仙子</button></div><div class="mobile-wukong-log">${log||'<p class="mobile-wukong-empty">把今天的心情告诉我，我会认真听。</p>'}</div><div class="mobile-wukong-input-row"><input class="mobile-wukong-input" placeholder="说说你现在的心情" maxlength="120"><button data-act="mobileWukongSend" aria-label="发送">${icon('Send',18)}</button></div></div></div></div>${fab}`
 }
 function mobile(){
   const {tasks,user,canHR,messageCount}=app.home
@@ -353,6 +356,7 @@ function mobile(){
   if(p==='feedback')body=feedback()
   if(p==='feedbackPublish')body=feedbackPublishPage({mobile:true})
   if(p==='album')body=albumPage()
+  if(p==='duty')body=dutyPage({mobile:true})
   if(p==='hr')body=`<div class="mhero"><img class="art" src="/assets/shield.svg" alt=""><h1>人事百宝箱</h1><p>员工自查与进度跟踪</p></div>
     <section class="box mini-insurance"><div class="row"><span class="mini-insurance-icon">${tile('HeartHandshake','teal',22)}</span><span class="grow"><b>我的商业险</b><small>我的保障</small></span><span class="mini-insurance-status">在保</span></div><div class="mini-insurance-grid"><div><small>保障类型</small><b>员工</b></div><div><small>投保日期</small><b>2025-12-01</b></div><div><small>保障状态</small><b class="ok">保障中</b></div></div></section>
     ${canHR?'<button class="box mrow" data-act="nav" data-id="risk">'+tile('ShieldCheck')+'<span>员工风险排查</span>'+icon('ChevronRight')+'</button>':''}
@@ -373,7 +377,7 @@ function mobile(){
 actions.xiaowukong=()=>{
   if(app.phone){app.xiaowukongOpen=!app.xiaowukongOpen;render();return}
   const now=wukongNow(),quote=app.wukongManualQuote||now.quote
-  dialog('小悟空',`<div class="xiaowukong-dialog"><div class="xiaowukong-profile"><img src="/assets/Xiaowukong.png" alt=""><div><b>小悟空</b><small>J A R V I S · 情绪陪伴</small></div><span class="badge teal">已开启</span></div><div class="xiaowukong-greeting">曾经有一份真诚的爱情放在我面前。<small>想聊天、听一句喜欢的话，或者来点打气，我都在。</small></div><div class="xiaowukong-hero-figure"><span class="xiaowukong-hero-orbit"></span><img src="/assets/Xiaowukong.png" alt=""><b>师父，我在！</b><small>点一下就能继续聊</small></div><div class="xiaowukong-quote"><div class="xiaowukong-label">今日共鸣 ${btn('xiaowukongRefresh','换一句','RefreshCw','link')}</div><p class="xw-quote-text">${esc(quote)}</p></div><div class="xiaowukong-quote"><div class="xiaowukong-label">至尊宝情话</div><p>${esc(now.love)}</p></div><div class="xiaowukong-quote boost"><div class="xiaowukong-label">今日打气</div><p>${esc(now.boost)}</p></div><div class="xiaowukong-chat"><div class="xiaowukong-label">和小悟空聊聊</div><div class="xiaowukong-prompts">${btn('xiaowukongPrompt','讲讲《大话西游》','','','大话西游')}${btn('xiaowukongPrompt','聊聊紫霞仙子','','','紫霞仙子')}</div><div class="xw-chat-log"><p class="xw-chat-empty">把今天的心情告诉我，我会认真听。</p></div><div class="xw-chat-row"><input class="xw-chat-input" placeholder="说说你现在的心情" maxlength="120"><button data-act="xiaowukongSend" aria-label="发送">${icon('Send',18)}</button></div></div></div>`,app.canCall?btn('xiaowukongCall','呼叫员工','Bell','btn primary')+btn('wkHistory','呼叫记录'):'','xiaowukong-dialog')
+  dialog('小悟空',`<div class="xiaowukong-dialog"><div class="xiaowukong-profile"><img src="/assets/Xiaowukong.png" alt=""><div><b>小悟空</b><small>J A R V I S · 情绪陪伴</small></div><span class="badge teal">已开启</span></div><div class="xiaowukong-greeting">曾经有一份真诚的爱情放在我面前。<small>想聊天、听一句喜欢的话，或者来点打气，我都在。</small></div><div class="xiaowukong-hero-figure"><span class="xiaowukong-hero-orbit"></span><span class="xiaowukong-hero-character"><img src="/assets/Xiaowukong.png" alt=""><img class="xiaowukong-chest-badge" src="/assets/brand.svg" alt="易码付"></span><b>师父，我在！</b><small>点一下就能继续聊</small></div><div class="xiaowukong-quote"><div class="xiaowukong-label">今日共鸣 ${btn('xiaowukongRefresh','换一句','RefreshCw','link')}</div><p class="xw-quote-text">${esc(quote)}</p></div><div class="xiaowukong-quote"><div class="xiaowukong-label">至尊宝情话</div><p>${esc(now.love)}</p></div><div class="xiaowukong-quote boost"><div class="xiaowukong-label">今日打气</div><p>${esc(now.boost)}</p></div><div class="xiaowukong-chat"><div class="xiaowukong-label">和小悟空聊聊</div><div class="xiaowukong-prompts">${btn('xiaowukongPrompt','讲讲《大话西游》','','','大话西游')}${btn('xiaowukongPrompt','聊聊紫霞仙子','','','紫霞仙子')}</div><div class="xw-chat-log"><p class="xw-chat-empty">把今天的心情告诉我，我会认真听。</p></div><div class="xw-chat-row"><input class="xw-chat-input" placeholder="说说你现在的心情" maxlength="120"><button data-act="xiaowukongSend" aria-label="发送">${icon('Send',18)}</button></div></div></div>`,app.canCall?btn('xiaowukongCall','呼叫员工','Bell','btn primary')+btn('wkHistory','呼叫记录'):'','xiaowukong-dialog')
 }
 actions.xiaowukongRefresh=()=>{app.wukongQuoteIndex=((app.wukongQuoteIndex||0)+1)%wukongQuotes.length;app.wukongManualQuote=wukongQuotes[app.wukongQuoteIndex];const el=document.querySelector('.xw-quote-text');if(el)el.textContent=app.wukongManualQuote}
 actions.xiaowukongSend=()=>{
@@ -410,6 +414,7 @@ actions.layoutColumns=async columns=>{
   try{app.home.layout={order:mobileCatalog().map(m=>m.id),columns};await api('layout/save',app.home.layout);render();toast('卡片布局已保存')}catch(e){fail(e)}
 }
 actions.mobile=async id=>{closeAll();app.view=id;await actions.refresh();scrollTo(0,0)}
+actions.mobileMessage=async(id,el)=>{const row=(app.messages||[]).find(x=>(x.dutyId||x.feedbackId)===id);if(row)await api('feedback/read',{id:row.id});if(el?.dataset.kind==='duty'){const x=await api('duty/detail',{id}),e=x.entry;return dialog('值日安排',`<p>${esc(x.plan.title)} · ${esc(e.date)}</p><div class="kv"><span>事项</span><div>${esc(e.task)}</div><span>地点</span><div>${esc(e.location||'—')}</div><span>时间</span><div>${esc(e.time||'全天')}</div><span>状态</span><div>${badge(e.status,e.status==='已完成'?'teal':'orange')}</div></div>`,e.status==='已完成'?'':btn('dutyComplete','标记已完成','Check','btn primary',e.id))}return actions.mobile('feedback')}
 actions.myTask=id=>{
   const t=app.home.tasks.find(x=>x.id===id)
   const files=(t.attachments||[]).map(x=>`<div class="mini-uploaded"><b>${esc(x.channel)}</b><small>${esc(x.date)} · 已回传员工档案</small></div>`).join('')
@@ -480,7 +485,7 @@ async function start(){
   const {demo}=await api('mode');app.demo=demo
   if(app.phone){
     const page=new URLSearchParams(location.search).get('page')
-    app.view=['hr','verify','launch','feedback','album'].includes(page)?page:'home'
+    app.view=['hr','verify','launch','feedback','album','duty'].includes(page)?page:'home'
   }
   if(!getSession()){
     if(!app.phone||!demo&&!getSession('web')||new URLSearchParams(location.search).get('portal')==='merchant')return actions.login()
