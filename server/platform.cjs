@@ -1,4 +1,4 @@
-const {ensure,allow,find,field,uid,pick}=require('./common.cjs')
+const {ensure,allow,find,field,uid,pick,hasEmployeeFeatures}=require('./common.cjs')
 const access=require('./access.cjs')
 const {battles,companyScreen}=require('./battles.cjs')
 const hr=require('../modules/hr/index.cjs')
@@ -67,8 +67,15 @@ function dispatch(state,user,route,b,context){
   const live=(g.modules?state.modules:[]).filter(m=>m.live&&m.active).map(m=>({...m.live,active:true,id:m.id,owner:m.owner,version:m.version}))
   const hrOn=!!g.hr&&!state.disabled.includes('hr')
   const catalogFor=()=>{
-    const visible=built.filter(m=>m.active&&(m.id!=='feedback'||user.staffId||g.hr>0||['admin','manager','hr'].includes(user.role))&&(m.id!=='duty'||duty.manager(state,user))&&
-      (m.id==='appeals'?appeals.canCreate(user,state):(user.role==='merchant'?m.id===user.business&&g[m.id]>0:(g[m.id]??!user.agencyId))))
+    const visible=built.filter(m=>{
+      if(!m.active)return false
+      if(m.id==='appeals')return appeals.canCreate(user,state)
+      if(user.role==='merchant')return m.id===user.business&&g[m.id]>0
+      if(['feedback','album','work'].includes(m.id)&&user.role==='agent')return hasEmployeeFeatures(user)
+      if(m.id==='feedback')return !!user.staffId||g.hr>0||['admin','manager','hr'].includes(user.role)
+      if(m.id==='duty')return !user.agencyId&&duty.manager(state,user)
+      return g[m.id]??!user.agencyId
+    })
     const training=visible.filter(m=>m.id==='training')
     return [...visible.filter(m=>m.id!=='training'),...live,...training]
   }
@@ -100,7 +107,7 @@ function dispatch(state,user,route,b,context){
     // 由 training 接口继续执行服务端权限校验。吐槽大会在演示环境也保持可见，
     // 方便直接在微信体验版查看匿名评论和口令红包流程。
     const catalog=catalogFor()
-    const messageCount=(state.feedback?.messages||[]).filter(x=>x.userId===user.id&&!x.readAt).length
+    const messageCount=(state.feedback?.messages||[]).filter(x=>!x.readAt&&feedback.canReadMessage(user,x)).length
     const notificationCount=(state.notifications?.items||[]).filter(x=>!x.archived&&(!x.expiresAt||Date.parse(x.expiresAt)>=Date.now())&&(x.audience==='all'||(x.audience==='staff'&&user.role!=='merchant')||(x.audience==='hr'&&['admin','manager','hr'].includes(user.role)))&&!state.notifications?.reads?.[user.id]?.[x.id]).length
     const announcementCount=(state.announcements?.items||[]).filter(x=>!x.archived&&(!x.expiresAt||Date.parse(x.expiresAt)>=Date.now())&&(x.audience==='all'||(x.audience==='staff'&&user.role!=='merchant')||(x.audience==='hr'&&['admin','manager','hr'].includes(user.role)))&&!state.announcements?.acks?.[user.id]?.[x.id]).length
     const trainingReportCount=(state.school?.reports||[]).filter(x=>x.status==='待查看'&&(user.role==='admin'||x.reviewerIds?.includes(user.id))).length

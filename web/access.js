@@ -23,6 +23,9 @@ const tags=g=>'<div class="perm-tags">'+(parts.filter(([k])=>g[k]).map(([k,name]
 const root=()=>app.home.user.role==='admin'
 const openingOption=(org,u)=>root()&&org?.grants.verify?
  '<label class="agree"><input type="checkbox" name="canOpenVerify" value="1" '+(u?.canOpenVerify?'checked':'')+'>允许新增核验商户并查看本人门店明细。设备绑定仍需综合平台授予 devices.bind。关闭核验通时自动收回。</label>':''
+const employeeOption=(org,u)=>root()&&org?
+ '<label class="agree"><input type="checkbox" name="employeeFeatures" value="1" '+(u?.employeeFeatures?'checked':'')+'><span><b>基础员工功能</b><br>可参与吐槽大会、查看员工相册、使用图文模块和小程序作业端。仅对本账号生效，不开放人事档案和管理权限。</span></label>':''
+const canReset=u=>root()||!u.employeeFeatures
 const assigned=id=>app.access.agencies.filter(a=>a.managerId===id)
 const isManager=u=>u.role==='manager'
 const organizationOptions=()=>[['','全部组织'],...(root()?[['managers','管理员'],['internal','公司内部']]:[]),...app.access.agencies.map(a=>[a.id,a.name])]
@@ -102,8 +105,8 @@ function list(){
  ])):table(['账号 / 登录编号','所属组织','授权板块','状态','操作'],rows.map(u=>[
    '<b>'+esc(u.name)+'</b><small class="acc-sub">'+esc(u.username||u.no||(u.independent?'独立账号':roleName[u.role]))+(u.bound?' · 微信已绑定':'')+'</small><small class="acc-sub">'+esc(maskPhone(u.phone))+(u.initial?' · 待改密':'')+'</small>',
    isManager(u)?badge('管理员','purple')+'<small class="acc-sub">'+assigned(u.id).length+' 家代理商</small>':u.role==='admin'?badge('最高管理员','blue'):esc(orgName(u)),
-   u.role==='admin'?badge('全部管理权限','purple'):tags(u.grants)+(u.permissionMode==='role'?badge('角色默认','blue'):badge('个人调整','purple'))+(u.canOpenVerify?badge('可新增核验商户','teal'):''),active(u),
-   u.managed?'<div class="actions wrap">'+link('grantEdit','业务权限',u.id)+(root()&&!app.home.demo&&u.canOpenVerify&&!u.disabled&&!u.orgDisabled&&!u.initial?link('vfOpenMerchant','代开核验商户',u.id):'')+(!u.disabled&&!u.orgDisabled?(root()&&!app.home.demo?link('password','账号密码',u.id):'')+link('accReset','重置密码',u.id):'')+(!u.orgDisabled?link('accToggle',u.disabled?'启用':'停用',u.id):'')+'</div>':'系统账号'
+   u.role==='admin'?badge('全部管理权限','purple'):tags(u.grants)+(u.permissionMode==='role'?badge('角色默认','blue'):badge('个人调整','purple'))+(u.employeeFeatures?badge('基础员工功能','teal'):'')+(u.canOpenVerify?badge('可新增核验商户','teal'):''),active(u),
+   u.managed?'<div class="actions wrap">'+link('grantEdit','业务权限',u.id)+(root()&&!app.home.demo&&u.canOpenVerify&&!u.disabled&&!u.orgDisabled&&!u.initial?link('vfOpenMerchant','代开核验商户',u.id):'')+(!u.disabled&&!u.orgDisabled&&canReset(u)?(root()&&!app.home.demo?link('password','账号密码',u.id):'')+link('accReset','重置密码',u.id):'')+(!u.orgDisabled&&(!u.disabled||canReset(u))?link('accToggle',u.disabled?'启用':'停用',u.id):'')+'</div>':'系统账号'
  ]))
  return result+`<div class="row pager"><span>共 ${matches.length} 条</span><div class="actions">${btn('accPage','','ChevronLeft','ico',-1,page<=1?'disabled':'')}${page} / ${pages}${btn('accPage','','ChevronRight','ico',1,page>=pages?'disabled':'')}</div></div>`
 }
@@ -180,7 +183,7 @@ actions.issue=id=>{
  const selected=id||available.find(x=>x.id===app.filter)?.id||(company?(staff.length?'':'standalone'):available[0].id)
  closeAll()
  const body=field('账号归属',select('agencyId',options,selected))+field('权限来源',select('permissionMode',[['role','跟随角色默认权限'],['personal','单独设置权限']],'role'))+'<div class="two">'+numberField('',true)+phoneField()+'</div>'+notice('编号和手机号均可登录。初始密码为小写 a 加完整手机号，首次登录后直接设置新密码。')+'<div id="issue-fields"></div>'
- const d=formDialog('开通账号',body,'确认开通',b=>change('issue',{phone:b.phone,username:b.username,agencyId:b.agencyId==='standalone'?'':b.agencyId,independent:b.agencyId==='standalone',name:b.name,staffId:b.staffId,permissionMode:b.permissionMode||'role',grants:grants(b),canOpenVerify:company&&b.canOpenVerify==='1'?true:undefined}),'','acc-modal')
+ const d=formDialog('开通账号',body,'确认开通',b=>change('issue',{phone:b.phone,username:b.username,agencyId:b.agencyId==='standalone'?'':b.agencyId,independent:b.agencyId==='standalone',name:b.name,staffId:b.staffId,permissionMode:b.permissionMode||'role',grants:grants(b),canOpenVerify:company&&b.canOpenVerify==='1'?true:undefined,employeeFeatures:company&&b.employeeFeatures==='1'?true:undefined}),'','acc-modal')
  const sel=$('[name=agencyId]',d)
  function refresh(){
   const a=getOrg(sel.value)
@@ -195,7 +198,7 @@ actions.issue=id=>{
   $('.formfoot .primary',d).disabled=locked
   $('#issue-fields',d).innerHTML=locked?(a?notice('该代理商还没有可用板块，请先编辑代理商权限。'):notice('没有待开通的员工档案。可先在员工档案中新增员工，或在上方选择代理商。')+(app.home.canHR?link('nav','前往员工档案','staff'):'')):
    (a?field('账号显示名',input('name','例如 门店运营员',30)):field('选择员工',select('staffId',staff.map(s=>[s.id,s.name+' · '+s.no+' · '+s.dept]))))+ 
-   matrix(source==='role'?bounded(app.access.rolePolicies?.[a?'agent':'employee']||roleDefaults[a?'agent':'employee'],a?.grants):a?Object.fromEntries(parts.map(([k])=>[k,Math.min(a.grants[k]??0,1)])):internal,a?.grants)+openingOption(a)
+   matrix(source==='role'?bounded(app.access.rolePolicies?.[a?'agent':'employee']||roleDefaults[a?'agent':'employee'],a?.grants):a?Object.fromEntries(parts.map(([k])=>[k,Math.min(a.grants[k]??0,1)])):internal,a?.grants)+openingOption(a)+employeeOption(a)
  }
  sel.onchange=refresh
  $('[name=permissionMode]',d).onchange=refresh
@@ -205,7 +208,7 @@ actions.grantEdit=id=>{
  const u=getUser(id),org=getOrg(u.agencyId)
  const sub=isManager(u)?'当前负责 '+assigned(id).length+' 家代理商。收回管理权会同步收回下级的对应权限，相关账号需重新登录。'+managerHint:
    esc(orgName(u))+' · 修改后该账号需要重新登录。'
- formDialog('业务权限 · '+esc(u.name),notice(sub)+field('权限来源',select('permissionMode',[['role','跟随角色默认权限'],['personal','单独设置权限']],u.permissionMode||'personal'))+matrix(u.grants,u.independent?independent:org?.grants,isManager(u))+openingOption(org,u),'保存权限',b=>change('access/grants',{id,revision:u.revision,permissionMode:b.permissionMode,grants:grants(b),canOpenVerify:root()&&u.role==='agent'?b.canOpenVerify==='1':undefined},'账号权限已更新'),'',isManager(u)?'acc-modal manager-modal':'acc-modal')
+ formDialog('业务权限 · '+esc(u.name),notice(sub)+field('权限来源',select('permissionMode',[['role','跟随角色默认权限'],['personal','单独设置权限']],u.permissionMode||'personal'))+matrix(u.grants,u.independent?independent:org?.grants,isManager(u))+openingOption(org,u)+employeeOption(org,u),'保存权限',b=>change('access/grants',{id,revision:u.revision,permissionMode:b.permissionMode,grants:grants(b),canOpenVerify:root()&&u.role==='agent'?b.canOpenVerify==='1':undefined,employeeFeatures:root()&&u.role==='agent'?b.employeeFeatures==='1':undefined},'账号权限已更新'),'',isManager(u)?'acc-modal manager-modal':'acc-modal')
 }
 actions.orgToggle=id=>{
  const a=getOrg(id),op=a.disabled?'启用':'停用'

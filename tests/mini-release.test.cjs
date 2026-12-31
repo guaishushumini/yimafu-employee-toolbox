@@ -192,3 +192,54 @@ test('百宝箱商户独立入口、30天免登录、旧请求不能清空新会
   assert(api.ready())
   assert.notEqual(routes.at(-1),'logout')
 })
+
+test('小程序代理商单账号开通员工功能，同组织其他账号仍无员工入口',async t=>{
+ api.clear()
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'mini-agent-'))
+ const admin={id:'root',name:'测试管理员',role:'admin'}
+ const password='only-for-unit-tests'
+ await initAdmin(tmp,admin,{username:'testadmin',phone:'13800000301',password})
+ const server=createServer({dir:tmp,demo:false,config:{users:[admin]}})
+ server.listen(0,'127.0.0.1');await once(server,'listening')
+ const saved={request:wx.request,setNavigationBarTitle:wx.setNavigationBarTitle}
+ t.after(()=>{Object.assign(wx,saved);server.close();fs.rmSync(tmp,{recursive:true,force:true});api.clear()})
+ wx.setNavigationBarTitle=()=>{}
+ wx.request=async o=>{
+   assert(o.url.startsWith(base))
+   const response=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+o.url.slice(base.length),{
+     method:'POST',headers:{'Content-Type':'application/json',authorization:o.header.Authorization||''},body:JSON.stringify(o.data)})
+   o.success({statusCode:response.status,data:await response.json()})
+ }
+ await api.login({username:'testadmin',password})
+ const grants={battle:1,training:1}
+ const {id:agencyId}=await api.api('access/agency',{name:'测试组织',code:'T01',grants})
+ const phone='13900000201',second='13900000202'
+ const {id}=await api.api('issue',{name:'测试甲',agencyId,phone,grants})
+ await api.api('issue',{name:'测试乙',agencyId,phone:second,grants})
+ await api.api('access/grants',{id,grants,employeeFeatures:true})
+ await api.api('feedback/create',{audienceType:'all',category:'建议',content:'全员消息'})
+ const enter=async phone=>{
+   api.clear()
+   await api.login({username:phone,password:'a'+phone})
+   await api.api('access/password',{password})
+   const page=await open('pages/home')
+   page.onUnload?.()
+   return page
+ }
+ const authorized=await enter(phone)
+ assert.deepEqual(authorized.data.catalog.map(x=>x.id),['work','feedback','appeals','album','training'])
+ authorized.open(tap({id:'feedback'}))
+ assert.equal(events.at(-1),'/modules/feedback/index/index')
+ const feed=await open('modules/feedback/index')
+ assert.equal(feed.data.rows[0].content,'全员消息')
+ assert.equal(feed.data.canReward,false)
+ assert(!('authorId' in feed.data.rows[0]))
+ const album=await open('modules/album/index')
+ assert.equal(album.data.error,'')
+ assert.equal(album.data.canManage,false)
+ assert.equal((await open('pages/create')).data.canCreate,true)
+ const normal=await enter(second)
+ assert.deepEqual(normal.data.catalog.map(x=>x.id),['appeals','training'])
+ assert.equal((await open('pages/create')).data.canCreate,false)
+ for(const name of ['modules/feedback/index','modules/album/index'])assert((await open(name)).data.error)
+})

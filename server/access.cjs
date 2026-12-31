@@ -63,6 +63,7 @@ function canDelegate(user){
 // Check before password work, then again against the exact snapshot being saved.
 function checkAccess(state,user,route,b){
  if(user.role==='admin')return
+ allow(b.employeeFeatures===undefined)
  if(route==='access/merchants'){
    allow(user.role==='agent'&&permittedTypes(state,user).length>0)
    return
@@ -86,6 +87,8 @@ function checkAccess(state,user,route,b){
  allow(['access/grants','disable','access/reset','access/enable'].includes(route))
  const target=state.accounts?.find(a=>a.id===b.id)
  allow(target?.role==='agent'&&owns(target.agencyId))
+ // A delegated password reset must not give a supervisor the employee's access.
+ if(target.employeeFeatures)allow(!['access/reset','access/enable'].includes(route))
 }
 function agencyOf(state,u){
  if(u.role==='merchant')return merchants(state).find(m=>m.id===u.id)
@@ -125,9 +128,12 @@ function identity(state,u){
  const source=u.role==='admin'?defaults('admin'):u.permissionsMode==='role'?roleDefaults(state,u.role):(u.grants||roleDefaults(state,u.role))
  const grants=u.role==='admin'?source:cap(source,u.role==='agent'?orgLimit(state,org):full)
  const role=['admin','manager','agent'].includes(u.role)?u.role:grants.hr===2?'hr':'employee'
+ const employeeFeatures=role==='agent'&&u.employeeFeatures===true
+ // The opt-in is per login. Never copy it to the agency or its role template.
+ if(employeeFeatures)grants.modules=1
  const login=entryFor(state,id)
  return {id,name,no,role,grants,...(role==='manager'?{delegable:delegable(u),canDelegate:canDelegate(u)}:{}),
-   ...(role==='agent'?{canOpenVerify:grants.verify>0&&u.canOpenVerify===true}:{}),
+   ...(role==='agent'?{employeeFeatures,canOpenVerify:grants.verify>0&&u.canOpenVerify===true}:{}),
    username:login?.username||'',phone:login?.phone||'',initial:!!login?.initial,hasPassword:!!login?.hash,agencyId:org?.id||'',agencyName:org?.name||'',permissionMode:u.permissionsMode==='role'?'role':'personal'}
 }
 function accountList(state,users){
@@ -164,6 +170,11 @@ function setVerifyOpening(u,b,root){
    u.canOpenVerify=pick(b.canOpenVerify,[true,false])
  }
  if(!u.grants.verify)delete u.canOpenVerify
+}
+function setEmployeeFeatures(u,b,root){
+ if(b.employeeFeatures===undefined)return
+ allow(root&&u.role==='agent'&&!!u.agencyId)
+ u.employeeFeatures=pick(b.employeeFeatures,[true,false])
 }
 function updateAgencies(all,orgs,manager,ctx){
  const limit=delegable(manager)
@@ -266,6 +277,7 @@ function accounts(state,user,route,b,ctx,log){
      u={id:uid(),managed:true,name:field(b.name,30),agencyId:org.id,role:'agent',permissionsMode:b.permissionMode==='role'?'role':'personal',grants:policy(b.grants,orgLimit(state,org))}
      if(u.permissionsMode==='role')u.grants=cap(roleDefaults(state,'agent'),orgLimit(state,org))
      setVerifyOpening(u,b,root)
+     setEmployeeFeatures(u,b,root)
      ensure(!all.some(x=>x.agencyId===org.id&&x.name===u.name),'该代理商已有同名账号')
    }else if(b.independent===true){
      ensure(!b.id&&!b.staffId,'请单独开通独立账号')
@@ -295,6 +307,7 @@ function accounts(state,user,route,b,ctx,log){
    setInitial(state,u,ctx,profile)
    change(u,ctx)
    log((u.role==='manager'?'开通管理员 · ':'开通账号 · ')+u.name,u.id)
+   if(u.employeeFeatures)log('开通基础员工功能 · '+u.name,u.id)
    return {id:u.id,username:profile.username}
  }
  const u=find(all,b.id)
@@ -309,6 +322,8 @@ function accounts(state,user,route,b,ctx,log){
  }
  const org=agencyOf(state,u)
  if(route==='access/grants'){
+   const previousEmployeeFeatures=!!u.employeeFeatures
+   setEmployeeFeatures(u,b,root)
    const limit=u.role==='manager'?full:org?orgLimit(state,org):u.independent?independent:full
    u.permissionsMode=b.permissionMode==='role'?'role':'personal'
    u.grants=u.permissionsMode==='role'?cap(roleDefaults(state,u.role),limit):u.role==='manager'?managerPolicy(b.grants):policy(b.grants,limit)
@@ -318,6 +333,7 @@ function accounts(state,user,route,b,ctx,log){
    else if(!org)u.role=u.grants.hr===2?'hr':'employee'
    const label=previous===!!u.canOpenVerify?'调整业务权限':u.canOpenVerify?'允许新增核验商户':'收回新增核验商户权限'
    log(label+' · '+u.name,u.id)
+   if(previousEmployeeFeatures!==!!u.employeeFeatures)log((u.employeeFeatures?'开通':'收回')+'基础员工功能 · '+u.name,u.id)
  }else if(route==='access/reset'||route==='access/enable'){
    const enabling=route==='access/enable'
    allow(!org||!orgBlocked(state,org))

@@ -27,7 +27,7 @@ function applications(){
   // 微信小程序上架属于系统管理，不放在工作台应用列表。
   modules.delete('wechat')
   if(!app.phone&&grants.battle)tools.push({id:'battle',name:'战役数据大屏',sub:app.home.hasBattleScreen?'N5 店转数据与排名':'追踪目标与团队排名',action:'nav',newTab:app.home.hasBattleScreen,keywords:'业绩 排行榜 战报 数据 指标'})
-  if(!app.phone&&app.home.user.role!=='merchant'&&modules.has('feedback'))tools.push({id:'feedback',name:'吐槽大会',sub:'匿名反馈、建议与表扬',action:'nav',keywords:'吐槽 建议 表扬 求助 反馈'})
+  add('feedback','匿名反馈、建议与表扬','吐槽 建议 表扬 求助 反馈')
   add('hr',canHR?'员工风险排查与档案':'个人自查与任务进度',canHR?'复核 征信 自查 员工档案 官方查询':'征信 员工 任务')
   if(!app.phone&&grants.training){
     tools.push({id:'training',name:'培训中心',sub:'课程学习与考试查分',action:'nav',keywords:'培训 学习 视频 课件 考试 成绩'})

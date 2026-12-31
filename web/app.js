@@ -3,10 +3,10 @@ import {merchantPage} from './merchants.js'
 import {loginFields,syncPortal,setupLogin,maskPhone} from './password.js?v=2.1.28'
 import {loadLaunch,launchPage} from './launch.js'
 import {loadVerify,verifyPage} from './verify.js'
-import {accessPage} from './access.js'
+import {accessPage} from './access.js?v=2.1.40-agent1'
 import {loadBattle,battle,bindBattle,leaveBattle} from './battle.js'
 import {loadTraining,training,bindTraining} from './training.js?v=2.1.29'
-import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage} from './feedback.js?v=2.1.28'
+import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage,messages} from './feedback.js?v=2.1.40-agent1'
 import {loadWechat,wechatPage} from './wechat.js'
 import {loadNotifications,notificationsPage} from './notifications.js?v=2.1.40-fix1'
 import {loadAnnouncements,announcementsPage,announcementGate} from './announcements.js'
@@ -31,7 +31,14 @@ const admin=[['members','账号权限','UsersRound'],['merchants','商户管理'
 const sectionIcons={services:'WalletCards',business:'Activity',hr:'BriefcaseBusiness',system:'ShieldCheck'}
 const current=()=>[...main,...services,...business,...nav,...admin,pcTraining,campaigns,...quick,['feedbackPublish','发布反馈','MessageSquare']].find(x=>x[0]===app.page)
 const isHr=()=>nav.some(x=>x[0]===app.page)
-const permitted=k=>k==='messageCenter'?app.home.user.role!=='merchant':['feedback','feedbackPublish'].includes(k)?app.home.user.role!=='merchant'&&app.home.catalog.some(m=>m.id==='feedback'):k==='appeals'?app.home.catalog.some(m=>m.id==='appeals'):k==='duty'?app.home.catalog.some(m=>m.id==='duty'):services.some(([id])=>id===k)?app.home.catalog.some(m=>m.id===k):isBattle(k)?app.home.grants.battle>0:k!=='training'||app.home.grants.training>0
+function permitted(k){
+  const {user,catalog,grants}=app.home
+  if(k==='messageCenter')return user.role!=='merchant'
+  if(k==='feedbackPublish')k='feedback'
+  if(['feedback','appeals','duty','album'].includes(k)||services.some(([id])=>id===k))return catalog.some(m=>m.id===k)
+  if(isBattle(k))return grants.battle>0
+  return k!=='training'||grants.training>0
+}
 function sections(){
   const {canHR}=app.home
   return [
@@ -56,7 +63,7 @@ function sidebar(){
   const items=rows=>rows.filter(([k])=>permitted(k)).map(([k,title,ic])=>{
     if(k==='battle'&&home.hasBattleScreen)return btn('nav','<span>'+title+'</span>'+icon('ArrowUpRight',15),ic,'nav',k,'title="战役数据大屏（新标签页打开）"')
     const count=k==='messageCenter'?home.messageCount:k==='review'&&h?h.records.filter(pending).length:0
-    if(k==='messageCenter')return btn('messageCenter','<span>'+title+'</span>'+(count?'<em>'+count+'</em>':''),ic,'nav '+(app.page==='feedback'?'active':''),k,'title="消息中心，点击查看全部提醒"')
+    if(k==='messageCenter')return btn('messageCenter','<span>'+title+'</span>'+(count?'<em>'+count+'</em>':''),ic,'nav '+(app.page==='messageCenter'?'active':''),k,'title="消息中心，点击查看全部提醒"')
     return btn('nav','<span>'+title+'</span>'+(count?'<em>'+count+'</em>':''),ic,'nav '+(k===app.page?'active':''),k,'title="'+title+'"')
   }).join('')
   return `<aside><button class="brand" data-act="nav" data-id="work"><img src="/assets/Xiaowukong.png" alt="小悟空"><span>易码付百宝箱<small>小悟空陪伴工作台</small></span></button>
@@ -109,7 +116,7 @@ function render(){
   if(app.home.user.role==='merchant')return merchantHome()
   if(app.phone){mobile();mountFloatingWukong();return}
   if(isBattle(app.page)){ $('#app').innerHTML=battle();bindBattle();return }
-  const fn=({work,modules,notifications:notificationsPage,announcements:announcementsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback,feedbackPublish:feedbackPublishPage,album:albumPage,duty:dutyPage,appeals:appealsPage,downloads:downloadCenterPage})[app.page]||pageList
+  const fn=({work,modules,notifications:notificationsPage,announcements:announcementsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback,messageCenter:messages,feedbackPublish:feedbackPublishPage,album:albumPage,duty:dutyPage,appeals:appealsPage,downloads:downloadCenterPage})[app.page]||pageList
   $('#app').innerHTML=sidebar()+'<div class="shell">'+top()+'<main>'+fn()+'</main></div>'
   mountFloatingWukong()
   if(app.page==='training')bindTraining()
@@ -146,6 +153,8 @@ actions.refresh=async()=>{
     return
   }
   if(isBattle(app.page)){await loadBattle();if(v===version)render();return}
+  if(app.page==='messageCenter'){app.feedbackMessages=await api('feedback/messages');if(v===version)render();return}
+  if(app.phone&&['feedback','feedbackPublish','album','duty'].includes(app.view)&&!permitted(app.view))app.view='home'
   if(app.page==='feedback'){await loadFeedback();if(v===version)render();return}
   if(app.page==='feedbackPublish'){await loadFeedbackPublish();if(v===version)render();return}
   if(app.page==='duty'){await loadDuty();if(v===version)render();return}
@@ -220,7 +229,7 @@ document.addEventListener('change',e=>{
   if(e.target.name==='filter'){app.filter=e.target.value;app.index=1;repaint()}
 })
 actions.paginate=id=>{app.index=Number(id);repaint()}
-actions.messageCenter=async()=>{closeAll();await actions.nav('feedback');await actions.feedbackView('messages')}
+actions.messageCenter=()=>actions.nav('messageCenter')
 actions.inbox=()=>{
   const entries=[]
   if(app.home.notificationCount)entries.push(['notifications','重要通知',app.home.notificationCount])
@@ -418,7 +427,11 @@ actions.layoutColumns=async columns=>{
   columns=Number(columns);if(columns!==2&&columns!==3)return
   try{app.home.layout={order:mobileCatalog().map(m=>m.id),columns};await api('layout/save',app.home.layout);render();toast('卡片布局已保存')}catch(e){fail(e)}
 }
-actions.mobile=async id=>{closeAll();app.view=id;await actions.refresh();scrollTo(0,0)}
+actions.mobile=async id=>{
+  const entry=app.home.catalog.find(x=>x.id===id)
+  if(entry&&(!entry.native||entry.appId||id==='training'))return actions.openModule(id)
+  closeAll();app.view=id;await actions.refresh();scrollTo(0,0)
+}
 actions.mobileMessage=async(id,el)=>{const row=(app.messages||[]).find(x=>(x.dutyId||x.feedbackId)===id);if(row)await api('feedback/read',{id:row.id});if(el?.dataset.kind==='duty'){const x=await api('duty/detail',{id}),e=x.entry;return dialog('值日安排',`<p>${esc(x.plan.title)} · ${esc(e.date)}</p><div class="kv"><span>事项</span><div>${esc(e.task)}</div><span>地点</span><div>${esc(e.location||'—')}</div><span>时间</span><div>${esc(e.time||'全天')}</div><span>状态</span><div>${badge(e.status,e.status==='已完成'?'teal':'orange')}</div></div>`,e.status==='已完成'?'':btn('dutyComplete','标记已完成','Check','btn primary',e.id))}return actions.mobile('feedback')}
 actions.myTask=id=>{
   const t=app.home.tasks.find(x=>x.id===id)

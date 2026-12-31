@@ -18,4 +18,8 @@ function find(rows,id) {
   return row
 }
 function allow(ok) {ensure(ok,'无权访问此功能',403)}
-module.exports={ensure,field,pick,find,allow,uid:randomUUID}
+function hasEmployeeFeatures(user){
+  return ['admin','manager','hr','employee'].includes(user.role)||
+    (user.role==='agent'&&!!user.agencyId&&user.employeeFeatures===true)
+}
+module.exports={ensure,field,pick,find,allow,hasEmployeeFeatures,uid:randomUUID}

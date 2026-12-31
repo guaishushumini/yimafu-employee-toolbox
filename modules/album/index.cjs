@@ -1,4 +1,4 @@
-const {ensure,allow,field,pick,uid}=require('../../server/common.cjs')
+const {ensure,allow,field,pick,uid,hasEmployeeFeatures}=require('../../server/common.cjs')
 
 const MAX_BYTES=4*1024*1024
 const kinds=['年度记忆','关键时刻','团队活动']
@@ -38,7 +38,7 @@ function list(state){
 function handle(state,user,op,b={},context={}){
   const album=bucket(state)
   if(op==='list'){
-    allow(['admin','manager','hr','employee'].includes(user.role))
+    allow(hasEmployeeFeatures(user))
     return list(state)
   }
   allow(managerRoles.has(user.role))

@@ -1,5 +1,5 @@
 const crypto=require('node:crypto')
-const {ensure,allow,field,pick,find,uid}=require('../../server/common.cjs')
+const {ensure,allow,field,pick,find,uid,hasEmployeeFeatures}=require('../../server/common.cjs')
 const {stamp}=require('../hr/matching.cjs')
 
 function seed(){return {items:[],comments:[],reactions:[],reports:[],messages:[],deliveries:[]}}
@@ -15,8 +15,9 @@ const manager=u=>['admin','manager','hr'].includes(u.role)
 const canRevealAnonymous=u=>u?.role==='admin'
 function notify(state,userIds,type,title,summary,feedbackId,ctx){
   state.feedback.messages??=[]
-  const created=[]
+  const created=[],eligible=new Set(ctx.users.filter(recipient).map(u=>u.id))
   for(const userId of new Set(userIds.filter(Boolean))){
+    if(!eligible.has(userId))continue
     const message={id:uid(),userId,type,title,summary,feedbackId,readAt:'',createdAt:stamp()}
     state.feedback.messages.unshift(message);created.push(message)
   }
@@ -31,7 +32,11 @@ function visible(state,user,item){
   if(item.audienceType==='boss')return user.role==='admin'||item.targetUserId===user.id
   return item.targetUserId===user.id
 }
-function people(users,user){return users.filter(x=>x.id!==user.id&&x.role!=='merchant'&&!x.disabled).map(x=>({id:x.id,name:x.name,role:x.role}))}
+function recipient(u){return !u.disabled&&hasEmployeeFeatures(u)}
+function people(users,user){return users.filter(x=>x.id!==user.id&&recipient(x)).map(x=>({id:x.id,name:x.name,role:x.role}))}
+function canReadMessage(user,message){
+  return message.userId===user.id&&(!message.feedbackId||hasEmployeeFeatures(user))
+}
 function readStatus(f,user,item){
   const messages=(f.messages||[]).filter(x=>x.userId===user.id&&x.feedbackId===item.id)
   if(messages.some(x=>!x.readAt))return '未读'
@@ -52,10 +57,12 @@ function summary(f,item,users,viewer){
 }
 function handle(state,user,op,b,ctx){
   state.feedback??=seed(); const f=state.feedback, users=ctx.users
+  // The inbox also contains the user's own appeals and duty reminders.
+  if(op==='messages')return f.messages.filter(x=>canReadMessage(user,x)).slice(0,100)
+  if(op==='read'){const m=find(f.messages,b.id);allow(canReadMessage(user,m));m.readAt=stamp();ctx.changed=true;return {}}
+  allow(hasEmployeeFeatures(user))
   hydrateAliases(f,ctx)
   if(op==='people')return people(users,user)
-  if(op==='messages')return f.messages.filter(x=>x.userId===user.id).slice(0,100)
-  if(op==='read'){const m=find(f.messages,b.id);allow(m.userId===user.id);m.readAt=stamp();ctx.changed=true;return {}}
   if(op==='list'){
     const sort=pick(b.sort||'latest',['latest','hot'])
     const category=['吐槽','建议','表扬','求助'].includes(String(b.category||''))?String(b.category):''
@@ -76,7 +83,7 @@ function handle(state,user,op,b,ctx){
     const audience=pick(b.audienceType,['all','boss','person']),category=pick(b.category,['吐槽','建议','表扬','求助'])
     const content=field(b.content,1000); const mode=pick(b.authorMode||'anonymous',['real','anonymous'])
     let targetUserId=''
-    if(audience==='person'){targetUserId=String(b.targetUserId||'');ensure(users.some(x=>x.id===targetUserId&&x.id!==user.id&&x.role!=='merchant'&&!x.disabled),'请选择有效的指定人')}
+    if(audience==='person'){targetUserId=String(b.targetUserId||'');ensure(users.some(x=>x.id===targetUserId&&x.id!==user.id&&recipient(x)),'请选择有效的指定人')}
     if(audience==='boss')targetUserId=users.find(x=>x.role==='admin')?.id||''
     const item={id:uid(),orgId:'company',authorId:user.id,authorMode:mode,anonymousAlias:mode==='anonymous'?randomAlias():'',audienceType:audience,targetUserId,category,content,status:'待查看',handlerId:'',handlerNote:'',createdAt:stamp(),updatedAt:stamp(),closedAt:'',deletedAt:''}
     f.items.unshift(item);ctx.changed=true
@@ -85,8 +92,8 @@ function handle(state,user,op,b,ctx){
     return summary(f,item,users,user)
   }
   if(op==='reward'){
-    const item=find(f.items,b.id); ensure(!item.deletedAt,'反馈已移除',404)
     allow(['admin','manager'].includes(user.role));
+    const item=find(f.items,b.id); ensure(!item.deletedAt,'反馈已移除',404)
     ensure(!item.reward||item.reward.status==='已领取','这条反馈已经有待领取的打赏')
     const amountText=String(b.amount??'').trim()
     const amount=amountText?Number(amountText):null
@@ -136,4 +143,4 @@ function handle(state,user,op,b,ctx){
   if(op==='update'){const status=pick(b.status,['待查看','已查看','处理中','已回复','已关闭','隐藏']);item.status=status;item.handlerId=user.id;item.handlerNote=field(b.handlerNote||'',500,true);item.updatedAt=stamp();if(status==='已关闭')item.closedAt=stamp();ctx.changed=true;notify(state,[item.authorId,item.targetUserId],'feedback_status','反馈状态已更新','你的反馈状态已更新为“'+status+'”',item.id,ctx);return {}}
   ensure(false,'无此反馈操作',404)
 }
-module.exports={seed,handle,anonymousAliases}
+module.exports={seed,handle,anonymousAliases,canReadMessage}
