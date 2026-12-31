@@ -1,7 +1,12 @@
 const {allow}=require('../../server/common.cjs')
 function handle(state,user,op,b={},ctx={}){
   // Subscription settings stay available independently of the release module.
-  allow(['status','bind','subscribe','reopen'].includes(op))
+  allow(['status','bind','subscribe','reopen','template','test'].includes(op))
+  if(op==='template'||op==='test'){
+    allow(user.role==='admin'&&!ctx.demo)
+    if(op==='template')return ctx.wechat.inspectTemplate()
+    return ctx.wechat.testSelf(state,user,ctx)
+  }
   if(op==='reopen'){
     allow(user.role==='admin')
     state.wechatReminderPrompts??={}

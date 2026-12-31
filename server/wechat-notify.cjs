@@ -1,4 +1,5 @@
 const {ensure,uid}=require('./common.cjs')
+const {stamp}=require('../modules/hr/matching.cjs')
 
 const templateKey={
   feedback_new:'feedback',
@@ -12,16 +13,10 @@ const templateKey={
   appeal_new:'status',
   appeal_update:'status'
 }
-// The current public WeChat mini-program template is used as the safe default
-// when the production config has AppID/AppSecret but no template mapping yet.
-// A deployment-specific mapping in config.wechat.templates still takes
-// precedence, so the template can be replaced without changing source code.
+// WeChat 服务进度提醒 (33592), verified against the project's private template.
 const defaultTemplateId='s8p0mP-GYTAv_GB3_t2tAZ-CdiSF3ihryIR62zrYkEs'
-const defaultTemplates={
-  feedback:{id:defaultTemplateId,fields:{thing1:'title',thing2:'summary',time3:'createdAt'}},
-  status:{id:defaultTemplateId,fields:{thing1:'title',thing2:'summary',time3:'createdAt'}},
-  reward:{id:defaultTemplateId,fields:{thing1:'title',thing2:'summary',time3:'createdAt'}}
-}
+const progressFields={time1:'createdAt',thing2:'summary',thing4:'title'}
+const defaultTemplates={feedback:defaultTemplateId,status:defaultTemplateId,reward:defaultTemplateId}
 const now=()=>new Date().toISOString()
 const accepted=status=>['accept','acceptWithAudio','acceptWithAlert'].includes(status)
 
@@ -35,8 +30,11 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
   const templateInfo=key=>{
     const value=templates[key]
     if(!value)return null
-    if(typeof value==='string')return {id:value,fields:{thing1:'title',thing2:'summary',time3:'createdAt'}}
-    return value.id?{id:value.id,fields:value.fields||{thing1:'title',thing2:'summary',time3:'createdAt'}}:null
+    const id=typeof value==='string'?value:value.id
+    if(!id)return null
+    // Older deployments also copied the wrong field names into their config.
+    if(id===defaultTemplateId)return {id,fields:progressFields}
+    return {id,fields:value.fields||{thing1:'title',thing2:'summary',time3:'createdAt'}}
   }
   const configured=()=>!!appid&&!!secret&&Object.keys(templates).some(key=>templateInfo(key))
   async function token(){
@@ -45,7 +43,7 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     const query=new URLSearchParams({grant_type:'client_credential',appid,secret})
     const res=await fetchImpl('https://api.weixin.qq.com/cgi-bin/token?'+query,{signal:AbortSignal.timeout(8000)})
     const body=await res.json()
-    ensure(!body.errcode&&body.access_token,'微信接口获取 access_token 失败：'+(body.errmsg||body.errcode||res.status),502)
+    ensure(!body.errcode&&body.access_token,'微信凭证获取失败（'+Number(body.errcode||res.status)+'）',502)
     accessToken=body.access_token;accessExpiry=Date.now()+Number(body.expires_in||7200)*1000
     return accessToken
   }
@@ -94,12 +92,43 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     }
     state.feedback.deliveries=state.feedback.deliveries.slice(-20000)
   }
+  async function inspectTemplate(){
+    const info=templateInfo('feedback')
+    ensure(info&&configured(),'未配置微信提醒模板',503)
+    const access=await token()
+    const response=await fetchImpl('https://api.weixin.qq.com/wxaapi/newtmpl/gettemplate?access_token='+encodeURIComponent(access),{signal:AbortSignal.timeout(8000)})
+    const body=await response.json()
+    ensure(!body.errcode&&Array.isArray(body.data),'微信模板查询失败（'+Number(body.errcode||response.status)+'）',502)
+    const template=body.data.find(x=>x.priTmplId===info.id)
+    ensure(template,'当前小程序的模板库中没有配置的提醒模板',404)
+    return {title:template.title,content:template.content,fields:Object.keys(info.fields)}
+  }
+  function lastTest(state,userId){
+    return state.feedback?.deliveries?.findLast(row=>row.test&&row.userId===userId)
+  }
+  function testSelf(state,user,ctx){
+    const info=templateInfo('feedback')
+    ensure(info&&configured(),'未配置微信提醒模板',503)
+    ensure(state.wechatBindings?.[user.id]?.openid,'请先在小程序登录并绑定微信')
+    ensure(accepted(consentFor(state,user.id,info.id)?.status),'请先在小程序允许微信提醒')
+    const previous=lastTest(state,user.id)
+    ensure(!previous||previous.status!=='pending'&&Date.now()-Date.parse(previous.createdAt)>=60000,'请勿重复发送，请稍后查看测试结果',429)
+    const message={id:uid(),type:'notification',userId:user.id,title:'易码付百宝箱',summary:'管理员微信提醒测试',createdAt:stamp(),readAt:'',feedbackId:''}
+    queue(state,[user.id],message)
+    const row=state.feedback.deliveries.at(-1)
+    row.test=true
+    state.feedback.messages??=[]
+    state.feedback.messages.unshift(message)
+    state.feedback.messages.length=Math.min(state.feedback.messages.length,20000)
+    ctx.changed=true
+    return {queued:true}
+  }
   function values(delivery,message){
     const info=templateInfo(delivery.templateKey)
     if(!info)return null
-    const source={title:message?.title||'吐槽大会提醒',summary:message?.summary||'请打开小程序消息中心查看',createdAt:message?.createdAt||now()}
+    const source={title:message?.title||'吐槽大会提醒',summary:message?.summary||'请打开小程序消息中心查看',createdAt:message?.createdAt||stamp()}
     const data={}
-    for(const [field,name] of Object.entries(info.fields||{}))data[field]={value:String(source[name]??source.summary).slice(0,20)}
+    for(const [field,name] of Object.entries(info.fields||{}))data[field]={value:Array.from(String(source[name]??source.summary).replace(/\s+/g,' ').trim()).slice(0,20).join('')}
     return {id:info.id,data}
   }
   async function sendOne(delivery,state){
@@ -115,6 +144,10 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
       const page=delivery.dutyId?'/modules/duty/detail/index?id='+encodeURIComponent(delivery.dutyId):delivery.feedbackId?'/modules/feedback/index/index?id='+encodeURIComponent(delivery.feedbackId):'/pages/messages/index'
       const res=await fetchImpl('https://api.weixin.qq.com/cgi-bin/message/subscribe/send?access_token='+encodeURIComponent(access),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({touser:binding.openid,template_id:selected.id,page,miniprogram_state:stateName,lang:'zh_CN',data:selected.data}),signal:AbortSignal.timeout(8000)})
       const body=await res.json()
+      if(delivery.test){
+        ensure(res.ok&&Number.isInteger(body.errcode),'未取得明确的微信回执')
+        delivery.wechatCode=body.errcode
+      }
       if(body.errcode){
         if(body.errcode===40001){accessToken='';accessExpiry=0}
         if(body.errcode===43101){
@@ -126,7 +159,7 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     }catch(error){
       delivery.attempts++
       delivery.error=String(error.message||error).slice(0,300)
-      if(delivery.attempts>=3)delivery.status='failed'
+      if(delivery.test||delivery.attempts>=3)delivery.status='failed'
       else{delivery.status='pending';delivery.nextAt=Date.now()+Math.min(300000,2**delivery.attempts*1000)}
     }
   }
@@ -174,8 +207,10 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
       const recorded=consentFor(state,user.id,x.id)?.status||'unknown'
       return {...x,status:(reopen||!bound)&&accepted(recorded)?'renew':recorded,recorded}
     })
-    return {enabled:configured(),bound,reopen,templates:rows,channel:'微信服务通知'}
+    const last=user.role==='admin'&&lastTest(state,user.id)
+    const testResult=last?{status:last.status,code:last.wechatCode,createdAt:last.createdAt,sentAt:last.sentAt}:null
+    return {enabled:configured(),bound,reopen,templates:rows,channel:'微信服务通知',testResult}
   }
-  return {bind,subscribe,queue,processSoon,process,status,configured}
+  return {bind,subscribe,queue,processSoon,process,status,configured,inspectTemplate,testSelf}
 }
 module.exports={createWechatNotifier}
