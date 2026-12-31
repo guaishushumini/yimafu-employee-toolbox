@@ -85,10 +85,12 @@ function dispatch(state,user,route,b,context){
       ensure(typeof id==='string'&&ids.has(id),'布局包含不可用应用')
       if(!order.includes(id))order.push(id)
     }
-    for(const m of catalog)if(!order.includes(m.id))order.push(m.id)
+    const pinned=catalog.filter(m=>m.pinned).map(m=>m.id)
+    const normalized=[...pinned,...order.filter(id=>!pinned.includes(id))]
+    for(const m of catalog)if(!normalized.includes(m.id))normalized.push(m.id)
     ensure(b.columns===2||b.columns===3,'布局列数无效')
     state.layouts??={}
-    state.layouts[user.id]={order,columns:b.columns,version:2}
+    state.layouts[user.id]={order:normalized,columns:b.columns,version:2}
     context.changed=true
     return state.layouts[user.id]
   }

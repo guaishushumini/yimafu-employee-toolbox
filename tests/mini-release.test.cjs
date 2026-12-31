@@ -8,11 +8,12 @@ const dir=process.env.WX_PACKAGE||path.join(__dirname,'../miniprogram')
 const base='https://yg.payymf.com/api/'
 const event=value=>({detail:{value}})
 const tap=dataset=>({currentTarget:{dataset}})
-const specs={},events=[]
+const specs={},events=[],miniTargets=[]
 global.wx={
  getDeviceInfo:()=>({platform:'ios'}),stopPullDownRefresh(){},pageScrollTo(){},
  showToast({title}){events.push(title)},reLaunch({url}){events.push(url)},
- navigateTo({url}){events.push(url)}
+ navigateTo({url}){events.push(url)},
+ navigateToMiniProgram(options){miniTargets.push(options)}
 }
 global.App=spec=>{specs.app=spec}
 require(path.join(dir,'app.js'))
@@ -81,11 +82,13 @@ test('正式模式从空会话开始，独立验证编号登录、首次修改�
  assert(initial.data.notice&&!routes.includes('access/password'))
  await initial.bind(event({password,repeat:password}))
  assert.equal(initial.data.setup,'')
- assert.deepEqual(initial.data.catalog.map(x=>x.id),['appeals','wechat','verify','album'])
+ assert.deepEqual(initial.data.catalog.map(x=>x.id),['work','appeals','wechat','verify','album'])
+ initial.open(tap({id:'work'}))
+ assert.deepEqual({appId:miniTargets.at(-1).appId,path:miniTargets.at(-1).path,envVersion:miniTargets.at(-1).envVersion},{appId:'wxb91a2af60fb7fd86',path:'/',envVersion:'release'})
  assert(!initial.data.showTasks)
  const center=await open('pages/create')
  assert(!center.data.canCreate)
- assert.equal(center.data.matches.length,4)
+ assert.equal(center.data.matches.length,5)
  center.search(event('人事'))
  assert.equal(center.data.matches.length,0)
  center.search(event('核验'))

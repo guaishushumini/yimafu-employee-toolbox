@@ -112,5 +112,8 @@
     ]
   },
   "style": "v2",
+  "navigateToMiniProgramAppIdList": [
+    "wxb91a2af60fb7fd86"
+  ],
   "sitemapLocation": "sitemap.json"
 }

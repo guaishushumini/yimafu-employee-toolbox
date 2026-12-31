@@ -92,5 +92,17 @@
       "detail/index"
     ],
     "version": "1.0.0"
+  },
+  {
+    "id": "work",
+    "name": "易码付作业端",
+    "summary": "进入易码付作业端处理日常作业",
+    "route": "",
+    "appId": "wxb91a2af60fb7fd86",
+    "path": "/",
+    "envVersion": "release",
+    "pinned": true,
+    "pages": [],
+    "version": "1.0.0"
   }
 ]

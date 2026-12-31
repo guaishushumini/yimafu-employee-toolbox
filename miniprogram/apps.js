@@ -7,21 +7,27 @@ const built={
   training:{icon:'BookOpen',summary:'课程学习、视频进度、学习资料与考试入口'},
   feedback:{icon:'MessageSquare',summary:'向全员、老板或指定同事表达建议与反馈'},
   duty:{icon:'ClipboardCheck',summary:'发布每日和每周值日安排，提醒对应员工'},
-  appeals:{icon:'FileText',summary:'提交机器账单申诉，负责人回复并跟进'}
+  appeals:{icon:'FileText',summary:'提交机器账单申诉，负责人回复并跟进'},
+  work:{icon:'ClipboardCheck',summary:'进入易码付作业端处理日常作业'}
 }
-const logoClass={feedback:'feedback',hr:'hr',launch:'launch',wechat:'wechat',verify:'verify',training:'training',duty:'duty'}
+const logoClass={feedback:'feedback',hr:'hr',launch:'launch',wechat:'wechat',verify:'verify',training:'training',duty:'duty',work:'work'}
 function apps(home){
   const result=home.catalog.map(m=>{
     const info=m.native&&built[m.id]
     return {id:m.id,name:m.name,summary:info&&info.summary||m.summary,
       icon:'/assets/'+(info?info.icon:m.native?'Boxes':'BookOpen')+'.png',
       logo:logoClass[m.id]||'custom',
-      url:m.native?m.route:'/pages/module/index?id='+encodeURIComponent(m.id)}
+      url:m.native?m.route:'/pages/module/index?id='+encodeURIComponent(m.id),
+      appId:m.appId||'',path:m.path||'',envVersion:m.envVersion||'release',pinned:!!m.pinned}
   })
   return result
 }
 function open(e){
   const m=this.data.catalog.find(x=>x.id===e.currentTarget.dataset.id)
-  if(m)wx.navigateTo({url:m.url,fail:()=>tip('请更新小程序后再试')})
+  if(!m)return
+  if(m.appId){
+    return wx.navigateToMiniProgram({appId:m.appId,path:m.path||'/',envVersion:m.envVersion||'release',fail:()=>tip('暂时无法打开易码付作业端，请稍后重试')})
+  }
+  wx.navigateTo({url:m.url,fail:()=>tip('请更新小程序后再试')})
 }
 module.exports={apps,open}

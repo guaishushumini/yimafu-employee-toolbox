@@ -61,8 +61,9 @@
           <view class="app-summary">{{item.summary}}</view>
         </view>
         <view wx:if="{{layoutEditing}}" class="layout-controls">
-          <button bindtap="move" data-index="{{index}}" data-delta="-1" disabled="{{index===0}}">上移</button>
-          <button bindtap="move" data-index="{{index}}" data-delta="1" disabled="{{index===catalog.length-1}}">下移</button>
+          <view wx:if="{{item.pinned}}" class="layout-pinned">已置顶</view>
+          <block wx:else><button bindtap="move" data-index="{{index}}" data-delta="-1" disabled="{{index===0}}">上移</button>
+          <button bindtap="move" data-index="{{index}}" data-delta="1" disabled="{{index===catalog.length-1}}">下移</button></block>
         </view>
       </view>
     </view>

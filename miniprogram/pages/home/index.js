@@ -4,7 +4,8 @@ const {resonance,dailyAt,floatingAt,loveAt,boost,weekIndex}=require('../../xiaow
 function ordered(list,layout){
   const order=Array.isArray(layout?.order)?layout.order:[]
   const byId=new Map(list.map(item=>[item.id,item]))
-  const result=order.map(id=>byId.get(id)).filter(Boolean)
+  const pinned=list.filter(item=>item.pinned)
+  const result=[...pinned,...order.map(id=>byId.get(id)).filter(item=>item&&!item.pinned)]
   for(const item of list)if(!result.includes(item))result.push(item)
   return result
 }
@@ -41,6 +42,8 @@ page({
   },
   async saveLayout(order,columns=this.data.columns){
     if(this.data.layoutBusy)return
+    const pinned=this.data.catalog.filter(item=>item.pinned).map(item=>item.id)
+    order=[...pinned,...order.filter(id=>!pinned.includes(id))]
     this.setData({layoutBusy:true})
     try{
       await api('layout/save',{order:order,columns})
@@ -53,6 +56,7 @@ page({
   move(e){
     if(this.data.layoutBusy)return
     const index=Number(e.currentTarget.dataset.index),delta=Number(e.currentTarget.dataset.delta),order=this.data.catalog.map(item=>item.id),target=index+delta
+    if(this.data.catalog[index]?.pinned)return
     if(!Number.isInteger(index)||!Number.isInteger(target)||target<0||target>=order.length)return
     ;[order[index],order[target]]=[order[target],order[index]]
     this.saveLayout(order)
