@@ -21,9 +21,9 @@ function downloadTraining(file){
       header:{Authorization:'Bearer '+session},
       success:r=>{
         if(r.statusCode===200&&r.tempFilePath)return resolve(r.tempFilePath)
-        reject(failure('培训资料暂时无法加载',r.statusCode||502))
+        reject(failure('培训资料暂时无法加载，请确认微信后台已添加 https://yg.payymf.com 到 downloadFile 合法域名',r.statusCode||502))
       },
-      fail:()=>reject(failure('培训资料暂时无法加载',502))
+      fail:()=>reject(failure('培训资料暂时无法加载，请确认微信后台已添加 https://yg.payymf.com 到 downloadFile 合法域名',502))
     })
   })
 }

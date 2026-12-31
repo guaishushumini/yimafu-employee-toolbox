@@ -386,9 +386,12 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
         const msg=ok?'商户授权已完成。可以关闭本页，返回易码付百宝箱继续办理。':'授权链接失效或应用不匹配。请联系经办人重新生成授权码。'
         return send(ok?200:400,'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>易码付百宝箱</title><body style="margin:12% 8%;font:16px/1.8 sans-serif;color:#233556"><h2>易码付百宝箱</h2><p>'+msg+'</p></body></html>','text/html; charset=utf-8')
       }
-      const origin=req.headers.origin
-      if(origin)allow(origin==='http://'+req.headers.host&&demo||origin==='https://'+req.headers.host)
       const uri=url.pathname
+      // 小程序视频组件从微信渲染域请求带 ticket 的 /study/ 媒体资源。
+      // 该路由由 training.media 再做 ticket 校验和 CORS 响应，不能套用
+      // 只允许本站来源的接口来源校验，否则手机端会在进入媒体接口前收到 403。
+      const origin=req.headers.origin
+      if(origin&&!uri.startsWith('/study/'))allow(origin==='http://'+req.headers.host&&demo||origin==='https://'+req.headers.host)
       if(uri==='/internal/training-sync/status'&&req.method==='GET')return send(200,JSON.stringify(await trainingSyncStatus(req)))
       if(uri.startsWith('/internal/training-sync/')){
         const name=decodeURIComponent(uri.slice('/internal/training-sync/'.length))
@@ -420,7 +423,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
         }
         return send(200,JSON.stringify(result))
       }
-      if(uri.startsWith('/study/')&&['GET','HEAD'].includes(req.method))return school.media(req,res,uri,sessions,url.searchParams.get('access')||'')
+      if(uri.startsWith('/study/')&&['GET','HEAD','OPTIONS'].includes(req.method))return school.media(req,res,uri,sessions,url.searchParams.get('access')||'')
       let decodedUri
       try{decodedUri=decodeURIComponent(uri)}catch{ensure(false,'找不到页面',404)}
       const target=decodedUri==='/'?'/index.html':decodedUri

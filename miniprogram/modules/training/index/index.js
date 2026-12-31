@@ -29,7 +29,7 @@ const normalizeSchool=(value)=>{
 }
 
 page({
-  data:{school:null,group:0,query:'',courses:[],selected:null,video:'',videoLoading:false,tab:'courses',busy:false,lastSecond:0,resources:[],exams:[]},
+  data:{school:null,group:0,query:'',courses:[],selected:null,video:'',videoLoading:false,videoFallback:false,videoFallbackLoading:false,tab:'courses',busy:false,lastSecond:0,resources:[],exams:[]},
   async refresh(){
     let school
     try{
@@ -41,7 +41,7 @@ page({
     }
     const group=school.groups.length?Math.min(this.data.group,school.groups.length-1):0
     const selected=this.data.selected&&school.courses.find(c=>c.n===this.data.selected.n)||school.courses.find(c=>c.n===school.me.last)||school.courses[0]||null
-    this.setData({school,group,selected,video:'',videoLoading:false,resources:school.files||[],exams:school.exams||[],courses:rows(school,group,this.data.query),lastSecond:Number(school.me.positions?.[selected?.n]||0)})
+    this.setData({school,group,selected,video:'',videoLoading:false,videoFallback:false,videoFallbackLoading:false,resources:school.files||[],exams:school.exams||[],courses:rows(school,group,this.data.query),lastSecond:Number(school.me.positions?.[selected?.n]||0)})
   },
   search(e){
     const query=e?e.detail.value:this.data.query
@@ -54,7 +54,7 @@ page({
   chooseCourse(e){
     const n=Number(e.currentTarget.dataset.n),selected=this.data.school.courses.find(c=>c.n===n)
     if(!selected)return
-    this.setData({selected,video:'',videoLoading:false,lastSecond:Number(this.data.school.me.positions?.[n]||0)})
+    this.setData({selected,video:'',videoLoading:false,videoFallback:false,videoFallbackLoading:false,lastSecond:Number(this.data.school.me.positions?.[n]||0)})
   },
   async play(){
     const c=this.data.selected
@@ -65,8 +65,21 @@ page({
       const video=this.data.school.mediaToken
         ? trainingVideo(pad(c.n)+'.mp4',this.data.school.mediaToken)
         : await downloadTraining(pad(c.n)+'.mp4')
-      this.setData({video})
+      this.setData({video,videoFallback:false})
     }catch(e){tip(e)}finally{this.setData({videoLoading:false})}
+  },
+  async videoError(){
+    // 手机端部分微信版本会拒绝直接播放外部视频 URL。回退到受授权保护的
+    // downloadFile，再用本地临时文件播放，同时给出合法域名的明确提示。
+    const c=this.data.selected
+    if(!c||this.data.videoFallback||this.data.videoFallbackLoading)return
+    this.setData({videoFallbackLoading:true})
+    try{
+      const filePath=await downloadTraining(pad(c.n)+'.mp4')
+      this.setData({video:filePath,videoFallback:true})
+    }catch(e){
+      tip(e?.message||'培训视频无法加载，请确认已将 https://yg.payymf.com 加入微信后台的 downloadFile 合法域名')
+    }finally{this.setData({videoFallbackLoading:false})}
   },
   async markDone(){
     const c=this.data.selected

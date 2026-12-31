@@ -161,7 +161,8 @@ function training(dir){
     const etag='"'+size+'-'+Math.floor(stat.mtimeMs)+'"'
     // 小程序视频组件从微信渲染域请求正式站媒体。访问仍由 session ticket
     // 校验，媒体响应需要允许跨域和 Range 分片，否则会被 CORP 拦截并停在 00:00。
-    const headers={'Content-Type':type,'Cache-Control':isMedia?'private, max-age=3600':'private, no-store','ETag':etag,'Last-Modified':stat.mtime.toUTCString(),'X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'cross-origin','Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'Content-Length,Content-Range,Accept-Ranges,Content-Type,ETag'}
+    const headers={'Content-Type':type,'Cache-Control':isMedia?'private, max-age=3600':'private, no-store','ETag':etag,'Last-Modified':stat.mtime.toUTCString(),'X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'cross-origin','Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET, HEAD, OPTIONS','Access-Control-Allow-Headers':'Range, Authorization, Content-Type','Access-Control-Max-Age':'600','Access-Control-Expose-Headers':'Content-Length,Content-Range,Accept-Ranges,Content-Type,ETag'}
+    if(req.method==='OPTIONS')return res.writeHead(204,headers).end()
     const range=req.headers.range
     let start=0,end=size-1
     if(!range&&req.headers['if-none-match']===etag)return res.writeHead(304,headers).end()
