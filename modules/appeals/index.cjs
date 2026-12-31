@@ -1,3 +1,4 @@
+const {ownerCandidates}=require('../../server/message-delivery.cjs')
 const {ensure,allow,find,field,pick,uid}=require('../../server/common.cjs')
 const {stamp}=require('../hr/matching.cjs')
 
@@ -36,10 +37,10 @@ function image(value){
   ensure(bytes.length>0&&bytes.length<=4*1024*1024,'处理图片请控制在 4 MB 内')
   return 'data:'+match[1]+';base64,'+bytes.toString('base64')
 }
-function activePeople(users){return (users||[]).filter(x=>x.role!=='merchant'&&!x.disabled)}
 function ownerIds(state,users){
-  const configured=(state.appeals?.ownerIds||[]).filter(id=>activePeople(users).some(x=>x.id===id))
-  return configured.length?configured:activePeople(users).filter(x=>managerRoles.has(x.role)).map(x=>x.id)
+  const people=ownerCandidates(state,users||[])
+  const configured=new Set(state.appeals?.ownerIds||[])
+  return people.filter(x=>configured.size?configured.has(x.id):managerRoles.has(x.role)).map(x=>x.id)
 }
 function canManage(state,user){
   if(user.role==='admin')return true
@@ -77,7 +78,7 @@ function handle(state,user,op,b={},ctx={}){
     const item={id:uid(),machineNo:machine,issue,status:'待处理',createdBy:user.id,createdByName:user.name,agencyId:user.agencyId||'',agencyName:user.agencyName||'',createdAt:now,updatedAt:now,response:'',responseImage:'',handledBy:'',handledByName:'',handledAt:''}
     a.items.unshift(item);a.items=a.items.slice(0,20000)
     const managers=ownerIds(state,ctx.users)
-    notify(state,managers,'appeal_new','新的账单申诉','机器号 '+machine+' 有一条账单申诉待处理',item.id,ctx)
+    notify(state,managers,'appeal_new','新的账单申诉','有新的申诉待处理，请进入账单申诉查看',item.id,ctx)
     ctx.changed=true;ctx.log?.('提交账单申诉',item.id)
     return safe(item)
   }
@@ -98,14 +99,14 @@ function handle(state,user,op,b={},ctx={}){
   if(op==='owners'){
     allow(user.role==='admin')
     const ids=ownerIds(state,ctx.users)
-    return {owners:ids.map(id=>ctx.users.find(x=>x.id===id)).filter(Boolean).map(x=>({id:x.id,name:x.name,role:x.role,no:x.no||''})),people:activePeople(ctx.users).map(x=>({id:x.id,name:x.name,role:x.role,no:x.no||''})),configured:a.ownerIds.length>0}
+    return {owners:ids.map(id=>ctx.users.find(x=>x.id===id)).filter(Boolean).map(x=>({id:x.id,name:x.name,role:x.role,no:x.no||''})),people:ownerCandidates(state,ctx.users),configured:a.ownerIds.length>0}
   }
   if(op==='setOwners'){
     allow(user.role==='admin')
     ensure(Array.isArray(b.ownerIds),'负责人名单格式不正确')
     const ids=[...new Set(b.ownerIds.map(String))]
-    ensure(ids.length<=2,'最多设置两名账单申诉负责人')
-    ensure(ids.every(id=>activePeople(ctx.users).some(x=>x.id===id)),'负责人账号无效或已停用')
+    const valid=new Set(ownerCandidates(state,ctx.users).map(x=>x.id))
+    ensure(ids.every(id=>valid.has(id)),'负责人账号无效或已停用')
     a.ownerIds=ids;ctx.changed=true
     return {ownerIds:a.ownerIds}
   }

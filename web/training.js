@@ -1,3 +1,4 @@
+import {pickerMarkup,bindPeoplePicker} from './people-picker.js?v=2.1.42-1'
 import {$,app,api,actions,btn,link,primary,icon,tile,badge,esc,dialog,closeAll,formDialog,confirmAction,notice,head,field,area,table,empty,toast,fail} from './ui.js'
 const call=(op,data)=>api('training/'+op,data)
 const pad=n=>String(n).padStart(2,'0')
@@ -183,8 +184,11 @@ function reports(){
 actions.reportRead=async id=>{await call('reportRead',{id});await reload();toast('已标记为已查看')}
 actions.editRequirement=id=>{
  const c=school.courses.find(x=>x.n===Number(id)),r=school.requirements?.[c.n],selected=new Set(r?.reviewerIds||[])
- const checks=(school.reviewers||[]).map(x=>`<label class="checkrow"><input type="checkbox" name="reviewer" value="${esc(x.id)}" ${selected.has(x.id)?'checked':''}>${esc(x.name)}${x.no?' · '+esc(x.no):''}</label>`).join('')||'<p class="muted">暂无可指定的培训管理员</p>'
- const d=formDialog('设置必学章节',notice('勾选必学后，员工必须完整播放到结尾。完成结果会回传给勾选的管理员。')+`<p><b>${pad(c.n)}　${esc(c.title)}</b> · 版本 ${esc(c.version)}</p><label class="checkrow"><input type="checkbox" name="mandatory" ${r?.mandatory?'checked':''}>设为必学章节</label><h3>回传管理员</h3>${checks}`,'保存设置',async b=>{const reviewerIds=[...d.querySelectorAll('input[name=reviewer]:checked')].map(x=>x.value);await call('requirement',{n:c.n,mandatory:!!b.mandatory,reviewerIds});closeAll();await reload();toast('必学设置已保存')})
+ const d=formDialog('设置必学章节',notice('学员完成必学章节后，会通知所有指定的回传管理员。')+`<p><b>${pad(c.n)}　${esc(c.title)}</b> · 版本 ${esc(c.version)}</p><label class="checkrow"><input type="checkbox" name="mandatory" ${r?.mandatory?'checked':''}>设为必学章节</label><h3>回传管理员</h3>`+pickerMarkup,'保存设置',async b=>{
+   await call('requirement',{n:c.n,mandatory:!!b.mandatory,reviewerIds:readIds()})
+   closeAll();await reload();toast('必学设置已保存')
+ },'','people-dialog')
+ const readIds=bindPeoplePicker(d,school.reviewers||[],[...selected])
 }
 actions.learned=id=>{
  const p=school.people.find(p=>p.id===id)

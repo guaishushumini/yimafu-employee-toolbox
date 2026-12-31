@@ -1,3 +1,4 @@
+const {boardMessage}=require('./message-delivery.cjs')
 const {ensure,allow,find,field,uid,pick,hasEmployeeFeatures}=require('./common.cjs')
 const access=require('./access.cjs')
 const {battles,companyScreen}=require('./battles.cjs')
@@ -122,7 +123,12 @@ function dispatch(state,user,route,b,context){
   }
   if(route.startsWith('hr/')){
     allow(hrOn&&(g.hr===2||['mine','respond','taskAttachment'].includes(route.slice(3))))
-    return hr.handle(state.hr,user,route.slice(3),b,log,context)
+    const result=hr.handle(state.hr,user,route.slice(3),b,log,context)
+    if(route==='hr/respond'){
+      const ids=users.filter(u=>!u.agencyId&&u.role!=='merchant'&&access.enabled(state,u)&&access.identity(state,u).grants.hr===2).map(u=>u.id)
+      boardMessage(state,context,ids,'人事任务提醒','有新的任务反馈，请进入人事板块查看',b.id)
+    }
+    return result
   }
   if(route==='logs'){
     allow(admin(user))
@@ -142,6 +148,10 @@ function dispatch(state,user,route,b,context){
       state.modules.unshift(m)
     }
     Object.assign(m,{draft,rev:m.rev+1,status:b.submit===true?'待审核':'草稿',time:stamp(),reason:''})
+    if(b.submit===true){
+      const ids=users.filter(u=>!u.agencyId&&u.role!=='merchant'&&access.enabled(state,u)&&access.identity(state,u).grants.modules===2).map(u=>u.id)
+      boardMessage(state,context,ids,'模块审核提醒','有新的模块待审核，请进入模块中心查看',m.id)
+    }
     log(b.submit?'提交模块审核':'保存模块草稿',m.id)
     return {id:m.id}
   }

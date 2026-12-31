@@ -1,3 +1,5 @@
+const {boardMessage}=require('./message-delivery.cjs')
+const access=require('./access.cjs')
 const path=require('node:path')
 const fs=require('node:fs')
 const {ensure,allow,field,uid,find}=require('./common.cjs')
@@ -25,7 +27,7 @@ function training(dir){
     grading=undefined
   }
   const attemptView=({answers,marks,...a})=>a
-  function handle(state,user,op,b,users){
+  function handle(state,user,op,b,users,ctx={users}){
     load()
     const courses=catalog.courses.map(decorate)
     state.school??={students:{},attempts:[],requirements:{},reports:[]}
@@ -40,14 +42,14 @@ function training(dir){
     const now=stamp()
     const requirementFor=c=>state.school.requirements?.[c.n]
     const isRequired=c=>{const r=requirementFor(c);return !!r?.mandatory&&(r.version!==c.version||me.ack?.[c.n]!==c.version)}
-    const reviewerUsers=users.filter(u=>!u.disabled&&(u.grants?.training===2||u.role==='admin'))
+    const reviewerUsers=users.filter(u=>u.role!=='merchant'&&access.enabled(state,u)&&access.identity(state,u).grants.training===2)
     function log(action,ref){
       state.logs.unshift({by:name,time:now,action,ref})
       state.logs=state.logs.slice(0,10000)
     }
     if(op==='catalog'){
       const requiredCourses=courses.filter(isRequired).map(c=>({n:c.n,title:c.title,version:c.version,reviewers:requirementFor(c)?.reviewerIds||[]}))
-      const result={...catalog,courses,requiredCourses,requirements:canGrade?state.school.requirements:{},reviewers:canGrade?reviewerUsers.map(x=>({id:x.id,name:x.name,no:x.no||''})):[],me:{...me,lastTitle:courses.find(c=>c.n===me.last)?.title||'',progressPercent:Math.round(me.done.length/Math.max(1,courses.length)*100)},canGrade,mine:mine.map(attemptView)}
+      const result={...catalog,courses,requiredCourses,requirements:canGrade?state.school.requirements:{},reviewers:canGrade?reviewerUsers.map(x=>({id:x.id,name:x.name,no:x.no||'',role:x.role})):[],me:{...me,lastTitle:courses.find(c=>c.n===me.last)?.title||'',progressPercent:Math.round(me.done.length/Math.max(1,courses.length)*100)},canGrade,mine:mine.map(attemptView)}
       if(canGrade){
         result.attempts=attempts.filter(a=>allowed.has(a.student)).map(attemptView)
         result.people=scoped.filter(x=>!x.disabled).map(u=>{
@@ -88,7 +90,11 @@ function training(dir){
         me.done.push(c.n)
         log('完成课程 · '+c.title,'L'+c.n)
       }
-      if(b.done===true&&required){me.ack??={};me.ack[c.n]=c.version;const r=requirementFor(c);if(r)r.version=c.version;state.school.reports.unshift({id:uid(),course:c.n,title:c.title,version:c.version,student:id,studentName:name,reviewerIds:r?.reviewerIds||[],completedAt:now,status:'待查看'})}
+      if(b.done===true&&required){me.ack??={};me.ack[c.n]=c.version;const r=requirementFor(c);if(r)r.version=c.version;const report={id:uid(),course:c.n,title:c.title,version:c.version,student:id,studentName:name,reviewerIds:r?.reviewerIds||[],completedAt:now,status:'待查看'}
+        state.school.reports.unshift(report)
+        const ids=reviewerUsers.filter(u=>report.reviewerIds.includes(u.id)).map(u=>u.id)
+        boardMessage(state,ctx,ids,'必学回传提醒','有新的学习完成记录，请查看',report.id)
+      }
       if(b.done===false)me.done=me.done.filter(n=>n!==c.n)
       me.updated=now
       return {done:me.done}
@@ -114,6 +120,8 @@ function training(dir){
       const attempt={id:uid(),student:id,name,no,exam:b.exam,answers,score,time:now,total:null}
       delete me.drafts[b.exam]
       attempts.unshift(attempt)
+      const ids=reviewerUsers.filter(u=>u.id!==id&&(u.role==='admin'||(u.agencyId||'')===(user.agencyId||''))).map(u=>u.id)
+      boardMessage(state,ctx,ids,'培训阅卷提醒','有新答卷提交，请进入阅卷中心查看',attempt.id)
       log('提交考试 · '+exam.title,attempt.id)
       return attemptView(attempt)
     }

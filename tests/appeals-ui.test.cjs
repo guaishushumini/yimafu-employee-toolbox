@@ -6,7 +6,7 @@ test('账单申诉网页端和小程序端具备提交、处理、筛选与提�
   const css=fs.readFileSync('web/billing-appeals.css','utf8')
   const mini=fs.readFileSync('miniprogram/modules/appeals/index/index.wxml','utf8')
   const catalog=JSON.parse(fs.readFileSync('miniprogram/catalog.json','utf8'))
-  assert.match(web,/提交账单申诉/);assert.match(web,/处理申诉/);assert.match(web,/需要向支付宝申诉/);assert.match(web,/responseImage/);assert.match(web,/设置账单申诉负责人/);assert.match(web,/最多两名负责人/)
+  assert.match(web,/提交账单申诉/);assert.match(web,/处理申诉/);assert.match(web,/需要向支付宝申诉/);assert.match(web,/responseImage/);assert.match(web,/设置账单申诉负责人/);assert.doesNotMatch(web,/最多两名负责人/);assert.match(web,/bindPeoplePicker/);assert.match(fs.readFileSync('web/people-picker.js','utf8'),/搜索姓名、编号或登录账号/)
   assert.match(css,/appeal-form/);assert.match(css,/appeal-response/)
   assert.match(mini,/机器号/);assert.match(mini,/上传处理图片/);assert.match(mini,/保存处理结果/)
   assert.match(fs.readFileSync('web/platform.js','utf8'),/feedback','album','duty','appeals'/)

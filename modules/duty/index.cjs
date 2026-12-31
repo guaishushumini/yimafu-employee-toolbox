@@ -1,3 +1,4 @@
+const {ownerCandidates,boardMessage}=require('../../server/message-delivery.cjs')
 const {ensure,allow,field,pick,find,uid}=require('../../server/common.cjs')
 const {stamp,day}=require('../hr/matching.cjs')
 
@@ -76,7 +77,9 @@ function handle(state,user,op,b,ctx){
     for(const plan of d.plans)for(const entry of plan.entries||[])if(entry.id===b.id)found={plan,entry}
     ensure(found,'值日安排不存在',404);allow(manager(state,user)||found.entry.assigneeId===user.id)
     const done=b.done!==false
+    const completedNow=done&&found.entry.status!=='已完成'
     found.entry.status=done?'已完成':'待执行';found.entry.completedAt=done?stamp():'';found.entry.completedBy=done?user.id:'';ctx.changed=true
+    if(completedNow)boardMessage(state,ctx,d.adminIds.length?d.adminIds:users.filter(u=>u.role==='admin').map(u=>u.id),'值日完成提醒','有新的值日完成记录，请查看',found.entry.id,{dutyId:found.entry.id})
     return {...found.entry}
   }
   allow(manager(state,user))
@@ -84,11 +87,13 @@ function handle(state,user,op,b,ctx){
   if(op==='list')return d.plans.filter(x=>x.status!=='archived').map(summary)
   if(op==='admins'){
     allow(user.role==='admin')
-    return {admins:d.adminIds.map(id=>{const u=users.find(x=>x.id===id);return u&&{id:u.id,name:u.name,role:u.role}}).filter(Boolean),people:activePeople(users)}
+    return {admins:d.adminIds.map(id=>{const u=users.find(x=>x.id===id);return u&&{id:u.id,name:u.name,role:u.role}}).filter(Boolean),people:ownerCandidates(state,users)}
   }
   if(op==='setAdmins'){
     allow(user.role==='admin');ensure(Array.isArray(b.adminIds),'管理员名单格式不正确')
-    d.adminIds=[...new Set(b.adminIds.map(String))].filter(id=>person(users,id)?.role!=='merchant');ctx.changed=true
+    const valid=new Set(ownerCandidates(state,users).map(x=>x.id))
+    ensure(b.adminIds.every(id=>valid.has(id)),'值日管理员账号无效或已停用')
+    d.adminIds=[...new Set(b.adminIds)];ctx.changed=true
     return {adminIds:d.adminIds}
   }
   if(op==='publish'||op==='create'){
@@ -96,7 +101,9 @@ function handle(state,user,op,b,ctx){
     const start=validDate(b.startDate,'开始日期'),end=validDate(b.endDate||start,'结束日期');ensure(start<=end,'结束日期不能早于开始日期')
     const remindAt=String(b.remindAt||'08:00');ensure(timePattern.test(remindAt),'提醒时间格式不正确')
     const plan={id:uid(),title,cycle,startDate:start,endDate:end,remindAt,createdBy:user.id,createdByName:user.name,createdAt:stamp(),updatedAt:stamp(),status:'published',entries:entriesFrom(b,users,start,end,cycle)}
-    d.plans.unshift(plan);d.plans=d.plans.slice(0,300);ctx.changed=true;return summary(plan)
+    d.plans.unshift(plan);d.plans=d.plans.slice(0,300);ctx.changed=true
+    boardMessage(state,ctx,d.adminIds.length?d.adminIds:users.filter(u=>u.role==='admin').map(u=>u.id),'值日安排已发布','有新的值日安排，请进入值日板块查看',plan.id)
+    return summary(plan)
   }
   if(op==='update'){
     const plan=find(d.plans,b.id);ensure(plan.status!=='archived','值日表已撤回')

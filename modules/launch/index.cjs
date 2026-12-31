@@ -1,3 +1,4 @@
+const {boardMessage}=require('../../server/message-delivery.cjs')
 const {randomBytes}=require('node:crypto')
 const {allow,ensure,field,find,uid,pick}=require('../../server/common.cjs')
 const access=require('../../server/access.cjs')
@@ -55,7 +56,7 @@ function show(r,manage){
     editable:manage&&!busy&&editable.includes(stage)&&!pendingOrder(r)&&(!r.shop||!r.uploadRequested),
     canStart:manage&&!busy&&!!r.token&&['待提交','待上架'].includes(stage)}
 }
-function createLaunch({store,actors,demo,call=alipay.call}){
+function createLaunch({store,actors,demo,wechat,call=alipay.call}){
   const read=()=>store.get().launch||{rows:[]}
   let nextConfigCheck=0
   async function checkConfig(cfg,user){
@@ -104,7 +105,13 @@ function createLaunch({store,actors,demo,call=alipay.call}){
     const rows=data.rows
     const save=(action,row)=>{
       log(s,user,action,row?.id)
+      if(op==='submit'&&wechat){
+        const users=actors()
+        const ids=users.filter(u=>u.role!=='merchant'&&valid(u.id,row)).map(u=>u.id)
+        boardMessage(s,{users,wechat},ids,'小程序上架提醒','有新的上架任务提交，请进入板块查看',row.id)
+      }
       store.save(s)
+      if(op==='submit')wechat?.processSoon()
       return {id:row?.id}
     }
     if(op==='configure'){

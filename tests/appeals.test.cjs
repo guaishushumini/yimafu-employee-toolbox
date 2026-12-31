@@ -34,5 +34,16 @@ test('合作伙伴提交账单申诉，负责人处理并向双方发送提醒',
   assert.equal((await request('feedback/messages',{},secondOwner)).some(x=>x.appealId===created2.id&&x.type==='appeal_new'),true)
   await request('appeals/update',{id:created2.id,status:'已处理',response:'已由第二负责人完成核对'},secondOwner)
   await request('appeals/update',{id:created2.id,status:'已处理',response:'无权限'},hr,403)
-  await request('appeals/setOwners',{ownerIds:['member','member2','hr']},admin,400)
+  const ids=['member','member2','hr']
+  const selected=await request('appeals/setOwners',{ownerIds:[...ids,'hr']},admin)
+  assert.deepEqual(selected.ownerIds,ids)
+  const newItem=await request('appeals/create',{machineNo:'N5-2026-003',issue:'三位负责人同时接收'},employee)
+  for(const owner of [hr,employee,secondOwner]){
+    const messages=(await request('feedback/messages',{},owner)).filter(m=>m.appealId===newItem.id)
+    assert.equal(messages.length,1)
+    assert.doesNotMatch(messages[0].summary,/N5-2026-003|三位负责人/)
+  }
+  assert.ok(!(await request('feedback/messages',{},admin)).some(m=>m.appealId===newItem.id))
+  await request('appeals/setOwners',{ownerIds:['nobody']},admin,400)
+  await request('appeals/setOwners',{ownerIds:[]},hr,403)
 })

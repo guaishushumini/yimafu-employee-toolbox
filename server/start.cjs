@@ -205,7 +205,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
   dutyTimer.unref?.()
   upgradeProviders(store,actors())
   const verify=require('../modules/verify/service.cjs').createVerify({store,demo,config:config.verification})
-  const launch=require('../modules/launch/index.cjs').createLaunch({store,actors,demo})
+  const launch=require('../modules/launch/index.cjs').createLaunch({store,actors,demo,wechat:wechatNotifier})
   const passwords=require('./passwords.cjs').passwords({store,actors,sessions,saveSessions})
   async function login(b){
     let u
@@ -300,14 +300,14 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     if(route.startsWith('training/')){
       const op=route.slice(9)
       allow(user.grants.training>0)
-      const result=school.handle(state,user,op,b,ctx.users)
+      const result=school.handle(state,user,op,b,ctx.users,ctx)
       if(op==='catalog'){
         if(!auth.media){auth.media=crypto.randomBytes(32).toString('hex');saveSessions()}
         res.setHeader('Set-Cookie','courseAccess='+auth.media+'; Path=/study/; HttpOnly; SameSite=Strict'+(demo?'':'; Secure'))
         // The mini program video component cannot send the bearer header. The
         // ticket is scoped to this session and expires with it.
         result.mediaToken=auth.media
-      }else if(op!=='paper')store.save(state)
+      }else if(op!=='paper'){store.save(state);if(op==='submit'||op==='watch'&&b.done)wechatNotifier.processSoon()}
       return result
     }
     if(route.startsWith('verify/')){

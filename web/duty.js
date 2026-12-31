@@ -1,4 +1,5 @@
-import {api,app,actions,btn,primary,field,input,select,formDialog,confirmAction,dialog,esc,empty,pageHead,head,badge,toast} from './ui.js'
+import {pickerMarkup,bindPeoplePicker} from './people-picker.js?v=2.1.42-1'
+import {api,app,actions,btn,primary,field,input,select,formDialog,confirmAction,dialog,closeAll,notice,esc,empty,pageHead,head,badge,toast} from './ui.js'
 
 const weekdays=[['1','周一'],['2','周二'],['3','周三'],['4','周四'],['5','周五'],['6','周六'],['7','周日']]
 const cycleLabel={daily:'每日值日',weekly:'每周值日'}
@@ -43,7 +44,10 @@ actions.dutyDetail=async id=>{
 }
 actions.dutyComplete=async id=>{await api('duty/complete',{id});document.querySelector('dialog[open]')?.remove();toast('已标记完成');if(app.phone)await actions.refresh()}
 actions.dutyAdmins=async()=>{
-  const data=await api('duty/admins'),checked=new Set(data.admins.map(x=>x.id))
-  const body='<p class="muted">只有被选中的账号可以进入易码付值日管理。员工仍只会收到自己的提醒。</p><div class="stack duty-admin-list">'+data.people.map(x=>`<label><input type="checkbox" name="adminId" value="${esc(x.id)}" ${checked.has(x.id)?'checked':''}> ${esc(x.name)} · ${esc(x.role)}</label>`).join('')+'</div>'
-  formDialog('设置值日板块管理员',body,'保存',async(b,form)=>{const adminIds=[...form.querySelectorAll('input[name=adminId]:checked')].map(x=>x.value);await api('duty/setAdmins',{adminIds});document.querySelector('dialog[open]')?.remove();toast('值日板块管理员已更新');await actions.refresh()})
+  const data=await api('duty/admins')
+  const d=formDialog('设置值日板块管理员',notice('可添加多人。值日安排发布和完成情况提交时，会提醒各位负责人。')+pickerMarkup,'保存',async()=>{
+    await api('duty/setAdmins',{adminIds:readIds()})
+    closeAll();toast('值日板块管理员已更新');await actions.refresh()
+  },'','people-dialog')
+  const readIds=bindPeoplePicker(d,data.people,data.admins.map(x=>x.id))
 }

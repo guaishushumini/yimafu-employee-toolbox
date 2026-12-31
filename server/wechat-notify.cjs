@@ -9,6 +9,7 @@ const templateKey={
   feedback_status:'status',
   feedback_report:'feedback',
   duty_reminder:'feedback',
+  board_submission:'status',
   notification:'feedback',
   announcement:'feedback',
   appeal_new:'status',
@@ -128,6 +129,7 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     const info=templateInfo(delivery.templateKey)
     if(!info)return null
     const source={title:message?.title||'吐槽大会提醒',summary:message?.summary||'请打开小程序消息中心查看',createdAt:message?.createdAt||stamp()}
+    if(message?.type==='appeal_update')source.summary='申诉处理结果已更新，请进入板块查看'
     const data={}
     for(const [field,name] of Object.entries(info.fields||{}))data[field]={value:Array.from(String(source[name]??source.summary).replace(/\s+/g,' ').trim()).slice(0,20).join('')}
     return {id:info.id,data}
@@ -150,7 +152,7 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     }
     try{
       const access=await token()
-      const page=delivery.dutyId?'/modules/duty/detail/index?id='+encodeURIComponent(delivery.dutyId):delivery.feedbackId?'/modules/feedback/index/index?id='+encodeURIComponent(delivery.feedbackId):'/pages/messages/index'
+      const page=message?.appealId?'/modules/appeals/index/index':delivery.dutyId?'/modules/duty/detail/index?id='+encodeURIComponent(delivery.dutyId):delivery.feedbackId?'/modules/feedback/index/index?id='+encodeURIComponent(delivery.feedbackId):'/pages/messages/index'
       const res=await fetchImpl('https://api.weixin.qq.com/cgi-bin/message/subscribe/send?access_token='+encodeURIComponent(access),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({touser:binding.openid,template_id:selected.id,page,miniprogram_state:stateName,lang:'zh_CN',data:selected.data}),signal:AbortSignal.timeout(8000)})
       const body=await res.json()
       ensure(res.ok!==false&&Number.isInteger(body.errcode),'未取得明确的微信回执')
