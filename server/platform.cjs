@@ -31,6 +31,21 @@ function dispatch(state,user,route,b,context){
   }
   const g=user.grants||access.defaults(user.role)
   const moduleManager=g.modules===2
+  if(route==='feedback/readAll'){
+    const result=feedback.handle(state,user,'readAll',b,context)
+    if(b.scope!=='feedback'){
+      const rows=notifications.handle(state,user,'list',{},context)
+      const n=state.notifications
+      for(const item of rows)if(item.unread){
+        n.reads[user.id]??={}
+        n.reads[user.id][item.id]=stamp()
+        context.changed=true
+      }
+    }
+    // Announcements require an explicit acknowledgement. Reading the inbox
+    // must not acknowledge an announcement or complete a pending task.
+    return result
+  }
   if(route.startsWith('feedback/')){
     allow(!state.disabled.includes('feedback'))
     const op=route.slice(9)

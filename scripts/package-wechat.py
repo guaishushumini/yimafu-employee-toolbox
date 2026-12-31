@@ -26,7 +26,7 @@ for page in pages:
     files.extend(page+suffix for suffix in ['.js','.json','.wxml','.wxss'])
 config['appid'] = appid
 config['setting']['urlCheck'] = True
-version = '2.1.41'
+version = '2.1.42'
 if f'{brand} · {version}' not in (src/'pages/me/index.wxml').read_text():
     parser.error('请核对我的页面名称和版本号')
 name = f'{brand}-微信提审包-{version}-{appid}'

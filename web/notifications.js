@@ -6,7 +6,7 @@ function card(x){return `<article class="notice-card ${x.unread?'unread':''} lev
 export function notificationsPage(){
   const rows=app.notifications||[]
   return pageHead('重要通知','公司公告、业务提醒和需要员工确认的事项',app.home.user.role==='admin'||app.home.user.role==='manager'?primary('notificationPublish','发布通知','Plus'):'')+
-    `<div class="notice-toolbar"><span>${rows.filter(x=>x.unread).length?rows.filter(x=>x.unread).length+' 条未读':'全部已读'}</span></div>`+
+    `<div class="notice-toolbar"><span>${rows.filter(x=>x.unread).length?rows.filter(x=>x.unread).length+' 条未读':'全部已读'}</span>${rows.some(x=>x.unread)?btn('markAllRead','全部已读','Check','link','notifications'):''}</div>`+
     `<section class="notice-list">${rows.length?rows.map(card).join(''):empty('暂无重要通知','新的公司公告会显示在这里')}</section>`
 }
 actions.notificationDetail=async(id)=>{

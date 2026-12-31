@@ -1,4 +1,4 @@
-const {page,api,ready,login,tip}=require('../../api')
+const {page,api,ready,login,tip,sessionGuard}=require('../../api')
 const {apps,open}=require('../../apps')
 const {resonance,dailyAt,floatingAt,loveAt,boost,weekIndex}=require('../../xiaowukong-content')
 function ordered(list,layout){
@@ -10,12 +10,13 @@ function ordered(list,layout){
   return result
 }
 const {initialReminder,loadReminder,requestReminder}=require('../../subscribe')
+let promptForSession
 page({
   public:true,
-  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),privacyAgreed:false,setup:'',notice:'',...initialReminder,showPresence:false,wukongOpen:false,wukongTop:'70vh',wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
+  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),privacyAgreed:false,setup:'',notice:'',...initialReminder,notifyPrompt:false,showPresence:false,wukongOpen:false,wukongTop:'70vh',wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
   async refresh(){
     if(!ready()){
-      this.setData({home:null,catalog:[],tasks:[],count:0,setup:'',signIn:true,privacyAgreed:false,showPresence:false,...initialReminder})
+      this.setData({home:null,catalog:[],tasks:[],count:0,setup:'',signIn:true,privacyAgreed:false,showPresence:false,notifyPrompt:false,...initialReminder})
       return
     }
     this.setData({signIn:false})
@@ -32,9 +33,23 @@ page({
       columns:home.layout?.columns===2?2:3,
       showTasks:!!home.grants.hr,tasks:tasks.slice(0,3),count:tasks.length,wukongQuote:dailyAt(now),wukongLove:loveAt(now),wukongBoost:boost[week%boost.length],wukongFloating:floatingAt(now)})
     this.startWukongTicker()
-    if(home.user.role!=='merchant')await loadReminder(this)
+    if(home.user.role!=='merchant'){
+      const current=sessionGuard()
+      await loadReminder(this)
+      if(!current())return
+      if(!this.data.notifyReady)this.dismissReminder()
+      else if(!this.data.notifyBusy&&!promptForSession?.()){
+        promptForSession=current
+        this.setData({notifyPrompt:true})
+      }
+    }
   },
-  async enableNotify(){return requestReminder(this)},
+  dismissReminder(){this.setData({notifyPrompt:false})},
+  async enableNotify(){
+    const result=requestReminder(this)
+    this.dismissReminder()
+    return result
+  },
   open,
   onPageScroll(e){
     const scroll=Number(e?.scrollTop)||0

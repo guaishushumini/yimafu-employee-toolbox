@@ -223,8 +223,13 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     const reopen=state.wechatReminderPrompts?.[user.id]===true
     const bound=!!state.wechatBindings?.[user.id]?.openid
     const rows=list.map(x=>{
-      const recorded=consentFor(state,user.id,x.id)?.status||'unknown'
-      return {...x,status:(reopen||!bound)&&accepted(recorded)?'renew':recorded,recorded}
+      const consent=consentFor(state,user.id,x.id)
+      const recorded=consent?.status||'unknown'
+      // The current progress template is one-time. Offer another subscription
+      // after use, without discarding additional grants held by WeChat.
+      const used=x.id===defaultTemplateId&&accepted(recorded)&&(state.feedback?.deliveries||[]).some(d=>
+        d.userId===user.id&&d.status==='sent'&&d.sentAt>consent.updatedAt&&templateInfo(d.templateKey)?.id===x.id)
+      return {...x,status:(reopen||!bound||used)&&accepted(recorded)?'renew':recorded,recorded}
     })
     const last=user.role==='admin'&&lastTest(state,user.id)
     const testResult=last?{status:last.status,code:last.wechatCode,createdAt:last.createdAt,sentAt:last.sentAt}:null

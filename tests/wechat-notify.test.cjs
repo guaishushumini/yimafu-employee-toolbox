@@ -125,3 +125,14 @@ test('服务进度提醒修正已部署的旧字段，同时保留自定义模�
     assert.deepEqual((await configured(fields).inspectTemplate()).fields,['time1','thing2','thing4'])
   assert.deepEqual((await configured({id:'custom',fields:{thing5:'summary'}}).inspectTemplate()).fields,['thing5'])
 })
+
+test('一次性模板发送后再次提示，保留微信可用的叠加授权，重新授权后收起',()=>{
+  const user={id:'admin'},state={wechatBindings:{admin:{openid:'demo'}},feedback:{deliveries:[]}}
+  const wechat=createWechatNotifier({config})
+  wechat.subscribe(state,user,{templateId:'feedback',status:'accept'},{})
+  for(const r of Object.values(state.wechatSubscriptions.admin))r.updatedAt='2026-01-01T00:00:00.000Z'
+  state.feedback.deliveries.push({templateKey:'status',userId:'admin',status:'sent',sentAt:'2026-02-01T00:00:00.000Z'})
+  assert.ok(wechat.status(state,user).templates.every(x=>x.status==='renew'&&x.recorded==='accept'))
+  wechat.subscribe(state,user,{templateId:'feedback',status:'accept'},{})
+  assert.ok(wechat.status(state,user).templates.every(x=>x.status==='accept'))
+})

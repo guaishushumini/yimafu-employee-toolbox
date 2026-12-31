@@ -86,6 +86,16 @@
   <view class="empty" wx:else>正在进入工作台…</view>
 </view>
 <block wx:if="{{home && !signIn}}">
+  <view wx:if="{{notifyPrompt}}" class="subscribe-mask" catchtouchmove="stopTap">
+    <view class="subscribe-panel" role="dialog" aria-label="微信服务通知">
+      <view class="subscribe-icon"><image src="/assets/Bell.png"/></view>
+      <view class="subscribe-heading">{{notifyRepeat?'继续接收微信提醒？':'开启微信服务通知？'}}</view>
+      <view class="subscribe-copy">全员吐槽、评论和待处理事项有更新时，微信会提醒你。</view>
+      <view class="subscribe-detail">本次订阅可接收一条提醒。稍后也可以在首页「微信提醒」中订阅。</view>
+      <button class="subscribe-allow" bindtap="enableNotify" disabled="{{notifyBusy}}">{{notifyRepeat?'再次订阅':'开启微信提醒'}}</button>
+      <button class="subscribe-later" bindtap="dismissReminder">稍后再说</button>
+    </view>
+  </view>
   <view wx:if="{{wukongOpen}}" class="wukong-mask" catchtap="closeWukong">
     <view class="wukong-panel" catchtap="stopTap">
       <view class="wukong-head"><view class="wukong-avatar"><image src="/assets/Xiaowukong.png"/></view><view class="grow"><view class="wukong-name">小悟空</view><view class="wukong-sub">J A R V I S · 情绪陪伴</view></view><button class="wukong-close" bindtap="closeWukong">×</button></view>

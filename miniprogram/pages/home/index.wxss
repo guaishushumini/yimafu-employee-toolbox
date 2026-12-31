@@ -96,3 +96,15 @@
 
 .reminder-link{display:flex;align-items:center;gap:6rpx;flex:none;padding:12rpx 15rpx;color:#225ad3;background:#eaf1ff;border:1rpx solid #d3e2ff;border-radius:999rpx;font-size:23rpx;font-weight:600}
 .reminder-link image{height:27rpx;width:27rpx}
+
+.subscribe-mask{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;z-index:2100;background:rgba(20,36,67,.43)}
+.subscribe-panel{box-sizing:border-box;width:610rpx;max-width:90vw;max-height:88vh;overflow:auto;border-radius:36rpx;background:linear-gradient(170deg,#e7f1ff 0%,#fff 42%);padding:42rpx 40rpx 22rpx;box-shadow:0 28rpx 96rpx rgba(24,50,96,.18);text-align:center}
+.subscribe-icon{display:flex;align-items:center;justify-content:center;width:94rpx;height:94rpx;margin:0 auto 22rpx;border-radius:30rpx;background:#fff;box-shadow:0 12rpx 30rpx #215ad31c}
+.subscribe-icon image{width:58rpx;height:58rpx}
+.subscribe-heading{font-size:36rpx;font-weight:650;color:#152f5d}
+.subscribe-copy{font-size:28rpx;color:#41587b;line-height:1.6;margin:18rpx 0}
+.subscribe-detail{font-size:24rpx;color:#667993;line-height:1.55;margin-bottom:30rpx}
+.subscribe-panel button{width:100%;min-height:86rpx;margin:0;padding:18rpx;border:0;border-radius:20rpx;font-size:28rpx;line-height:1.7}
+.subscribe-panel .subscribe-allow{background:#2365ee;color:#fff;font-weight:600}
+.subscribe-panel .subscribe-later{background:transparent;color:#536887}
+.subscribe-panel button::after{border:0}

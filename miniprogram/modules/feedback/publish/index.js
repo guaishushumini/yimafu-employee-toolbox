@@ -17,8 +17,9 @@ page({
     this.setData({content,busy:true})
     try{
       await api('feedback/create',{audienceType:this.data.audience,category:this.data.category,authorMode:this.data.authorMode||'anonymous',targetUserId:this.data.targetUserId,content})
+      this.setData({content:'',targetUserId:'',targetName:'',audience:'all',category:'吐槽',authorMode:'anonymous'})
       tip('已发布')
-      wx.navigateBack({delta:1})
+      wx.navigateBack({delta:1,fail:()=>wx.redirectTo({url:'/modules/feedback/index/index'})})
     }catch(error){tip(error)}finally{this.setData({busy:false})}
   }
 })

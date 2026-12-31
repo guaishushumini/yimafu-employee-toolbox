@@ -309,3 +309,106 @@ test('管理员三类均曾授权时可直接再次订阅，拒绝、总开关�
   await page.enableNotify()
   assert.equal(saves.length,3)
 })
+
+test('进入首页先展示可关闭提示，免登录不重复弹，只有主动点击才调微信授权',async t=>{
+  api.clear()
+  const original={request:wx.request,login:wx.login,requestSubscribeMessage:wx.requestSubscribeMessage}
+  const pages=[]
+  t.after(()=>{for(const p of pages)clearInterval(p._wukongTicker);Object.assign(wx,original);api.clear()})
+  let granted=false,calls=0
+  wx.login=o=>o.success({code:'fake-code'})
+  wx.request=o=>{
+    const route=o.url.slice(base.length)
+    if(route==='wechat/subscribe')granted=true
+    const data={
+      session:{session:'user1'},home:{user:{role:'employee',name:'员工'},grants:{},tasks:[],catalog:[]},
+      'wechat/bind':{bound:true},'wechat/subscribe':{status:'accept'},
+      'wechat/status':{notifications:{enabled:true,bound:true,templates:[{key:'feedback',id:'notice',status:granted?'accept':'unknown'}]}}
+    }[route]
+    o.success({statusCode:200,data})
+  }
+  wx.requestSubscribeMessage=o=>{calls++;o.success({notice:'accept'})}
+  await api.login({username:'sample',password:'example'})
+  const first=await open('pages/home')
+  pages.push(first)
+  assert.equal(first.data.notifyPrompt,true)
+  first.dismissReminder()
+  await first.retry()
+  assert.equal(first.data.notifyPrompt,false)
+  assert.equal(first.data.notifyReady,true)
+  const next=await open('pages/home')
+  pages.push(next)
+  assert.equal(next.data.notifyPrompt,false)
+  assert.equal(calls,0)
+  const pending=next.enableNotify()
+  assert.equal(calls,1)
+  await pending
+  assert.equal(next.data.notifyReady,false)
+  assert.equal(next.data.notifyPrompt,false)
+  assert.equal(granted,true)
+})
+
+test('吐槽发布和评论成功只清空本次输入，网络错误保留草稿',async t=>{
+  api.clear()
+  const original={request:wx.request,navigateBack:wx.navigateBack,setNavigationBarTitle:wx.setNavigationBarTitle}
+  t.after(()=>{Object.assign(wx,original);api.clear()})
+  let error=true,backs=0
+  wx.setNavigationBarTitle=()=>{}
+  wx.navigateBack=()=>{backs++}
+  wx.request=o=>{
+    const route=o.url.slice(base.length)
+    if(error&&['feedback/create','feedback/comment'].includes(route))return o.fail()
+    const data={session:{session:'staff'},home:{user:{role:'employee'}},'feedback/list':[],'feedback/people':[],
+      'feedback/create':{id:'post'},'feedback/comment':{},'feedback/detail':{id:'post'}}[route]
+    o.success({statusCode:200,data})
+  }
+  await api.login({username:'test',password:'example'})
+  const publish=await open('modules/feedback/publish')
+  const content='这是测试反馈'
+  publish.input(event(content))
+  await publish.submit(event({content}))
+  assert.equal(publish.data.content,content)
+  assert.equal(backs,0)
+  error=false
+  await publish.submit(event({content}))
+  assert.equal(publish.data.content,'')
+  assert.equal(backs,1)
+  const page=await open('modules/feedback/index')
+  const draft=(id,value)=>page.commentInput({...tap({id}),...event(value)})
+  draft('other','保留另一条')
+  draft('post','第一行\n第二行')
+  const submit={...tap({id:'post'}),...event({content:'第一行\n第二行'})}
+  error=true
+  await page.inlineComment(submit)
+  assert.equal(page.data.drafts.post,'第一行\n第二行')
+  error=false
+  await page.inlineComment(submit)
+  assert.equal(page.data.drafts.post,'')
+  assert.equal(page.data.drafts.other,'保留另一条')
+  page.data.detail={id:'post'}
+  draft('post','新的评论')
+  await page.comment(event({content:'新的评论'}))
+  assert.equal(page.data.drafts.post,'')
+})
+
+test('小程序消息中心与吐槽大会分别触发本人全部消息和仅吐槽已读',async t=>{
+  api.clear()
+  const original=wx.request,scopes=[]
+  t.after(()=>{wx.request=original;api.clear()})
+  wx.request=o=>{
+    const route=o.url.slice(base.length)
+    if(route==='feedback/readAll')scopes.push(o.data.scope)
+    const data={session:{session:'member'},home:{user:{role:'employee'}},'feedback/list':[],
+      'feedback/people':[],'wechat/status':{notifications:{enabled:false,templates:[]}},'feedback/readAll':{},
+      'feedback/messages':[{id:'1',readAt:scopes.includes('all')?'today':''}]}[route]
+    o.success({statusCode:200,data})
+  }
+  await api.login({username:'test',password:'test'})
+  const feed=await open('modules/feedback/index')
+  await feed.markAllRead()
+  const messages=await open('pages/messages')
+  assert.equal(messages.data.unread,1)
+  await messages.markAllRead()
+  assert.equal(messages.data.unread,0)
+  assert.deepEqual(scopes,['feedback','all'])
+})

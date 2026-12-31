@@ -6,9 +6,9 @@ import {loadVerify,verifyPage} from './verify.js'
 import {accessPage} from './access.js?v=2.1.40-agent1'
 import {loadBattle,battle,bindBattle,leaveBattle} from './battle.js'
 import {loadTraining,training,bindTraining} from './training.js?v=2.1.42-owners1'
-import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage,messages} from './feedback.js?v=2.1.42-feedback1'
+import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage,messages} from './feedback.js?v=2.1.42-reads1'
 import {loadWechat,wechatPage} from './wechat.js?v=2.1.42-feedback1'
-import {loadNotifications,notificationsPage} from './notifications.js?v=2.1.40-fix1'
+import {loadNotifications,notificationsPage} from './notifications.js?v=2.1.42-reads1'
 import {loadAnnouncements,announcementsPage,announcementGate} from './announcements.js'
 import {albumPage,loadAlbum} from './album.js'
 import {loadDuty,dutyPage} from './duty.js?v=2.1.42-owners1'
@@ -336,7 +336,7 @@ function mobileCatalog(){
   return result
 }
 function miniCard(m,index,editing,total){return `<div class="mini-app-card logo-${miniLogo(m.id)}"><button class="mini-app-open" data-act="mobile" data-id="${esc(m.id)}"><span class="mini-app-icon">${icon(miniIcon(m.id),25)}</span><span class="mini-app-copy"><b>${esc(m.name)}</b><small>${esc(m.summary)}</small></span></button>${editing?`<div class="mini-layout-controls"><button data-act="layoutMove" data-id="${index}|-1" ${index?'':'disabled'}>上移</button><button data-act="layoutMove" data-id="${index}|1" ${index===total-1?'disabled':''}>下移</button></div>`:''}</div>`}
-function miniMessage(m){return `<button class="mini-message" data-act="mobileMessage" data-id="${esc(m.dutyId||m.feedbackId||'')}" data-kind="${m.dutyId?'duty':'feedback'}"><span class="mini-message-icon">${icon(m.dutyId?'CalendarCheck':'Bell',21)}</span><span><b>${esc(m.title)}</b><small>${esc(m.summary)} · ${esc(m.createdAt)}</small></span>${m.readAt?'':'<em>未读</em>'}</button>`}
+function miniMessage(m){return `<button class="mini-message" data-act="mobileMessage" data-id="${esc(m.id)}"><span class="mini-message-icon">${icon(m.dutyId?'CalendarCheck':'Bell',21)}</span><span><b>${esc(m.title)}</b><small>${esc(m.summary)} · ${esc(m.createdAt)}</small></span>${m.readAt?'':'<em>未读</em>'}</button>`}
 const wukongQuotes=resonance
 function wukongNow(){
   const now=new Date(),week=weekIndex(now)
@@ -364,7 +364,7 @@ function mobile(){
       ${tasks.length?title('个人任务')+'<div class="box">'+tasks.map(taskRow).join('')+'</div>':''}
       <button class="mini-card mini-message-entry" data-act="mobile" data-id="messages">${tile('Bell','blue',24)}<span><b>消息中心</b><small>${messageCount?messageCount+' 条未读提醒':'暂无未读提醒'}</small></span>${messageCount?'<em>'+messageCount+'</em>':''}${icon('ChevronRight',20)}</button>`
   }
-  if(p==='messages')body=`<div class="mini-page-title">消息中心</div><div class="mini-list">${(app.messages||[]).map(miniMessage).join('')||'<div class="mini-empty">暂无消息</div>'}</div>`
+  if(p==='messages')body=`<div class="mini-page-title row"><span>消息中心</span>${btn('markAllRead','全部已读','Check','link','all')}</div><div class="mini-list">${(app.messages||[]).map(miniMessage).join('')||'<div class="mini-empty">暂无消息</div>'}</div>`
   if(p==='launch')body=launchPage()
   if(p==='verify')body=verifyPage()
   if(p==='feedback')body=feedback()
@@ -432,7 +432,7 @@ actions.mobile=async id=>{
   if(entry&&(!entry.native||entry.appId||id==='training'))return actions.openModule(id)
   closeAll();app.view=id;await actions.refresh();scrollTo(0,0)
 }
-actions.mobileMessage=async(id,el)=>{const row=(app.messages||[]).find(x=>(x.dutyId||x.feedbackId)===id);if(row)await api('feedback/read',{id:row.id});if(el?.dataset.kind==='duty'){const x=await api('duty/detail',{id}),e=x.entry;return dialog('值日安排',`<p>${esc(x.plan.title)} · ${esc(e.date)}</p><div class="kv"><span>事项</span><div>${esc(e.task)}</div><span>地点</span><div>${esc(e.location||'—')}</div><span>时间</span><div>${esc(e.time||'全天')}</div><span>状态</span><div>${badge(e.status,e.status==='已完成'?'teal':'orange')}</div></div>`,e.status==='已完成'?'':btn('dutyComplete','标记已完成','Check','btn primary',e.id))}return actions.mobile('feedback')}
+actions.mobileMessage=async id=>{const row=(app.messages||[]).find(x=>x.id===id);if(!row)return;await api('feedback/read',{id});if(row.appealId)return actions.mobile('appeals');if(!row.feedbackId&&!row.dutyId)return actions.refresh();if(row.dutyId){const x=await api('duty/detail',{id:row.dutyId}),e=x.entry;return dialog('值日安排',`<p>${esc(x.plan.title)} · ${esc(e.date)}</p><div class="kv"><span>事项</span><div>${esc(e.task)}</div><span>地点</span><div>${esc(e.location||'—')}</div><span>时间</span><div>${esc(e.time||'全天')}</div><span>状态</span><div>${badge(e.status,e.status==='已完成'?'teal':'orange')}</div></div>`,e.status==='已完成'?'':btn('dutyComplete','标记已完成','Check','btn primary',e.id))}return actions.mobile('feedback')}
 actions.myTask=id=>{
   const t=app.home.tasks.find(x=>x.id===id)
   const channel=t.channel||'个人征信',channelInfo=channels.find(c=>c[0]===channel)||channels[4],hasUpload=(t.attachments||[]).some(x=>x.channel===channel&&x.attached)

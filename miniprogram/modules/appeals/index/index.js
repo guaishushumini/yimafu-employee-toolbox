@@ -4,7 +4,7 @@ page({
   data:{rows:[],statuses,filter:'全部',manager:false,form:false,machineNo:'',issue:'',edit:null,response:'',editStatus:'待处理',image:'',busy:false},
   async refresh(){
     wx.setNavigationBarTitle({title:'账单申诉'})
-    const home=await api('home'),manager=!!home.appealManager||['admin','manager','hr'].includes(home.user.role)
+    const home=await api('home'),manager=home.appealManager??['admin','manager','hr'].includes(home.user.role)
     const rows=await api('appeals/list',{status:this.data.filter==='全部'?'':this.data.filter})
     this.setData({rows,manager})
   },

@@ -67,3 +67,38 @@ test('超过 20 人的全员提醒无需再次访问页面就能处理完',async
   for(let i=0;i<40&&store.get().feedback.deliveries.some(d=>d.status==='pending');i++)await new Promise(r=>setTimeout(r,10))
   assert.equal(store.get().feedback.deliveries.filter(d=>d.status==='skipped').length,42)
 })
+
+test('消息中心全部已读跨越 100 条展示上限，只动本人可见记录，不代确认公告，不改变微信队列',()=>{
+  const {dispatch}=require('../server/platform.cjs')
+  const {store,ctx,create}=setup()
+  const state=store.get(),item=create(),privatePost=create('person',manager.id)
+  const f=state.feedback
+  for(let i=0;i<123;i++)f.messages.push({userId:staff.id,type:'board_submission',id:'test-'+i,readAt:''})
+  state.notifications={items:[{id:'general',audience:'staff'},{id:'internal',audience:'hr'}],reads:{}}
+  state.announcements={items:[{id:'must',audience:'staff'}],acks:{}}
+  const before=structuredClone(f.deliveries)
+  assert.equal(feedback.handle(state,staff,'messages',{},ctx).length,100)
+  const result=dispatch(state,staff,'feedback/readAll',{userId:manager.id},ctx)
+  assert.equal(result.messages,124)
+  assert.ok(f.messages.filter(m=>m.userId===staff.id).every(x=>x.readAt))
+  assert.ok(f.messages.filter(m=>m.userId===manager.id).every(x=>!x.readAt))
+  assert.ok(state.notifications.reads.staff.general)
+  assert.equal(state.notifications.reads.staff.internal,undefined)
+  assert.deepEqual(state.announcements.acks,{})
+  assert.ok(f.items.find(x=>x.id===item.id).readBy.includes(staff.id))
+  assert.equal(f.items.find(x=>x.id===privatePost.id).readBy,undefined)
+  assert.deepEqual(before,f.deliveries)
+  assert.equal(dispatch(state,staff,'feedback/readAll',{},ctx).messages,0)
+  assert.equal(feedback.handle(state,staff,'list',{read:'unread'},ctx).length,0)
+  create()
+  assert.equal(feedback.handle(state,staff,'list',{read:'unread'},ctx).length,1)
+})
+
+test('吐槽大会全部已读不会改动其他板块的未读提醒',()=>{
+  const {store,ctx,create}=setup()
+  const state=store.get()
+  create()
+  state.feedback.messages.push({id:'appeal',type:'appeal_new',userId:staff.id,readAt:''})
+  assert.equal(feedback.handle(state,staff,'readAll',{scope:'feedback'},ctx).messages,1)
+  assert.equal(state.feedback.messages.at(-1).readAt,'')
+})

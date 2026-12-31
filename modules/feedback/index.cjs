@@ -93,6 +93,27 @@ function handle(state,user,op,b,ctx){
   state.feedback??=seed(); const f=state.feedback, users=ctx.users
   // The inbox also contains the user's own appeals and duty reminders.
   if(op==='messages')return inbox(f,user).slice(0,100)
+  if(op==='readAll'){
+    const scope=pick(b.scope||'all',['all','feedback','notifications'])
+    const at=stamp()
+    let messages=0,posts=0
+    for(const m of f.messages||[]){
+      if(m.readAt||!canReadMessage(user,m))continue
+      if(scope==='feedback'&&!m.feedbackId||scope==='notifications'&&m.type!=='notification')continue
+      m.readAt=at
+      messages++
+    }
+    if(scope!=='notifications'&&hasEmployeeFeatures(user)){
+      for(const item of f.items){
+        if(item.deletedAt||item.authorId===user.id||!visible(state,user,item)||item.readBy?.includes(user.id))continue
+        item.readBy??=[]
+        item.readBy.push(user.id)
+        posts++
+      }
+    }
+    if(messages||posts)ctx.changed=true
+    return {messages,posts}
+  }
   if(op==='read'){const m=find(f.messages,b.id);allow(canReadMessage(user,m));m.readAt=stamp();ctx.changed=true;return {}}
   allow(hasEmployeeFeatures(user))
   hydrateAliases(f,ctx)

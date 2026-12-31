@@ -1,10 +1,19 @@
 const {page,api,tip}=require('../../../api')
 page({
-  data:{rows:[],allRows:[],people:[],readFilter:'unread',sort:'latest',categoryFilter:'all',form:false,busy:false,claiming:false,password:'',commentMode:'real',audience:'all',category:'吐槽',authorMode:'anonymous',targetName:'',targetUserId:'',content:'',detail:null,canReward:false,rewardingId:'',rewardAmount:'',rewardPassword:'',rewardNote:'搜索口令红包，领取',rewardBusy:false},
+  data:{rows:[],allRows:[],people:[],readFilter:'unread',sort:'latest',categoryFilter:'all',form:false,busy:false,claiming:false,password:'',commentMode:'real',drafts:{},commentBusy:false,audience:'all',category:'吐槽',authorMode:'anonymous',targetName:'',targetUserId:'',content:'',detail:null,canReward:false,rewardingId:'',rewardAmount:'',rewardPassword:'',rewardNote:'搜索口令红包，领取',rewardBusy:false},
   async refresh(){const [allRows,people,home]=await Promise.all([api('feedback/list',{read:'all',category:this.data.categoryFilter==='all'?'':this.data.categoryFilter,sort:this.data.sort}),api('feedback/people'),api('home')]);const rows=this.data.readFilter==='unread'?allRows.filter(x=>x.readStatus==='未读'):allRows;this.setData({rows,allRows,people,unreadCount:allRows.filter(x=>x.readStatus==='未读').length,canReward:['admin','manager'].includes(home.user.role)});if(this.query&&this.query.id){const detail=await api('feedback/detail',{id:this.query.id});this.setData({detail,form:false})}},
   showForm(){wx.navigateTo({url:'/modules/feedback/publish/index'})},
   backList(){this.query={};this.setData({detail:null,form:false},()=>this.refresh().catch(e=>tip(e)))},
   choose(e){const k=e.currentTarget.dataset.k,v=e.currentTarget.dataset.v;this.setData({[k]:v},()=>{if(k==='sort'||k==='categoryFilter')this.refresh()})},
+  async markAllRead(){
+    if(this.data.marking)return
+    this.setData({marking:true})
+    try{
+      await api('feedback/readAll',{scope:'feedback'})
+      await this.refresh()
+      tip('吐槽大会已全部标为已读')
+    }catch(e){tip(e)}finally{this.setData({marking:false})}
+  },
   filterRead(e){const readFilter=e.currentTarget.dataset.value;this.setData({readFilter,rows:readFilter==='unread'?this.data.allRows.filter(x=>x.readStatus==='未读'):this.data.allRows})},
   noop(){},
   input(e){this.setData({[e.currentTarget.dataset.k]:e.detail.value})},
@@ -22,14 +31,24 @@ page({
     }catch(error){tip(error)}finally{this.setData({busy:false})}
   },
   async open(e){const detail=await api('feedback/detail',{id:e.currentTarget.dataset.id});this.setData({detail,form:false})},
-  async comment(e){const content=e.detail.value.content;if(!content)return;await api('feedback/comment',{id:this.data.detail.id,content,authorMode:this.data.commentMode});tip('已评论');this.open({currentTarget:{dataset:{id:this.data.detail.id}}})},
-  async inlineComment(e){
-    if(this.data.commentBusy)return
+  commentInput(e){
     const id=e.currentTarget.dataset.id
-    const content=String(e.detail.value.content||'').trim()
+    if(id)this.setData({drafts:{...this.data.drafts,[id]:e.detail.value}})
+  },
+  async comment(e){return this.sendComment(this.data.detail?.id,e,true)},
+  async inlineComment(e){return this.sendComment(e.currentTarget.dataset.id,e,false)},
+  async sendComment(id,e,detail){
+    if(!id||this.data.commentBusy)return
+    const content=String(e.detail.value.content??this.data.drafts[id]??'').trim()
     if(!content)return tip('请先填写评论')
     this.setData({commentBusy:true})
-    try{await api('feedback/comment',{id,content,authorMode:this.data.commentMode});tip('评论已发布');await this.refresh()}catch(error){tip(error)}finally{this.setData({commentBusy:false})}
+    try{
+      await api('feedback/comment',{id,content,authorMode:this.data.commentMode})
+      this.setData({drafts:{...this.data.drafts,[id]:''}})
+      tip('评论已发布')
+      if(detail&&this.data.detail?.id===id)await this.open({currentTarget:{dataset:{id}}})
+      else await this.refresh()
+    }catch(error){tip(error)}finally{this.setData({commentBusy:false})}
   },
   rewardOpen(e){this.setData({rewardingId:e.currentTarget.dataset.id,rewardPassword:'',rewardNote:'搜索口令红包，领取'})},
   rewardInput(e){this.setData({[e.currentTarget.dataset.k]:e.detail.value})},
