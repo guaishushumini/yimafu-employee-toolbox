@@ -60,13 +60,13 @@ function handle(state,user,op,b={},ctx={}){
   return {
     projectName:'易码付百宝箱',
     appId:'wx63fe1c1eb7c9eb4d',
-    release:{version:'2.1.42',status:'已上传微信开发者工具，待提交审核',packageSize:'2.0 MB',updatedAt:'2026-12-31 16:13'},
-    design:{name:'消息已读与微信提醒',version:'2.1.42',status:'已上传开发版',summary:'首页提示自愿订阅微信服务通知，支持稍后再说。消息中心和吐槽大会均可一键已读。',features:['消息中心全部已读','全员吐槽按权限通知','发布和评论成功后清空输入','登录及免登录进入首页时提示订阅']},
+    release:{version:'2.1.43',status:'已上传微信开发者工具，待提交审核',packageSize:'2.0 MB',updatedAt:'2026-12-31 16:37'},
+    design:{name:'王牌军相册',version:'2.1.43',status:'已上传开发版',summary:'照片按年份分组，支持分类筛选和大图预览。管理员可批量调整年份、分类。',features:['三列照片墙，按需加载','在当前筛选结果内滑动预览','多选照片调整分类和年份','批量上传时可单独重试失败照片']},
     notifications,
     // Older home pages check the root object again when tapping the button.
     templates:notifications.templates,enabled:notifications.enabled,bound:notifications.bound,
     checks:[
-      {name:'开发版代码',status:'已上传，待提交审核',note:'2.1.42 已上传微信开发者工具。可从首页「微信提醒」或「我的」进入微信订阅通知。'},
+      {name:'开发版代码',status:'已上传，待提交审核',note:'2.1.43 已上传微信开发者工具。从首页进入「王牌军相册」，可按年份、分类查看照片。'},
       {name:'小悟空右下角陪伴',status:'已同步',note:'网页端、移动端和小程序端的右下浮层位置已统一。'},
       {name:'口令红包',status:'演示流程',note:'当前为金额记录和一次性口令领取，不发放真实微信零钱红包。'}
     ]

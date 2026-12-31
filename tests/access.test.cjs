@@ -323,7 +323,7 @@ test('基础员工功能由最高管理员按代理商登录账号授予和收�
  assert.deepEqual(home.grants,{verify:0,launch:0,hr:0,modules:1,battle:1,training:1})
  assert.deepEqual(home.catalog.map(m=>m.id),['feedback','appeals','album','work','training'])
  assert.equal(home.catalog.find(m=>m.id==='work').pinned,true)
- for(const route of ['hr/dashboard','hr/mine','album/upload','album/delete','feedback/update','feedback/reward','feedback/delete','decide','access/list','duty/admins'])await user(route,{},403)
+ for(const route of ['hr/dashboard','hr/mine','album/upload','album/delete','album/organize','feedback/update','feedback/reward','feedback/delete','decide','access/list','duty/admins'])await user(route,{},403)
  assert.deepEqual((await user('album/list')).photos,[])
  await user('save',{name:'草稿',summary:'摘要',body:'我的图文'})
  assert.deepEqual((await other('home')).modules,[])

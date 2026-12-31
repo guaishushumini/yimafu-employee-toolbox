@@ -8,6 +8,7 @@ const {createStore,createSessionStore}=require('./store.cjs')
 const access=require('./access.cjs')
 const {setupFor,upgradeProviders,entryFor}=require('./provider.cjs')
 const {dispatch}=require('./platform.cjs')
+const album=require('../modules/album/index.cjs')
 const peopleSync=require('./people-sync.cjs')
 const root=path.join(__dirname,'..')
 const web=path.join(root,'web')
@@ -73,6 +74,32 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     const values=users.map(u=>u[k]).filter(Boolean);return new Set(values).size===values.length
   })))throw Error('请检查正式环境的账号配置')
   const store=createStore(dir,demo),sessions=new Map(),sessionStore=createSessionStore(dir)
+  // Native image components cannot set a bearer header. Give each photo a
+  // short-lived, read-only URL. Never persist it or put a login token in it.
+  const albumTickets=new Map()
+  function albumLinks(token,port){
+    const now=Date.now(),links=new Map()
+    for(const [ticket,entry] of albumTickets){
+      if(entry.until<=now||!sessions.has(entry.token))albumTickets.delete(ticket)
+      else if(entry.token===token&&entry.until>now+5*60000)links.set(entry.id,ticket)
+    }
+    const base=demo?'http://127.0.0.1:'+port:'https://yg.payymf.com'
+    return id=>{
+      let ticket=links.get(id)
+      if(!ticket){
+        ticket=crypto.randomBytes(24).toString('hex')
+        albumTickets.set(ticket,{token,id,until:now+30*60000})
+      }
+      return base+'/api/album/media?access='+ticket
+    }
+  }
+  function albumMedia(ticket,thumb){
+    const entry=albumTickets.get(ticket),auth=entry&&sessions.get(entry.token)
+    ensure(auth&&auth.exp>Date.now()&&entry.until>Date.now(),'请刷新相册',401)
+    const state=store.get(),actor=actors().find(u=>u.id===auth.id)
+    allow(access.enabled(state,actor)&&(demo||!setupFor(state,actor)))
+    return album.media(state,access.identity(state,actor),entry.id,thumb)
+  }
   let sessionsChanged=false
   for(const item of sessionStore.read()){
     if(!Array.isArray(item)||item.length!==2||typeof item[0]!=='string'||!item[1]||item[1].exp<=Date.now()){
@@ -295,6 +322,10 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       // Frequent read-only checks must not copy the entire photo and HR archive.
       if(['wukong/pending','wukong/list','wukong/people'].includes(route))return dispatch(store.get(),user,route,b,ctx)
     }
+    if(route==='album/list'){
+      if(b.compact===true||ctx.client==='miniprogram')ctx.albumLink=albumLinks(token,req.socket.localPort)
+      return dispatch(store.get(),user,route,b,ctx)
+    }
     const state=structuredClone(store.get())
     const staffId=no&&state.hr.staff.find(x=>x.no===no)?.id
     if(route.startsWith('training/')){
@@ -395,6 +426,11 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
         return send(ok?200:400,'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>易码付百宝箱</title><body style="margin:12% 8%;font:16px/1.8 sans-serif;color:#233556"><h2>易码付百宝箱</h2><p>'+msg+'</p></body></html>','text/html; charset=utf-8')
       }
       const uri=url.pathname
+      if(uri==='/api/album/media'&&['GET','HEAD'].includes(req.method)){
+        const photo=albumMedia(url.searchParams.get('access'),url.searchParams.get('thumb')==='1')
+        res.setHeader('Content-Length',photo.body.length)
+        return send(200,photo.body,photo.type)
+      }
       // 小程序视频组件从微信渲染域请求带 ticket 的 /study/ 媒体资源。
       // 该路由由 training.media 再做 ticket 校验和 CORS 响应，不能套用
       // 只允许本站来源的接口来源校验，否则手机端会在进入媒体接口前收到 403。

@@ -412,3 +412,132 @@ test('小程序消息中心与吐槽大会分别触发本人全部消息和仅�
   assert.equal(messages.data.unread,0)
   assert.deepEqual(scopes,['feedback','all'])
 })
+
+test('王牌军相册按年和分类联合筛选，预览仅含筛选内大图，分组分页，批量整理后定位新分类',async t=>{
+  api.clear()
+  const original={...wx},previews=[],moves=[],details=[]
+  t.after(()=>{global.wx=original;api.clear()})
+  const photos=Array.from({length:32},(_,i)=>({id:'img'+i,year:i<30?'2030':'2029',kind:['团队活动','关键时刻','年度记忆'][i%3],title:'合影',thumb:'https://images.invalid/tn/'+i,data:'https://images.invalid/full/'+i}))
+  let manage=true
+  wx.request=o=>{
+    const route=o.url.slice(base.length)
+    if(route==='album/organize'){
+      moves.push(o.data)
+      for(const x of photos)if(o.data.ids.includes(x.id)){x.year=o.data.year||x.year;x.kind=o.data.kind||x.kind}
+      photos.sort((a,b)=>b.year.localeCompare(a.year))
+    }
+    const data={session:{session:'member'},'album/organize':{updated:2},
+      'album/list':{canManage:manage,years:[...new Set(photos.map(x=>x.year))],photos:structuredClone(photos)}}[route]
+    o.success({statusCode:200,data})
+  }
+  wx.previewImage=o=>previews.push(o)
+  wx.showModal=o=>details.push(o)
+  await api.login({username:'admin',password:'test'})
+  const album=await open('modules/album/index')
+  assert.equal(album.data.total,32)
+  assert.equal(album.data.groups[0].count,30)
+  assert.equal(album.data.groups[0].photos.length,24)
+  assert.equal(album.data.hasMore,true)
+  assert.ok(!JSON.stringify(album.data).includes('/full/'))
+  album.onReachBottom()
+  assert.deepEqual(album.data.groups.map(g=>g.photos.length),[30,2])
+  album.choose(tap({kind:'关键时刻'}))
+  assert.equal(album.data.total,11)
+  album.yearFilter(event('1'))
+  assert.equal(album.data.total,10)
+  await album.open(tap({id:'img4'}))
+  assert.equal(previews[0].current,photos[4].data)
+  album.details(tap({id:'img4'}))
+  assert.equal(details[0].title,'合影')
+  assert.match(details[0].content,/2030 年 · 关键时刻/)
+  assert.deepEqual(previews[0].urls,photos.filter(x=>x.kind==='关键时刻'&&x.year==='2030').map(x=>x.data))
+  album.choose(tap({kind:'团队活动'}))
+  assert.equal(album.data.total,10)
+  assert.ok(album.data.groups[0].photos.every(p=>p.kind==='团队活动'))
+  album.imageError(tap({id:'img0',src:photos[0].thumb}))
+  assert.equal(album.data.groups[0].photos[0].src,photos[0].data)
+  album.edit()
+  for(const id of ['img0','img3'])await album.open(tap({id}))
+  assert.equal(previews.length,1)
+  assert.equal(album.data.chosen,2)
+  album.showSheet(tap({sheet:'move'}))
+  album.kindChange(event(1))
+  album.yearChange(event('2028'))
+  await album.organize()
+  assert.deepEqual(moves,[{ids:['img0','img3'],year:'2028',kind:'年度记忆',compact:true}])
+  assert.equal(album.data.kind,'年度记忆')
+  assert.equal(album.data.year,'2028')
+  assert.equal(album.data.total,2)
+  assert.equal(album.data.editing,false)
+  album.clearFilter()
+  assert.equal(album.data.total,32)
+  manage=false
+  await album.onShow()
+  album.edit()
+  assert.equal(album.data.editing,false)
+  album.showSheet(tap({sheet:'upload'}))
+  assert.equal(album.data.sheet,'')
+})
+
+test('王牌军相册连续上传，单图失败不阻断，重试保留编号，兼容旧版选择器和取消',async t=>{
+  api.clear()
+  const original={...wx},uploads=[],choices=[],reads=[],saved=[]
+  t.after(()=>{global.wx=original;api.clear()})
+  let failSecond=true
+  wx.request=o=>{
+    const route=o.url.slice(base.length)
+    if(route==='album/upload'){
+      uploads.push(o.data)
+      if(o.data.name==='team-photo-2'&&failSecond)return o.success({statusCode:500,data:{error:'临时错误'}})
+      saved.push({id:o.data.uploadId,year:o.data.year,kind:o.data.kind,data:'https://images.invalid/photo/'+o.data.uploadId})
+    }
+    const data={session:{session:'admin'},'album/list':{canManage:true,years:saved.length?['2024']:[],photos:structuredClone(saved)},'album/upload':{id:o.data.uploadId}}[route]
+    o.success({statusCode:200,data})
+  }
+  wx.chooseMedia=o=>{
+    choices.push(o)
+    o.success({tempFiles:[{tempFilePath:'/tmp/123456789012345678.png',width:2000,height:1200},{path:'/tmp/b.png'},{tempFilePath:'/tmp/c.png'}]})
+  }
+  wx.compressImage=o=>o.success({tempFilePath:o.src+'-'+o.quality})
+  wx.getFileSystemManager=()=>({readFile:o=>{
+    reads.push(o.filePath)
+    const data='iVBORw0KGgo'+(o.filePath.endsWith('png-88')?'A'.repeat(140000):'AAAA')
+    o.success({data})
+  }})
+  await api.login({username:'admin',password:'test'})
+  const p=await open('modules/album/index')
+  p.showSheet(tap({sheet:'upload'}))
+  p.yearChange(event('2024'));p.kindChange(event(2))
+  await p.upload()
+  assert.equal(choices[0].count,9)
+  assert.deepEqual(choices[0].mediaType,['image'])
+  assert.deepEqual(choices[0].sourceType,['album'])
+  assert.equal(uploads.length,3)
+  assert.ok(uploads.every(u=>u.year==='2024'&&u.kind==='团队活动'&&!u.name.includes('123456')))
+  assert.ok(uploads[0].thumb.startsWith('data:image/png;base64,'))
+  assert.equal(p.data.failed,1)
+  assert.equal(p.data.total,2)
+  assert.equal(p.data.busy,false)
+  assert.ok(!JSON.stringify(p.data).includes('base64'))
+  failSecond=false
+  await p.retryFailed()
+  assert.equal(uploads.length,4)
+  assert.equal(uploads[3].uploadId,uploads[1].uploadId)
+  assert.equal(p.data.failed,0)
+  assert.equal(p.data.total,3)
+  assert.equal(p.data.kind,'团队活动')
+  wx.chooseMedia=undefined
+  wx.chooseImage=o=>{choices.push(o);o.success({tempFilePaths:['/legacy1','/legacy2']})}
+  p.showSheet(tap({sheet:'upload'}))
+  await p.upload()
+  assert.equal(choices[1].count,9)
+  assert.equal(p.data.total,5)
+  wx.chooseImage=o=>o.fail({errMsg:'chooseImage:fail cancel'})
+  p.showSheet(tap({sheet:'upload'}))
+  await p.upload()
+  assert.equal(p.data.busy,false)
+  assert.equal(uploads.length,6)
+  wx.chooseImage=o=>{api.clear();o.success({tempFilePaths:['/switched']})}
+  await p.upload()
+  assert.equal(uploads.length,6)
+})

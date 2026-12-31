@@ -1,9 +1,65 @@
 <view class="album-wrap">
-  <view class="album-hero"><view class="eyebrow">TEAM ARCHIVE · 01</view><view class="hero-title">王牌军相册</view><view class="hero-sub">把每一年和每个关键时刻，留在团队自己的相册里。</view><view class="hero-orbit">✦</view></view>
-  <view class="album-tabs"><button data-tab="all" bindtap="choose" class="{{tab==='all'?'on':''}}">全部</button><button data-tab="year" bindtap="choose" class="{{tab==='year'?'on':''}}">年度相册</button><button data-tab="moment" bindtap="choose" class="{{tab==='moment'?'on':''}}">关键时刻</button><button data-tab="activity" bindtap="choose" class="{{tab==='activity'?'on':''}}">团队活动</button></view>
-  <scroll-view scroll-x class="year-tabs"><button data-year="all" bindtap="yearFilter" class="{{viewYear==='all'?'on':''}}">全部年份</button><button wx:for="{{years}}" wx:key="*this" data-year="{{item}}" bindtap="yearFilter" class="{{viewYear===item?'on':''}}">{{item}} 年</button></scroll-view>
-  <view wx:if="{{canManage}}" class="album-upload-bar"><picker mode="date" fields="year" value="{{uploadYear}}" bindchange="yearChange"><button>上传年份 {{uploadYear}}</button></picker><picker range="{{kinds}}" value="{{kindIndex}}" bindchange="kindChange"><button>分类 {{kinds[kindIndex]}}</button></picker><button class="upload-main" bindtap="upload" disabled="{{busy}}">{{busy?'上传中 '+uploadIndex+'/'+uploadTotal:'＋ 批量上传照片'}}</button></view>
-  <view class="album-grid"><view wx:for="{{albums}}" wx:key="id" class="album-card" bindtap="yearFilter" data-year="{{item.filterYear}}"><view class="album-cover {{item.tone}}"><view class="cover-ring"></view><view class="cover-year">{{item.year}}</view><view class="cover-mark">✦</view></view><view class="album-card-body"><view class="album-kind">{{item.kind}}</view><view class="album-name">{{item.title}}</view><view class="album-summary">{{item.summary}}</view><view class="album-count">{{item.count}} 张照片　›</view></view></view></view>
-  <view wx:for="{{groups}}" wx:key="year" class="year-block"><view class="year-head"><view><view class="year-label">YEAR ARCHIVE</view><view class="year-title">{{item.year}} 年</view></view><view class="year-count">{{item.photos.length}} 张照片</view></view><view class="photo-grid"><view wx:for="{{item.photos}}" wx:for-item="photo" wx:key="id" class="photo-card"><button class="photo-open" bindtap="open" data-id="{{photo.id}}"><image class="photo-image" src="{{photo.data}}" mode="aspectFill" lazy-load="true"></image><view class="photo-meta"><view class="photo-title">{{photo.title}}</view><view class="photo-sub">{{photo.kind}} · {{photo.date}}</view></view></button><button wx:if="{{canManage}}" class="photo-delete" bindtap="remove" data-id="{{photo.id}}">删除</button></view></view></view>
-  <view wx:if="{{!groups.length}}" class="album-note"><view class="note-icon">＋</view><view><view class="note-title">从第一张照片开始</view><view class="note-text">管理员可以一次选择多张照片上传，系统会自动按年份整理。</view></view></view>
+  <view class="toolbar">
+    <view class="tools">
+      <picker class="year-picker" range="{{years}}" value="{{yearIndex}}" bindchange="yearFilter" disabled="{{editing || busy}}">
+        <view class="year-value">{{year}}{{yearIndex?' 年':''}}<view class="chevron"></view></view>
+      </picker>
+      <view class="total">{{total}} 张</view>
+      <button wx:if="{{canManage && (total || editing)}}" class="control manage" bindtap="edit" disabled="{{busy}}">{{editing?'取消':'整理'}}</button>
+      <button wx:if="{{canManage && !editing}}" class="control blue upload" data-sheet="upload" bindtap="showSheet" disabled="{{busy}}">＋ 上传</button>
+    </view>
+    <view class="tabs">
+      <button wx:for="{{tabs}}" wx:key="*this" class="control tab {{kind===item?'active':''}}" data-kind="{{item}}" bindtap="choose" disabled="{{editing || busy}}">{{item}}</button>
+    </view>
+  </view>
+
+  <view wx:if="{{error}}" class="notice warn">
+    <view>{{error}}</view><button class="control link" bindtap="retry">重试</button>
+  </view>
+  <view wx:if="{{progress}}" class="notice">{{progress}}</view>
+  <view wx:if="{{failed && canManage}}" class="notice warn">
+    <view>{{message}}</view><button class="control link" bindtap="retryFailed" disabled="{{busy}}">重试 {{failed}} 张</button>
+  </view>
+  <view wx:if="{{loading}}" class="empty">正在加载照片…</view>
+  <view wx:elif="{{!total && !error}}" class="empty">
+    <view class="photo-outline"><view></view></view>
+    <view class="empty-title">{{yearIndex || kind!=='全部'?'这个筛选下还没有照片':'相册里还没有照片'}}</view>
+    <button wx:if="{{yearIndex || kind!=='全部'}}" class="control link" bindtap="clearFilter">查看全部照片</button>
+    <button wx:elif="{{canManage}}" class="control link" data-sheet="upload" bindtap="showSheet">上传第一组照片</button>
+  </view>
+  <view wx:for="{{groups}}" wx:key="year" class="year-block">
+    <view wx:if="{{!yearIndex}}" class="section-head">{{item.year}} 年<text>{{item.count}} 张</text></view>
+    <view class="photo-grid">
+      <view wx:for="{{item.photos}}" wx:for-item="photo" wx:key="id" class="photo {{photo.selected?'selected':''}}" bindtap="open" bindlongpress="details" data-id="{{photo.id}}" aria-role="button" aria-label="{{photo.title}}，{{photo.kind}}">
+        <image wx:if="{{photo.src}}" class="photo-image" src="{{photo.src}}" data-id="{{photo.id}}" data-src="{{photo.src}}" mode="aspectFill" lazy-load="true" binderror="imageError"></image>
+        <view wx:else class="no-image">点按重试</view>
+        <view wx:if="{{kind==='全部' && photo.src}}" class="photo-label">{{photo.kind}}</view>
+        <view wx:if="{{editing}}" class="tick">{{photo.selected?'✓':''}}</view>
+      </view>
+    </view>
+  </view>
+  <button wx:if="{{hasMore}}" class="control more" bindtap="onReachBottom">加载更多</button>
+
+  <view wx:if="{{editing}}" class="bottom-bar">
+    <view class="selected-count">{{chosen?'已选 '+chosen+' 张':'请点选照片'}}</view>
+    <button wx:if="{{chosen===1}}" class="control delete" bindtap="remove" disabled="{{busy}}">删除</button>
+    <button class="control blue" data-sheet="move" bindtap="showSheet" disabled="{{!chosen || busy}}">调整分类和年份</button>
+  </view>
+  <block wx:if="{{sheet}}">
+    <view class="shade" bindtap="closeSheet"></view>
+    <view class="sheet">
+      <view class="sheet-head">
+        <view>{{sheet==='move'?'整理 '+chosen+' 张照片':'批量上传照片'}}</view>
+        <button class="control close" bindtap="closeSheet" aria-label="关闭">×</button>
+      </view>
+      <picker mode="date" fields="year" start="1900-01-01" end="2199-12-31" value="{{(targetYear || today)+'-01-01'}}" bindchange="yearChange">
+        <view class="field">年份<text>{{targetYear?targetYear+' 年':'保持原年份'}}</text><view class="chevron"></view></view>
+      </picker>
+      <picker range="{{options}}" value="{{kindIndex}}" bindchange="kindChange">
+        <view class="field">分类<text>{{targetKind}}</text><view class="chevron"></view></view>
+      </picker>
+      <button wx:if="{{sheet==='upload'}}" class="control blue confirm" bindtap="upload" disabled="{{busy}}">从手机相册选择 · 最多 9 张</button>
+      <button wx:else class="control blue confirm" bindtap="organize" disabled="{{busy || (!targetYear && !kindIndex)}}">保存调整</button>
+    </view>
+  </block>
 </view>
