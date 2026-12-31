@@ -31,6 +31,8 @@ const demoUsers=[
   {id:'admin',name:'林悦',role:'admin',no:'YM1006'},
   {id:'member',name:'陈明远',role:'employee',no:'YM1001'},
   {id:'member2',name:'许静怡',role:'employee',no:'YM1004'},
+  // 固定给自动化验收使用的本机演示员工账号，不进入正式环境账号表。
+  {id:'codex-test',name:'Codex测试员工',role:'employee',no:'YM1099'},
   {id:'hr',name:'江宁',role:'hr'}
 ]
 const trainingSyncFile=/^(?:\d{2}\.(?:mp4|jpg)|doc\d+\.pdf|catalog\.json|grading\.json)$/
