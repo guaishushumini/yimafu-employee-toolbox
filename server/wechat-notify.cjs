@@ -68,12 +68,23 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     })
   }
   function subscribe(state,user,b,ctx){
-    const key=String(b.templateId||''),info=templateInfo(key)
+    const requested=String(b.templateId||'')
+    const key=templateInfo(requested)?requested:Object.keys(templates).find(candidate=>templateInfo(candidate)?.id===requested)||''
+    const info=templateInfo(key)
     ensure(info,'微信提醒模板未配置',404)
     const status=['accept','acceptWithAudio','acceptWithAlert','reject','ban','filter'].includes(b.status)?b.status:'reject'
     state.wechatSubscriptions??={}
     state.wechatSubscriptions[user.id]??={}
     state.wechatSubscriptions[user.id][key]={status,updatedAt:now()}
+    // Several logical reminder types may intentionally share one public WeChat
+    // template. A single user consent for that template covers each logical
+    // type, so keep their status aligned when consent is accepted.
+    if(accepted(status)){
+      for(const candidate of Object.keys(templates)){
+        if(templateInfo(candidate)?.id===info.id)
+          state.wechatSubscriptions[user.id][candidate]={status,updatedAt:now()}
+      }
+    }
     ctx.changed=true
     return {templateId:key,status}
   }
@@ -98,7 +109,10 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
   async function sendOne(delivery,state){
     const message=state.feedback?.messages?.find(x=>x.id===delivery.messageId)
     const binding=state.wechatBindings?.[delivery.userId]
-    const consent=state.wechatSubscriptions?.[delivery.userId]?.[delivery.templateKey]
+    const subscriptions=state.wechatSubscriptions?.[delivery.userId]||{}
+    const consent=subscriptions[delivery.templateKey]||Object.keys(templates)
+      .filter(candidate=>templateInfo(candidate)?.id===templateInfo(delivery.templateKey)?.id)
+      .map(candidate=>subscriptions[candidate]).find(value=>accepted(value?.status))
     const selected=values(delivery,message)
     if(!selected||!binding?.openid||!accepted(consent?.status)){
       delivery.status='skipped';delivery.error=!selected?'template_not_configured':!binding?.openid?'openid_not_bound':'user_not_subscribed';return
@@ -137,7 +151,13 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
   function status(state,user){
     const list=Object.entries(templates).map(([key,value])=>({key,id:templateInfo(key)?.id||'',configured:!!templateInfo(key)})).filter(x=>x.configured)
     const subscriptions=state.wechatSubscriptions?.[user.id]||{}
-    return {enabled:configured(),bound:!!state.wechatBindings?.[user.id]?.openid,templates:list.map(x=>({...x,status:subscriptions[x.key]?.status||'unknown'})),channel:'微信服务通知'}
+    const resolvedStatus=x=>{
+      const direct=subscriptions[x.key]
+      if(accepted(direct?.status))return direct.status
+      const shared=list.filter(other=>other.id===x.id).map(other=>subscriptions[other.key]).find(value=>accepted(value?.status))
+      return shared?.status||direct?.status||'unknown'
+    }
+    return {enabled:configured(),bound:!!state.wechatBindings?.[user.id]?.openid,templates:list.map(x=>({...x,status:resolvedStatus(x)})),channel:'微信服务通知'}
   }
   return {bind,subscribe,queue,processSoon,status,configured}
 }

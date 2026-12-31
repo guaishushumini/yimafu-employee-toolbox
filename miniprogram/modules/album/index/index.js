@@ -11,6 +11,10 @@ function groups(rows){
   for(const row of rows){if(!map.has(row.year))map.set(row.year,[]);map.get(row.year).push(row)}
   return [...map].map(([year,photos])=>({year,photos}))
 }
+function compressPath(path){
+  if(typeof wx.compressImage!=='function')return Promise.resolve(path)
+  return new Promise(resolve=>wx.compressImage({src:path,quality:82,success:r=>resolve(r.tempFilePath||path),fail:()=>resolve(path)}))
+}
 page({
  data:{tab:'all',viewYear:'all',albums:baseAlbums,allPhotos:[],groups:[],years:[],canManage:false,uploadYear:String(new Date().getFullYear()),kinds,kindIndex:0},
  async refresh(){
@@ -30,7 +34,10 @@ page({
  kindChange(e){this.setData({kindIndex:Number(e.detail.value)||0})},
  open(e){
    const item=this.data.allPhotos.find(x=>x.id===e.currentTarget.dataset.id)
-   if(item&&wx.previewImage)wx.previewImage({current:item.data,urls:[item.data]})
+   if(item&&wx.previewImage){
+     const rows=this.data.allPhotos.filter(x=>(this.data.viewYear==='all'||x.year===this.data.viewYear)&&(this.data.tab==='all'||(this.data.tab==='year'&&x.kind==='年度记忆')||(this.data.tab==='moment'&&x.kind==='关键时刻')||(this.data.tab==='activity'&&x.kind==='团队活动'))&&x.data)
+     wx.previewImage({current:item.data,urls:rows.map(x=>x.data)})
+   }
    else if(item)tip(item.title)
  },
   upload(){
@@ -45,8 +52,8 @@ page({
      if(!files.length)for(const path of paths)files.push({path,size:0,name:''})
      const valid=files.filter(item=>item.path)
      if(!valid.length)return tip('没有选中照片')
-     const oversized=valid.find(item=>item.size>4*1024*1024)
-     if(oversized)return tip('单张照片不能超过 4 MB')
+     const oversized=valid.find(item=>item.size>20*1024*1024)
+     if(oversized)return tip('单张原图不能超过 20 MB，系统会自动压缩后上传')
      this.setData({busy:true,uploadIndex:0,uploadTotal:valid.length})
      const manager=wx.getFileSystemManager()
      const read=path=>new Promise((resolve,reject)=>manager.readFile({filePath:path,encoding:'base64',success:resolve,fail:reject}))
@@ -54,8 +61,9 @@ page({
        for(let index=0;index<valid.length;index++){
          const item=valid[index],path=item.path
          try{
-           const r=await read(path)
-           const name=item.name||path.split('/').pop()||'team-photo',ext=name.split('.').pop().toLowerCase(),mime=ext==='png'?'image/png':ext==='webp'?'image/webp':'image/jpeg'
+           const compressed=await compressPath(path),r=await read(compressed)
+           if(String(r.data||'').length>5.6*1024*1024)throw Error('压缩后仍超过 4 MB，请换一张更小的照片')
+           const name=item.name||path.split('/').pop()||'team-photo',ext=String(compressed).split('.').pop().toLowerCase(),mime=ext==='png'?'image/png':ext==='webp'?'image/webp':'image/jpeg'
            await api('album/upload',{year:this.data.uploadYear,kind:this.data.kinds[this.data.kindIndex],title:name.replace(/\.[^.]+$/,'').slice(0,60)||'团队照片',caption:'',name,file:'data:'+mime+';base64,'+r.data})
            this.setData({uploadIndex:index+1})
          }catch(error){throw Error(`第 ${index+1} 张上传失败：${error.message||'照片读取失败'}`)}

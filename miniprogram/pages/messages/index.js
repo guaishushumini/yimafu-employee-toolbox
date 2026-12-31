@@ -12,12 +12,14 @@ page({
   },
   filterMessages(e){const messageFilter=e.currentTarget.dataset.value;this.setData({messageFilter,visibleRows:messageFilter==='unread'?this.data.rows.filter(x=>!x.readAt):this.data.rows})},
   async enableNotify(){
-    const ids=this.data.templates.filter(x=>x.id&&!accepted(x.status)).slice(0,3).map(x=>x.id)
+    // One public template can back several logical reminder types. WeChat
+    // rejects duplicate template IDs in a single request, so ask once per ID.
+    const ids=[...new Set(this.data.templates.filter(x=>x.id&&!accepted(x.status)).slice(0,3).map(x=>x.id))]
     if(!ids.length){tip('请先在后台配置提醒模板');return}
     if(typeof wx.requestSubscribeMessage!=='function'){tip('请在微信真机中开启提醒');return}
     try{
       const result=await new Promise((resolve,reject)=>wx.requestSubscribeMessage({tmplIds:ids,success:resolve,fail:reject}))
-      await Promise.all(ids.map(id=>api('wechat/subscribe',{templateId:this.data.templates.find(x=>x.id===id)?.key||id,status:result[id]||'reject'})))
+      await Promise.all(ids.map(id=>api('wechat/subscribe',{templateId:id,status:result[id]||'reject'})))
       this.setData({notifyMessage:'已更新微信提醒授权'})
       await this.retry()
     }catch(e){tip(e.message||'微信提醒授权未完成')}

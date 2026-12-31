@@ -23,4 +23,6 @@ test('微信绑定和订阅状态会持久化，消息中心可读取嵌套提�
   const result=await request('wechat/status',{},login.session)
   assert.equal(result.notifications.bound,true)
   assert.equal(result.notifications.templates.find(x=>x.key==='feedback').status,'acceptWithAlert')
+  assert.equal(result.notifications.templates.find(x=>x.key==='status').status,'acceptWithAlert')
+  assert.equal(result.notifications.templates.find(x=>x.key==='reward').status,'acceptWithAlert')
 })
