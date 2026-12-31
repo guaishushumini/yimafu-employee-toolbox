@@ -55,7 +55,8 @@ test('代理商权限上限、归属范围、战役与阅卷相互隔离，收�
  const user=await login('13800000101',200,true),other=await login('13800000102',200,true)
  const home=await user('home')
  assert.equal(home.user.agencyName,'北区')
- assert.deepEqual(home.catalog.map(m=>m.id),['appeals','verify'])
+ // 已授予 training 权限的代理商账号也应看到培训入口，课程接口仍会继续校验权限。
+ assert.deepEqual(home.catalog.map(m=>m.id),['appeals','verify','training'])
  for(const route of ['accounts','access/list','access/agency','logs','save','hr/mine','hr/dashboard','issue','access/grants','toggle'])await user(route,{id:b.id},403)
  await user('verify/records',{shop:'101'},403)
  assert.equal((await user('verify/stats')).status,'unbound')
