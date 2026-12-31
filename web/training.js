@@ -55,7 +55,7 @@ function courses(){
 function player(){
  const c=course()
  const lifecycle=c.availability==='expired'?notice('本课有效期已结束，请以最新月度活动课为准。','orange'):c.availability==='scheduled'?notice('本课尚未到生效日期，当前内容仅供预览。','orange'):c.publishStatus==='draft'?notice('本课处于草稿状态，请以正式发布内容为准。','orange'):school.requiredCourses?.some(x=>x.n===c.n)?notice('本章节为必学更新，必须完整观看到结尾，系统才会回传知悉结果。','orange'):''
- return `<div class="studygrid"><div class="stack"><section class="box viewer"><div id="moviebox" class="moviebox"><video id="movie" aria-label="培训课程视频" controls playsinline controlslist="nodownload" preload="${Number(c.sec)>=900?'auto':'metadata'}" poster="/study/${pad(n)}.jpg" src="/study/${pad(n)}.mp4"></video><button class="movieplay" data-act="playMovie" type="button" aria-label="播放培训课程">${icon('Play',20)}<span>播放课程</span></button><span class="movieloading" aria-live="polite">正在加载视频…</span></div>
+ return `<div class="studygrid"><div class="stack"><section class="box viewer"><div id="moviebox" class="moviebox"><video id="movie" aria-label="培训课程视频" controls playsinline controlslist="nodownload" preload="none" poster="/study/${pad(n)}.jpg" data-src="/study/${pad(n)}.mp4"></video><button class="movieplay" data-act="playMovie" type="button" aria-label="播放培训课程">${icon('Play',20)}<span>播放课程</span></button><span class="movieloading" aria-live="polite">点击播放后加载视频</span></div>
  <div class="item"><div class="row"><div class="learnname"><small>第 ${pad(c.n)} 课 · ${school.groups[c.g]} · ${esc(c.variant)} · ${esc(c.version||'1.0.0')} · 更新 ${esc(c.updatedAt||'—')}</small><h2>${esc(c.title)}</h2></div><div class="actions">${btn('complete',done(c)?'已学完':'标记学完',done(c)?'CircleCheck':'Check',done(c)?'btn':'btn primary')}${n<school.courses.length?btn('lesson','下一节','ArrowRight','btn',n+1):''}</div></div>
  <p>${esc(c.summary)}</p><p class="hint">${esc(c.changeNote||'')}</p>${lifecycle}<div class="taskhint">${icon('ClipboardCheck',18)}<b>课后练习</b><span>${esc(c.task)}</span></div>
  ${[20,21].includes(n)?notice('本课激励和薪资为内部培训案例，实际结算请核对最新正式文件。','orange'):''}
@@ -100,6 +100,26 @@ export function bindTraining(){
  if(!movie||!school)return
  const c=course(),position=school.me.positions[n]||0
  let last=position,seek=null,finished=false
+ let loadPromise=null
+ const loading=$('.movieloading',moviebox)
+ const setLoading=(text,visible=true)=>{
+   if(loading)loading.textContent=text
+   moviebox.classList.toggle('loading',visible)
+ }
+ const loadMovie=()=>{
+   if(movie.getAttribute('src'))return Promise.resolve()
+   if(loadPromise)return loadPromise
+   setLoading('正在加载视频…',true)
+   loadPromise=new Promise((resolve,reject)=>{
+     const ready=()=>resolve()
+     const failed=()=>reject(new Error('视频加载失败，请点击播放重试'))
+     movie.addEventListener('loadedmetadata',ready,{once:true})
+     movie.addEventListener('error',failed,{once:true})
+     movie.src=movie.dataset.src
+     movie.load()
+   }).then(()=>{setLoading('',false)}).catch(err=>{loadPromise=null;setLoading('视频加载失败，请再次点击播放',true);throw err})
+   return loadPromise
+ }
  const syncMovieState=()=>{
    if(!moviebox)return
    moviebox.classList.toggle('playing',!movie.paused&&!movie.ended)
@@ -112,7 +132,7 @@ export function bindTraining(){
    if(v)movie.currentTime=v
    syncMovieState()
  }
- movie.oncanplay=syncMovieState
+ movie.oncanplay=()=>{setLoading('',false);syncMovieState()}
  movie.onplaying=()=>{finished=false;syncMovieState();watch(c,movie.currentTime)}
  movie.ontimeupdate=()=>{
    syncMovieState()
@@ -123,8 +143,8 @@ export function bindTraining(){
  movie.onpause=()=>{syncMovieState();if(!movie.ended&&movie.currentTime>0&&movie.isConnected)watch(c,movie.currentTime)}
  movie.onended=()=>{finished=true;syncMovieState();watch(c,0,true);toast('已完成本节课程')}
  movie.onerror=()=>{syncMovieState();if(movie.isConnected)$('#movieerror').textContent='未能播放，请刷新页面重新加载或检查登录状态。'}
- actions.playMovie=()=>movie.play().catch(fail)
- actions.seek=id=>{seek=Number(id);if(movie.readyState)movie.currentTime=seek;movie.play().catch(fail)}
+ actions.playMovie=()=>loadMovie().then(()=>movie.play()).catch(fail)
+ actions.seek=id=>{seek=Number(id);loadMovie().then(()=>{movie.currentTime=seek;return movie.play()}).catch(fail)}
  actions.complete=()=>watch(c,finished?0:movie.currentTime,!done(c))
 }
 actions.lesson=id=>{

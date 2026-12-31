@@ -138,8 +138,11 @@ function training(dir){
     ensure(false,'未知操作',404)
   }
 
-  function media(req,res,uri,sessions){
-    let token=(req.headers.cookie||'').split(/; */).find(e=>e.startsWith('courseAccess='))?.slice(13)
+  function media(req,res,uri,sessions,accessToken=''){
+    // The mini program video component cannot attach an Authorization header.
+    // A session-scoped media ticket lets it stream long lessons with ranges.
+    let token=accessToken||''
+    if(!token)token=(req.headers.cookie||'').split(/; */).find(e=>e.startsWith('courseAccess='))?.slice(13)
     if(!token){
       const bearer=(req.headers.authorization||'').replace(/^Bearer\s+/i,'')
       const session=sessions.get(bearer)

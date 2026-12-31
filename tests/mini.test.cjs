@@ -59,7 +59,7 @@ test('模拟微信运行环境并通过本地服务验证员工与人事跨端�
   home.open({currentTarget:{dataset:{id:'hr'}}})
   assert(logs.includes('/modules/hr/index/index'))
   home.open({currentTarget:{dataset:{id:'work'}}})
-  assert.deepEqual({appId:miniTargets.at(-1).appId,path:miniTargets.at(-1).path,envVersion:miniTargets.at(-1).envVersion},{appId:'wxb91a2af60fb7fd86',path:'/',envVersion:'release'})
+  assert.deepEqual({appId:miniTargets.at(-1).appId,path:miniTargets.at(-1).path,envVersion:miniTargets.at(-1).envVersion},{appId:'wxb91a2af60fb7fd86',path:undefined,envVersion:'release'})
   const employee=await open('modules/hr/index/index')
   assert.equal(employee.data.h,null)
   const task=await open('modules/hr/task/index',{id:employee.data.tasks[0].id})

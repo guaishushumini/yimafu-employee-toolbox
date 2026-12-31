@@ -6,8 +6,16 @@ const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8')
 
 test('重要通知发布表单把字段和保存回调传给 formDialog',()=>{
   const source=read('web/notifications.js')
-  assert.match(read('web/app.js'),/from '\.\/notifications\.js\?v=2\.1\.39-fix1'/)
+  assert.match(read('web/app.js'),/from '\.\/notifications\.js\?v=2\.1\.40-fix1'/)
   assert.match(source,/formDialog\('发布重要通知',[\s\S]*field\('标题',[\s\S]*\)\+field\('通知级别'/)
   assert.match(source,/\n  '发布',async b=>\{await api\('notifications\/publish',b\)/)
   assert.doesNotMatch(source,/field\('标题',[^\n]*\),field\('通知级别'/)
+})
+
+test('小程序登录后首页显示微信提醒入口并由用户点击授权',()=>{
+  const js=read('miniprogram/pages/home/index.js'),wxml=read('miniprogram/pages/home/index.wxml')
+  assert.match(js,/async enableNotify\(\)/)
+  assert.match(js,/wx\.requestSubscribeMessage\(\{tmplIds:ids/)
+  assert.match(wxml,/wx:if="\{\{notifyReady\}\}" class="notify-entry card"/)
+  assert.match(wxml,/bindtap="enableNotify"/)
 })

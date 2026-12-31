@@ -9,9 +9,10 @@ function ordered(list,layout){
   for(const item of list)if(!result.includes(item))result.push(item)
   return result
 }
+const accepted=status=>['accept','acceptWithAudio','acceptWithAlert'].includes(status)
 page({
   public:true,
-  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),privacyAgreed:false,setup:'',notice:'',wukongOpen:false,wukongTop:'70vh',wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
+  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),privacyAgreed:false,setup:'',notice:'',notifyReady:false,notifyMessage:'',wukongOpen:false,wukongTop:'70vh',wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
   async refresh(){
     if(!ready()){
       this.setData({home:null,catalog:[],tasks:[],count:0,setup:'',signIn:true,privacyAgreed:false})
@@ -25,11 +26,27 @@ page({
     }
     const catalog=ordered(apps(home),home.layout)
     const tasks=home.tasks.filter(t=>!t.closed)
+    let notify={enabled:false,bound:false,templates:[]}
+    try{notify=await api('wechat/status')}catch{}
+    const templates=Array.isArray(notify.templates)?notify.templates:[]
+    const notifyReady=!!notify.enabled&&templates.some(x=>x.id&&!accepted(x.status))
     const now=new Date(),week=weekIndex(now)
-    this.setData({home:{user:{name:home.user.name,role:home.user.role},demo:home.demo},setup:'',catalog,messageCount:home.messageCount||0,
+    this.setData({home:{user:{name:home.user.name,role:home.user.role},demo:home.demo},setup:'',catalog,messageCount:home.messageCount||0,notifyReady,notifyMessage:'',
       columns:home.layout?.columns===2?2:3,
       showTasks:!!home.grants.hr,tasks:tasks.slice(0,3),count:tasks.length,wukongQuote:dailyAt(now),wukongLove:loveAt(now),wukongBoost:boost[week%boost.length],wukongFloating:floatingAt(now)})
     this.startWukongTicker()
+  },
+  async enableNotify(){
+    const status=await api('wechat/status'),templates=Array.isArray(status.templates)?status.templates:[]
+    const ids=[...new Set(templates.filter(x=>x.id&&!accepted(x.status)).slice(0,3).map(x=>x.id))]
+    if(!ids.length)return tip('微信提醒已经开启')
+    if(typeof wx.requestSubscribeMessage!=='function')return tip('请在微信真机中开启提醒')
+    try{
+      const result=await new Promise((resolve,reject)=>wx.requestSubscribeMessage({tmplIds:ids,success:resolve,fail:reject}))
+      await Promise.all(ids.map(id=>api('wechat/subscribe',{templateId:id,status:result[id]||'reject'})))
+      this.setData({notifyReady:false,notifyMessage:'微信提醒已开启'})
+      tip('微信提醒已开启')
+    }catch(e){tip(e.message||'微信提醒授权未完成')}
   },
   open,
   onPageScroll(e){

@@ -304,6 +304,9 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       if(op==='catalog'){
         if(!auth.media){auth.media=crypto.randomBytes(32).toString('hex');saveSessions()}
         res.setHeader('Set-Cookie','courseAccess='+auth.media+'; Path=/study/; HttpOnly; SameSite=Strict'+(demo?'':'; Secure'))
+        // The mini program video component cannot send the bearer header. The
+        // ticket is scoped to this session and expires with it.
+        result.mediaToken=auth.media
       }else if(op!=='paper')store.save(state)
       return result
     }
@@ -417,7 +420,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
         }
         return send(200,JSON.stringify(result))
       }
-      if(uri.startsWith('/study/')&&['GET','HEAD'].includes(req.method))return school.media(req,res,uri,sessions)
+      if(uri.startsWith('/study/')&&['GET','HEAD'].includes(req.method))return school.media(req,res,uri,sessions,url.searchParams.get('access')||'')
       let decodedUri
       try{decodedUri=decodeURIComponent(uri)}catch{ensure(false,'找不到页面',404)}
       const target=decodedUri==='/'?'/index.html':decodedUri

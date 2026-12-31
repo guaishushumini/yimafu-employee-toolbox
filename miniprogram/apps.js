@@ -26,7 +26,12 @@ function open(e){
   const m=this.data.catalog.find(x=>x.id===e.currentTarget.dataset.id)
   if(!m)return
   if(m.appId){
-    return wx.navigateToMiniProgram({appId:m.appId,path:m.path||'/',envVersion:m.envVersion||'release',fail:()=>tip('暂时无法打开易码付作业端，请稍后重试')})
+    // Omitting path lets the target mini program use its own configured
+    // startup page. Passing '/' can land on a blank root route instead of its
+    // home page.
+    const options={appId:m.appId,envVersion:m.envVersion||'release',fail:()=>tip('暂时无法打开易码付作业端，请稍后重试')}
+    if(m.path)options.path=m.path
+    return wx.navigateToMiniProgram(options)
   }
   wx.navigateTo({url:m.url,fail:()=>tip('请更新小程序后再试')})
 }

@@ -23,6 +23,10 @@
 .subtitle{position:relative;color:#405b8b;font-size:25rpx;margin-top:14rpx}
 .greeting{margin:32rpx 6rpx;color:#405b8b}
 .greeting .grow{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.notify-entry{display:flex;align-items:center;gap:16rpx;margin:0 0 24rpx;padding:18rpx 20rpx;border:1rpx solid #cfe0ff;background:linear-gradient(135deg,#f5f9ff,#fff)}
+.notify-entry .icon{display:grid;place-items:center;width:64rpx;height:64rpx;border-radius:18rpx;background:#e8f0ff}.notify-entry .icon image{width:38rpx;height:38rpx}
+.notify-entry .title{color:#203c70;font-size:27rpx;font-weight:650}.notify-entry .sub{margin-top:5rpx;color:#7184a3;font-size:21rpx;line-height:1.45}
+.notify-entry button{width:auto;min-width:92rpx;margin:0;padding:10rpx 16rpx;border:0;border-radius:14rpx;background:#2863ef;color:#fff;font-size:23rpx}.notify-entry-ok{border-color:#c9ead1;background:#f5fff7}.notify-entry-ok .title{color:#217a3b}
 .app-heading{margin:38rpx 6rpx 20rpx;align-items:center}
 .app-heading .sectionTitle{margin:0}
 .app-actions{display:flex;align-items:center;gap:16rpx}

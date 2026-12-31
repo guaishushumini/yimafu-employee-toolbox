@@ -27,6 +27,10 @@ function downloadTraining(file){
     })
   })
 }
+function trainingVideo(file,mediaToken){
+  if(!mediaToken)throw failure('培训视频授权未就绪',503)
+  return base+'/study/'+encodeURIComponent(file)+'?access='+encodeURIComponent(mediaToken)
+}
 async function openTrainingDocument(file){
   const filePath=await downloadTraining(file)
   return new Promise((resolve,reject)=>wx.openDocument({filePath,showMenu:true,success:resolve,fail:reject}))
@@ -113,4 +117,4 @@ function page(spec){
   Page({openTask,exit,backHome(){wx.switchTab({url:start})},...spec,
     data:{error:'',local,isIDE,...spec.data},onLoad(q){this.query=q},onShow:load,onPullDownRefresh:load,retry:load})
 }
-module.exports={api,page,tip,login,clear,logout,exit,ready,downloadTraining,openTrainingDocument,local,isIDE}
+module.exports={api,page,tip,login,clear,logout,exit,ready,downloadTraining,trainingVideo,openTrainingDocument,local,isIDE}

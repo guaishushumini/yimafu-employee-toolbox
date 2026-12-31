@@ -84,7 +84,7 @@ test('正式模式从空会话开始，独立验证编号登录、首次修改�
  assert.equal(initial.data.setup,'')
  assert.deepEqual(initial.data.catalog.map(x=>x.id),['work','appeals','wechat','verify','album'])
  initial.open(tap({id:'work'}))
- assert.deepEqual({appId:miniTargets.at(-1).appId,path:miniTargets.at(-1).path,envVersion:miniTargets.at(-1).envVersion},{appId:'wxb91a2af60fb7fd86',path:'/',envVersion:'release'})
+ assert.deepEqual({appId:miniTargets.at(-1).appId,path:miniTargets.at(-1).path,envVersion:miniTargets.at(-1).envVersion},{appId:'wxb91a2af60fb7fd86',path:undefined,envVersion:'release'})
  assert(!initial.data.showTasks)
  const center=await open('pages/create')
  assert(!center.data.canCreate)

@@ -1,4 +1,4 @@
-const {page,api,tip,downloadTraining,openTrainingDocument}=require('../../../api')
+const {page,api,tip,downloadTraining,trainingVideo,openTrainingDocument}=require('../../../api')
 // 微信分包运行时只依赖 JS 模块，避免直接 require JSON 导致整页脚本无法加载。
 const bundled=require('../../../training-catalog.js')
 
@@ -61,7 +61,10 @@ page({
     if(!c||this.data.videoLoading)return
     this.setData({videoLoading:true})
     try{
-      const video=await downloadTraining(pad(c.n)+'.mp4')
+      // Stream with HTTP range requests so long lessons start quickly.
+      const video=this.data.school.mediaToken
+        ? trainingVideo(pad(c.n)+'.mp4',this.data.school.mediaToken)
+        : await downloadTraining(pad(c.n)+'.mp4')
       this.setData({video})
     }catch(e){tip(e)}finally{this.setData({videoLoading:false})}
   },

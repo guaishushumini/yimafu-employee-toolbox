@@ -99,7 +99,7 @@
     "summary": "进入易码付作业端处理日常作业",
     "route": "",
     "appId": "wxb91a2af60fb7fd86",
-    "path": "/",
+    "path": "",
     "envVersion": "release",
     "pinned": true,
     "pages": [],
