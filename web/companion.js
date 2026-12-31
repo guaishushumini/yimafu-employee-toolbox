@@ -3,7 +3,7 @@ import { floatingAt } from './xiaowukong-content.js'
 (() => {
   const $=s=>document.querySelector(s),orb=$('#xw-orb'),panel=$('#xw-panel'),incoming=$('#xw-incoming'),targetInput=$('#xw-target-input'),target=$('#xw-target'),targetList=$('#xw-target-list'),state=$('#xw-state'),toastEl=$('#xw-toast')
   const quote=$('.xw-bubble span')
-  let people=[],timer=0,suppress=false,activeCall=null,requesting=false
+  let people=[],timer=0,suppress=false,activeCall=null,requesting=false,summaryRequesting=false,summaryReady=false,lastSummary={tasks:0,messages:0}
   const token=()=>{try{const raw=localStorage.getItem('ymfWebSession');return raw?JSON.parse(raw).token||'':''}catch{return ''}}
   const notify=s=>{toastEl.textContent=s;toastEl.classList.add('show');clearTimeout(notify.timer);notify.timer=setTimeout(()=>toastEl.classList.remove('show'),2600)}
   const norm=s=>String(s||'').toLowerCase().replace(/[\s·•。，“”！？、,.!?]/g,'')
@@ -19,7 +19,8 @@ import { floatingAt } from './xiaowukong-content.js'
   function resize(mode){if(window.webkit?.messageHandlers?.resizeCompanion)window.webkit.messageHandlers.resizeCompanion.postMessage(mode)}
   function openPanel(){panel.hidden=false;resize('expanded');if(!people.length)loadPeople()}
   function closePanel(){panel.hidden=true;resize('compact')}
-  function speak(call){const text=[call.callerName+'呼叫你',call.action,call.content].filter(Boolean).join('，');if(!window.speechSynthesis){notify('当前设备不支持语音播报');return}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='zh-CN';utterance.rate=.98;speechSynthesis.speak(utterance)}
+  function speakText(text){if(!window.speechSynthesis){notify('当前设备不支持语音播报');return}speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang='zh-CN';utterance.rate=.98;speechSynthesis.speak(utterance)}
+  function speak(call){speakText([call.callerName+'呼叫你',call.action,call.content].filter(Boolean).join('，'))}
   function showIncoming(call,count){activeCall=call;$('#xw-incoming-title').textContent=call.callerName+' 呼叫你';$('#xw-incoming-time').textContent=(call.createdAt||'')+' · '+count+' 条待确认';$('#xw-incoming-action').textContent=call.action;$('#xw-incoming-content').textContent=call.content||'';incoming.hidden=false;resize('expanded');incoming.classList.toggle('voice',call.mode==='voice');if(call.mode==='voice')setTimeout(()=>speak(call),120);try{if(window.Notification?.permission==='granted')new Notification('小悟空 · '+(call.mode==='voice'?'语音播报':'强提醒'),{body:call.callerName+' 呼叫你',tag:call.id,requireInteraction:true})}catch{}}
   function clearIncoming(){activeCall=null;incoming.hidden=true;window.speechSynthesis?.cancel();if(panel.hidden)resize('compact')}
   function syncQuote(){if(quote)quote.textContent=floatingAt(new Date())}
@@ -31,6 +32,6 @@ import { floatingAt } from './xiaowukong-content.js'
   $('#xw-ack').addEventListener('click',async()=>{if(!activeCall)return;const id=activeCall.id;try{await api('wukong/read',{id});clearIncoming();notify('已确认收到')}catch(e){notify(e.message)}});$('#xw-play').addEventListener('click',()=>{if(activeCall)speak(activeCall)})
   $('#xw-chat').addEventListener('click',()=>{if(window.webkit?.messageHandlers?.openWorkbench)window.webkit.messageHandlers.openWorkbench.postMessage('');else location.href='/'})
   $('#xw-hide').addEventListener('click',()=>{if(window.webkit?.messageHandlers?.hideCompanion)window.webkit.messageHandlers.hideCompanion.postMessage('');else closePanel()})
-  async function poll(){if(requesting||!token())return;requesting=true;try{localStorage.setItem('ymf.wukong.window',String(Date.now()));const result=await api('wukong/pending');if(result.next&&!activeCall)showIncoming(result.next,result.count);else if(!result.next&&activeCall)clearIncoming()}catch(e){}finally{requesting=false}}
-  syncQuote();setInterval(syncQuote,30000);loadPeople();poll();setInterval(poll,5000)
+  async function syncSummary(){if(summaryRequesting||!token())return;summaryRequesting=true;try{const home=await api('home');const tasks=(home.tasks||[]).filter(x=>!x.closed).length;const messages=Number(home.messageCount||0)+Number(home.notificationCount||0)+Number(home.announcementCount||0)+Number(home.trainingReportCount||0);const text=tasks||messages?`待处理 ${tasks} 项 · 未读消息 ${messages} 条`:floatingAt(new Date());if(quote)quote.textContent=text;if(summaryReady&&(tasks>lastSummary.tasks||messages>lastSummary.messages)){const detail=[];if(tasks>lastSummary.tasks)detail.push('待处理事项增加');if(messages>lastSummary.messages)detail.push('系统消息增加');const announcement='小悟空提醒你，'+detail.join('，')+'，现在共有待处理 '+tasks+' 项，未读消息 '+messages+' 条';notify(announcement);speakText(announcement);try{if(window.Notification?.permission==='granted')new Notification('小悟空 · 工作提醒',{body:`待处理 ${tasks} 项，未读消息 ${messages} 条`,tag:'ymf-work-summary'})}catch{}}lastSummary={tasks,messages};summaryReady=true}catch{}finally{summaryRequesting=false}}
+  syncQuote();syncSummary();setInterval(syncQuote,30000);setInterval(syncSummary,15000);loadPeople();poll();setInterval(poll,5000)
 })()

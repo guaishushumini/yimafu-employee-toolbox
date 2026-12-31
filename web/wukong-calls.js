@@ -56,7 +56,7 @@ function showIncoming(call,count){
   incoming={call,dialog:d};d.querySelector('.dtop button').remove();d.addEventListener('cancel',e=>e.preventDefault(),true);d.addEventListener('click',e=>{if(e.target===d)e.stopImmediatePropagation()},true)
   d.querySelector('.wk-later').onclick=()=>{silentUntil=Date.now()+60000;clearReminder();toast('1 分钟后再提醒')}
   const ack=d.querySelector('.wk-ack');ack.onclick=async()=>{ack.disabled=true;try{await api('wukong/read',{id:call.id});if(incoming?.call.id===call.id){clearReminder();poll()}}catch(e){fail(e)}finally{ack.disabled=false}}
-  if(voice){const auto=d.querySelector('input');auto.checked=read(voiceKey(call.targetUserId))==='1';auto.onchange=()=>write(voiceKey(call.targetUserId),auto.checked?'1':'0');d.querySelector('.wk-play').onclick=()=>speak(call);if(auto.checked)speak(call)}
+  if(voice){const auto=d.querySelector('input');auto.checked=read(voiceKey(call.targetUserId))!=='0';auto.onchange=()=>write(voiceKey(call.targetUserId),auto.checked?'1':'0');d.querySelector('.wk-play').onclick=()=>speak(call);if(auto.checked)speak(call)}
   if(bridge?.attention){bridge.attention.postMessage('call');return}
   if(!document.hasFocus()){try{if(window.Notification?.permission==='granted'){reminder=new Notification('小悟空 · '+actionLabel(call),{body:'你有一条待确认的员工呼叫',tag:call.id,requireInteraction:true});reminder.onclick=()=>window.focus()}}catch{}if(companion)window.focus()}
 }
@@ -97,7 +97,7 @@ actions.xiaowukongCall=async()=>{
   try{
     const people=await api('wukong/people');if(active!==token||getSession()!==token||incoming)return
     const targetPicker='<div class="wk-target-picker"><input name="targetQuery" placeholder="输入姓名或工号搜索" autocomplete="off" maxlength="60"><input type="hidden" name="targetUserId"><div id="wk-target-results"></div><button type="button" id="wk-voice-call" class="btn wk-voice-btn">语音呼叫</button><small>可以说“张三来一下”，小悟空会自动匹配并发送。</small></div>'
-    const d=formDialog('呼叫员工',`<div class="wk-person">${avatar}<div><b>小悟空传话</b><small>对方在电脑上确认后，你可以查看回执。</small></div></div>`+field('呼叫对象',targetPicker)+field('请他做什么',select('action',options,options[0]))+field('提醒方式',select('mode',[['strong','强提醒 · 弹窗确认'],['voice','语音播报 · 可朗读文字']],'strong'))+field('补充内容',area('content','选填，最多 240 字','',240,false)),'发送呼叫',async b=>{
+    const d=formDialog('呼叫员工',`<div class="wk-person">${avatar}<div><b>小悟空传话</b><small>对方在电脑上确认后，你可以查看回执。</small></div></div>`+field('呼叫对象',targetPicker)+field('请他做什么',select('action',options,options[0]))+field('提醒方式',select('mode',[['strong','强提醒 · 弹窗确认'],['voice','语音留言 · 自动朗读']],'strong'))+field('补充内容',area('content','选填，最多 240 字','',240,false)),'发送呼叫',async b=>{
       const query=d.querySelector('[name="targetQuery"]');if(!b.targetUserId){const exact=people.filter(x=>normalize(x.name)===normalize(query.value)||normalize(x.no)===normalize(query.value));if(exact.length===1)b.targetUserId=exact[0].id;else throw Error('请搜索并点选员工')}
       if(active!==token||getSession()!==token)throw Error('账号已切换，请重新打开呼叫面板')
       const call=await api('wukong/call',b);if(active!==token)return;dispose(d);toast('已发送给'+call.targetName+'，等待对方确认')

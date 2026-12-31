@@ -50,7 +50,7 @@
     <navigator class="foot navlink" url="/pages/privacy/index">使用与隐私说明　›</navigator>
   </block>
   <block wx:elif="{{home}}">
-    <view class="row greeting"><view class="grow">你好，{{home.user.name}}</view><view wx:if="{{count}}" class="badge">{{count}} 项待办</view></view>
+    <view class="row greeting"><view class="grow">你好，{{home.user.name}}</view><view wx:if="{{showPresence}}" class="presence-pill">员工在线 {{home.presence.onlineEmployees}}</view><view wx:if="{{count}}" class="badge">{{count}} 项待办</view></view>
     <view wx:if="{{notifyReady}}" class="notify-entry card"><view class="icon"><image src="/assets/Bell.png"/></view><view class="grow"><view class="title">开启微信提醒</view><view class="sub">新反馈、评论和重要通知会发到微信服务通知</view></view><button bindtap="enableNotify">开启</button></view>
     <view wx:if="{{notifyMessage}}" class="notify-entry card notify-entry-ok"><view class="icon"><image src="/assets/Bell.png"/></view><view class="grow"><view class="title">{{notifyMessage}}</view><view class="sub">后续提醒会继续保留在消息中心</view></view></view>
     <view class="group app-heading"><view class="sectionTitle">全部应用</view><view class="app-actions"><view class="appCount">{{catalog.length}} 个</view><button class="layout-toggle" bindtap="toggleLayout">{{layoutEditing?'完成':'编辑布局'}}</button></view></view>
