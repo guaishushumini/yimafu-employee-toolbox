@@ -27,7 +27,12 @@ page({
     const catalog=ordered(apps(home),home.layout)
     const tasks=home.tasks.filter(t=>!t.closed)
     let notify={enabled:false,bound:false,templates:[]}
-    try{notify=await api('wechat/status')}catch{}
+    try{
+      const status=await api('wechat/status')
+      // The platform response keeps notification details under `notifications`.
+      // Accept the flat shape too so older services remain compatible.
+      notify=status?.notifications||status||notify
+    }catch{}
     const templates=Array.isArray(notify.templates)?notify.templates:[]
     const notifyReady=!!notify.enabled&&templates.some(x=>x.id&&!accepted(x.status))
     const now=new Date(),week=weekIndex(now)
