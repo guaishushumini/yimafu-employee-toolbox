@@ -12,7 +12,7 @@ import {loadNotifications,notificationsPage} from './notifications.js'
 import {loadAnnouncements,announcementsPage,announcementGate} from './announcements.js'
 import {albumPage,loadAlbum} from './album.js'
 import {loadDuty,dutyPage} from './duty.js'
-import {loadAppeals,appealsPage} from './billing-appeals.js?v=2.1.33'
+import {loadAppeals,appealsPage} from './billing-appeals.js?v=2.1.34'
 import {downloadCenterPage,mountDownloadQr} from './downloads.js?v=2.1.28'
 import {resonance,dailyAt,floatingAt,loveAt,contentCount,boost as wukongBoost,weekIndex} from './xiaowukong-content.js'
 const pcTraining=['training','培训中心','GraduationCap']

@@ -1,2 +1,4 @@
 .icon image{width:42rpx;height:42rpx}
 .notify{padding:24rpx;margin-bottom:20rpx}.notify button{margin-top:18rpx;margin-left:0}.notify.ok{border-color:#b9e6c4}
+
+.message-filter{justify-content:flex-start;margin:0 0 18rpx}.message-filter button{width:auto;flex:0 0 auto;padding:10rpx 18rpx;min-height:64rpx}.message-filter button.active{background:#eaf1ff;color:#2464ee;border-color:#2464ee}.badge.read{color:#6e7f98;background:#f0f3f7}

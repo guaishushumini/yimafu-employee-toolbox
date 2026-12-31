@@ -15,3 +15,17 @@ test('小程序吐槽大会使用标准表单提交反馈并校验内容',()=>{
   assert.match(js,/请先填写反馈内容/)
   assert.match(read('miniprogram/modules/feedback/publish/index.js'),/feedback\/create/)
 })
+
+test('吐槽详情可以返回列表，评论支持换行，消息中心默认显示未读并标识状态',()=>{
+  const index=read('miniprogram/modules/feedback/index/index.js')
+  const wxml=read('miniprogram/modules/feedback/index/index.wxml')
+  const messages=read('miniprogram/pages/messages/index.js')
+  const messageWxml=read('miniprogram/pages/messages/index.wxml')
+  assert.match(index,/backList\(\)\{this\.query=\{\}/)
+  assert.match(wxml,/bindtap="backList"/)
+  assert.match(wxml,/textarea name="content"[^>]*支持换行/)
+  assert.match(messages,/messageFilter:'unread'/)
+  assert.match(messages,/visibleRows:this\.data\.messageFilter==='unread'/)
+  assert.match(messageWxml,/item\.readAt\?'已读':'未读'/)
+  assert.match(messageWxml,/data-value="unread"/)
+})
