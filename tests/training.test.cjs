@@ -42,6 +42,8 @@ test('PC 培训按登录会话提供视频，分别保存学员答卷和评阅�
   assert.equal(catalog.me.lastTitle,'视频一')
   const res=await a.load('01.mp4')
   assert.equal(res.status,206);assert.equal(await res.text(),'234')
+  assert.equal(res.headers.get('cross-origin-resource-policy'),'cross-origin')
+  assert.equal(res.headers.get('access-control-allow-origin'),'*')
   const miniRes=await a.loadWithAuthorization('01.mp4')
   assert.equal(miniRes.status,206);assert.equal(await miniRes.text(),'234')
   const streamed=await fetch(base+'/study/01.mp4?access='+encodeURIComponent(catalog.mediaToken),{headers:{range:'bytes=2-4'}})

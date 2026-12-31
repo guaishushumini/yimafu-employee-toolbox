@@ -159,7 +159,9 @@ function training(dir){
     const type={mp4:'video/mp4',jpg:'image/jpeg',pdf:'application/pdf'}[file.split('.')[1]]
     const isMedia=/\.(?:mp4|jpg)$/.test(file)
     const etag='"'+size+'-'+Math.floor(stat.mtimeMs)+'"'
-    const headers={'Content-Type':type,'Cache-Control':isMedia?'private, max-age=3600':'private, no-store','ETag':etag,'Last-Modified':stat.mtime.toUTCString(),'X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'same-origin'}
+    // 小程序视频组件从微信渲染域请求正式站媒体。访问仍由 session ticket
+    // 校验，媒体响应需要允许跨域和 Range 分片，否则会被 CORP 拦截并停在 00:00。
+    const headers={'Content-Type':type,'Cache-Control':isMedia?'private, max-age=3600':'private, no-store','ETag':etag,'Last-Modified':stat.mtime.toUTCString(),'X-Content-Type-Options':'nosniff','Accept-Ranges':'bytes','Referrer-Policy':'no-referrer','Cross-Origin-Resource-Policy':'cross-origin','Access-Control-Allow-Origin':'*','Access-Control-Expose-Headers':'Content-Length,Content-Range,Accept-Ranges,Content-Type,ETag'}
     const range=req.headers.range
     let start=0,end=size-1
     if(!range&&req.headers['if-none-match']===etag)return res.writeHead(304,headers).end()
