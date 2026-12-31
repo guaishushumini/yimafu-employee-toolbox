@@ -1,4 +1,4 @@
-import {app,api,esc,badge,empty,pageHead,notice,actions,btn,toast,dialog} from './ui.js'
+import {app,api,esc,badge,empty,pageHead,notice,actions,btn,toast,dialog,closeAll,confirmAction} from './ui.js'
 
 export async function loadWechat(){
   app.wechat=await api('wechat/status')
@@ -11,13 +11,35 @@ actions.wechatReopen=async()=>{
 }
 
 actions.wechatTemplate=async()=>{
-  const {title,content,fields}=await api('wechat/template')
-  dialog('微信订阅模板','<h3>'+esc(title)+'</h3><p style="white-space:pre-wrap">'+esc(content)+'</p>'+notice('当前发送字段为 '+esc(fields.join('、'))))
+  const {title,content,fields,type}=await api('wechat/template')
+  const kind=({2:'一次性订阅',3:'长期订阅'})[type]||'订阅类型未确认'
+  dialog('微信订阅模板','<h3>'+esc(title)+' · '+kind+'</h3><p style="white-space:pre-wrap">'+esc(content)+'</p>'+notice('当前发送字段为 '+esc(fields.join('、'))))
 }
 actions.wechatTest=async()=>{
   await api('wechat/test')
   await actions.refresh()
   toast('已加入本账号的测试队列')
+}
+actions.wechatBackfill=id=>{
+  confirmAction('补发全员吐槽提醒','只补发这条全员反馈，排除发布者、已有通知和无权限账号。每条限补发一次。','确认补发',async()=>{
+    const {count}=await api('wechat/backfill',{id})
+    closeAll()
+    await actions.wechatFeedbackReport()
+    toast('已为 '+count+' 个账号补发站内提醒，微信结果请刷新查看')
+  })
+}
+actions.wechatFeedbackReport=async()=>{
+  const rows=await api('wechat/feedbackReport')
+  const records=rows.map(r=>`<div class="wechat-check">
+    <div class="row"><b>${esc(r.createdAt)}${r.mine?' · 我发布的':''}</b>${badge('微信已受理 '+r.sent,'teal')}</div>
+    <p>站内已通知 ${r.inbox} 人 · 待发送 ${r.pending} · 失败 ${r.failed}</p>
+    <small>未绑定 ${r.unbound} · 未订阅 ${r.unsubscribed} · 订阅不可用 ${r.expired} · 其他 ${r.other}</small>
+    ${r.mine&&r.selfNotice?'<small>旧版另有发布者本人提醒 · '+esc(({sent:'微信已受理',skipped:'已跳过',pending:'待发送',failed:'发送失败'})[r.selfStatus]||'无回执')+'</small>':''}
+    <p>按当前权限应通知 ${r.eligible} 人，其中 ${r.missing} 人无站内记录</p>
+    <small>当前未绑定 ${r.noBinding} · 已绑定未获有效授权 ${r.noConsent} · 曾授权 ${r.previouslyAllowed}</small>
+    ${r.id&&r.missing?btn('wechatBackfill','补发漏掉的提醒','Bell','btn',r.id):''}
+  </div>`).join('')
+  dialog('全员吐槽提醒记录',notice('最近 5 条公开反馈，不计发布人。微信受理不代表手机已读，历史授权也不代表仍有可用次数。')+(records||empty('暂无公开反馈')))
 }
 function selfTest(n){
   if(app.home.user.role!=='admin'||app.home.demo||!n.enabled)return ''
@@ -28,7 +50,7 @@ function selfTest(n){
   const code=Number.isInteger(result?.code)?'（微信返回码 '+result.code+'）':''
   const summary=result?notice(esc(latest+' · '+label[result.status]+code)):''
   return '<h3>管理员自测</h3><p>仅发送给当前登录账号绑定的微信，可能会用掉一次订阅机会。</p>'+
-    '<div class="actions wrap">'+btn('wechatTemplate','核对微信模板')+
+    '<div class="actions wrap">'+btn('wechatTemplate','核对微信模板')+btn('wechatFeedbackReport','查看全员吐槽提醒记录')+
     (canSend&&result?.status!=='pending'?btn('wechatTest','发一条测试给我','Bell'):'')+
     (result?btn('refresh','刷新测试结果','RefreshCw'):'')+'</div>'+summary
 }

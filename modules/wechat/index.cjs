@@ -1,7 +1,47 @@
 const {allow}=require('../../server/common.cjs')
+const {broadcastRecipients,mayBackfill,backfill}=require('../feedback/index.cjs')
+
+// Keep the audit limited to counts. Do not return authors, message text or OpenIDs.
+function feedbackReport(state,user,ctx){
+  const f=state.feedback||{}
+  const recent=(f.items||[]).filter(x=>x.audienceType==='all'&&!x.deletedAt&&x.status!=='隐藏').slice(0,5)
+  const deliveries=new Map((f.deliveries||[]).map(d=>[d.messageId,d]))
+  return recent.map(item=>{
+    const recipients=broadcastRecipients(state,ctx.users,item)
+    const records=new Map((f.messages||[]).filter(m=>m.feedbackId===item.id&&m.type==='feedback_new').map(m=>[m.userId,m]))
+    const totals={id:mayBackfill(state,user,item)?item.id:'',createdAt:item.createdAt,mine:item.authorId===user.id,eligible:recipients.size,missing:0,noBinding:0,noConsent:0,previouslyAllowed:0,
+      inbox:0,sent:0,pending:0,unbound:0,unsubscribed:0,expired:0,failed:0,other:0,selfNotice:records.has(item.authorId),selfStatus:deliveries.get(records.get(item.authorId)?.id)?.status||''}
+    for(const id of recipients){
+      const n=ctx.wechat.status(state,{id})
+      if(!n.bound)totals.noBinding++
+      else if(n.templates.some(t=>t.key==='feedback'&&['accept','acceptWithAudio','acceptWithAlert'].includes(t.recorded)))totals.previouslyAllowed++
+      else totals.noConsent++
+      if(!records.has(id))totals.missing++
+    }
+    for(const [id,m] of records){
+      if(id===item.authorId)continue
+      totals.inbox++
+      const d=deliveries.get(m.id)
+      if(['sent','failed','pending'].includes(d?.status))totals[d.status]++
+      else if(d?.error==='openid_not_bound')totals.unbound++
+      else if(d?.error==='user_not_subscribed')totals.unsubscribed++
+      else if(d?.error==='subscription_unavailable')totals.expired++
+      else totals.other++
+    }
+    return totals
+  })
+}
 function handle(state,user,op,b={},ctx={}){
   // Subscription settings stay available independently of the release module.
-  allow(['status','bind','subscribe','reopen','template','test'].includes(op))
+  allow(['status','bind','subscribe','reopen','template','test','feedbackReport','backfill'].includes(op))
+  if(op==='backfill'){
+    allow(user.role==='admin')
+    return backfill(state,user,b.id,ctx)
+  }
+  if(op==='feedbackReport'){
+    allow(user.role==='admin')
+    return feedbackReport(state,user,ctx)
+  }
   if(op==='template'||op==='test'){
     allow(user.role==='admin'&&!ctx.demo)
     if(op==='template')return ctx.wechat.inspectTemplate()

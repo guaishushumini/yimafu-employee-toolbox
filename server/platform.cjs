@@ -107,7 +107,7 @@ function dispatch(state,user,route,b,context){
     // 由 training 接口继续执行服务端权限校验。吐槽大会在演示环境也保持可见，
     // 方便直接在微信体验版查看匿名评论和口令红包流程。
     const catalog=catalogFor()
-    const messageCount=(state.feedback?.messages||[]).filter(x=>!x.readAt&&feedback.canReadMessage(user,x)).length
+    const messageCount=feedback.inbox(state.feedback,user).filter(x=>!x.readAt).length
     const notificationCount=(state.notifications?.items||[]).filter(x=>!x.archived&&(!x.expiresAt||Date.parse(x.expiresAt)>=Date.now())&&(x.audience==='all'||(x.audience==='staff'&&user.role!=='merchant')||(x.audience==='hr'&&['admin','manager','hr'].includes(user.role)))&&!state.notifications?.reads?.[user.id]?.[x.id]).length
     const announcementCount=(state.announcements?.items||[]).filter(x=>!x.archived&&(!x.expiresAt||Date.parse(x.expiresAt)>=Date.now())&&(x.audience==='all'||(x.audience==='staff'&&user.role!=='merchant')||(x.audience==='hr'&&['admin','manager','hr'].includes(user.role)))&&!state.announcements?.acks?.[user.id]?.[x.id]).length
     const trainingReportCount=(state.school?.reports||[]).filter(x=>x.status==='待查看'&&(user.role==='admin'||x.reviewerIds?.includes(user.id))).length

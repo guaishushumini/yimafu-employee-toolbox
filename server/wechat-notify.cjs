@@ -1,5 +1,6 @@
 const {ensure,uid}=require('./common.cjs')
 const {stamp}=require('../modules/hr/matching.cjs')
+const {recipient}=require('../modules/feedback/index.cjs')
 
 const templateKey={
   feedback_new:'feedback',
@@ -88,9 +89,9 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     const key=templateKey[message.type]
     if(!key)return
     for(const userId of new Set(users.filter(Boolean))){
-      state.feedback.deliveries.push({id:uid(),messageId:message.id,userId,templateKey:key,feedbackId:message.feedbackId||'',dutyId:message.dutyId||'',status:'pending',attempts:0,nextAt:0,error:'',createdAt:now(),sentAt:''})
+      state.feedback.deliveries.push({id:uid(),messageId:message.id,eventType:message.type,userId,templateKey:key,feedbackId:message.feedbackId||'',dutyId:message.dutyId||'',status:'pending',attempts:0,nextAt:0,error:'',createdAt:now(),sentAt:''})
     }
-    state.feedback.deliveries=state.feedback.deliveries.slice(-20000)
+    if(state.feedback.deliveries.length>20000)state.feedback.deliveries=state.feedback.deliveries.slice(-20000)
   }
   async function inspectTemplate(){
     const info=templateInfo('feedback')
@@ -101,7 +102,7 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     ensure(!body.errcode&&Array.isArray(body.data),'微信模板查询失败（'+Number(body.errcode||response.status)+'）',502)
     const template=body.data.find(x=>x.priTmplId===info.id)
     ensure(template,'当前小程序的模板库中没有配置的提醒模板',404)
-    return {title:template.title,content:template.content,fields:Object.keys(info.fields)}
+    return {title:template.title,content:template.content,type:template.type,fields:Object.keys(info.fields)}
   }
   function lastTest(state,userId){
     return state.feedback?.deliveries?.findLast(row=>row.test&&row.userId===userId)
@@ -133,6 +134,14 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
   }
   async function sendOne(delivery,state){
     const message=state.feedback?.messages?.find(x=>x.id===delivery.messageId)
+    if(delivery.feedbackId){
+      const latest=store.get()
+      const item=latest.feedback?.items?.find(x=>x.id===delivery.feedbackId)
+      const target=latest.accounts?.find(x=>x.id===delivery.userId)||config.users?.find(x=>x.id===delivery.userId)
+      if(!item||item.deletedAt||item.status==='隐藏'||latest.disabled?.includes('feedback')||!target||!recipient(latest,target)){
+        delivery.status='skipped';delivery.error='feedback_unavailable';return
+      }
+    }
     const binding=state.wechatBindings?.[delivery.userId]
     const selected=values(delivery,message)
     const consent=selected&&consentFor(state,delivery.userId,selected.id)
@@ -144,10 +153,8 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
       const page=delivery.dutyId?'/modules/duty/detail/index?id='+encodeURIComponent(delivery.dutyId):delivery.feedbackId?'/modules/feedback/index/index?id='+encodeURIComponent(delivery.feedbackId):'/pages/messages/index'
       const res=await fetchImpl('https://api.weixin.qq.com/cgi-bin/message/subscribe/send?access_token='+encodeURIComponent(access),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({touser:binding.openid,template_id:selected.id,page,miniprogram_state:stateName,lang:'zh_CN',data:selected.data}),signal:AbortSignal.timeout(8000)})
       const body=await res.json()
-      if(delivery.test){
-        ensure(res.ok&&Number.isInteger(body.errcode),'未取得明确的微信回执')
-        delivery.wechatCode=body.errcode
-      }
+      ensure(res.ok!==false&&Number.isInteger(body.errcode),'未取得明确的微信回执')
+      delivery.wechatCode=body.errcode
       if(body.errcode){
         if(body.errcode===40001){accessToken='';accessExpiry=0}
         if(body.errcode===43101){
@@ -182,9 +189,19 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
       for(const row of latest.feedback?.deliveries||[]){const update=updates.get(row.id);if(update)Object.assign(row,update)}
       for(const lost of unavailable)expireConsent(latest,lost)
       store.save(latest)
+      // Continue the next batch even if nobody opens the app after publishing.
+      const next=latest.feedback?.deliveries?.reduce((at,d)=>d.status==='pending'?Math.min(at,d.nextAt):at,Infinity)
+      if(Number.isFinite(next))processSoon(Math.max(0,next-Date.now()))
     }finally{running=false}
   }
-  function processSoon(){setTimeout(()=>process().catch(()=>{}),0)}
+  let timer=null,wakeAt=Infinity
+  function processSoon(delay=0){
+    if(!configured()||timer&&wakeAt<=Date.now()+delay)return
+    if(timer)clearTimeout(timer)
+    wakeAt=Date.now()+delay
+    timer=setTimeout(()=>{timer=null;wakeAt=Infinity;process().catch(()=>{})},delay)
+    timer.unref?.()
+  }
   function consentFor(state,userId,id){
     const records=state.wechatSubscriptions?.[userId]||{}
     return Object.keys(templates).filter(key=>templateInfo(key)?.id===id).map(key=>records[key])

@@ -1,4 +1,5 @@
 const crypto=require('node:crypto')
+const {enabled}=require('../../server/access.cjs')
 const {ensure,allow,field,pick,find,uid,hasEmployeeFeatures}=require('../../server/common.cjs')
 const {stamp}=require('../hr/matching.cjs')
 
@@ -15,7 +16,7 @@ const manager=u=>['admin','manager','hr'].includes(u.role)
 const canRevealAnonymous=u=>u?.role==='admin'
 function notify(state,userIds,type,title,summary,feedbackId,ctx){
   state.feedback.messages??=[]
-  const created=[],eligible=new Set(ctx.users.filter(recipient).map(u=>u.id))
+  const created=[],eligible=new Set(ctx.users.filter(u=>recipient(state,u)).map(u=>u.id))
   for(const userId of new Set(userIds.filter(Boolean))){
     if(!eligible.has(userId))continue
     const message={id:uid(),userId,type,title,summary,feedbackId,readAt:'',createdAt:stamp()}
@@ -23,6 +24,7 @@ function notify(state,userIds,type,title,summary,feedbackId,ctx){
   }
   state.feedback.messages=state.feedback.messages.slice(0,20000)
   if(ctx?.wechat)for(const message of created)ctx.wechat.queue(state,[message.userId],message)
+  return created
 }
 function visible(state,user,item){
   if(item.status==='隐藏'&&!manager(user))return false
@@ -32,14 +34,45 @@ function visible(state,user,item){
   if(item.audienceType==='boss')return user.role==='admin'||item.targetUserId===user.id
   return item.targetUserId===user.id
 }
-function recipient(u){return !u.disabled&&hasEmployeeFeatures(u)}
-function people(users,user){return users.filter(x=>x.id!==user.id&&recipient(x)).map(x=>({id:x.id,name:x.name,role:x.role}))}
+function recipient(state,u){return hasEmployeeFeatures(u)&&enabled(state,u)}
+function broadcastRecipients(state,users,item){
+  return new Set(users.filter(u=>u.id!==item.authorId&&recipient(state,u)).map(u=>u.id))
+}
+function missedRecipients(state,users,item){
+  const missing=broadcastRecipients(state,users,item)
+  for(const m of state.feedback.messages||[])if(m.feedbackId===item.id&&m.type==='feedback_new')missing.delete(m.userId)
+  for(const d of state.feedback.deliveries||[])if(d.feedbackId===item.id&&d.eventType==='feedback_new')missing.delete(d.userId)
+  return missing
+}
+function mayBackfill(state,user,item){
+  const age=Date.now()-Date.parse(item.createdAt.replace(' ','T'))
+  return user.role==='admin'&&item.authorId===user.id&&item.audienceType==='all'&&!item.deletedAt&&
+    item.status!=='隐藏'&&!state.disabled?.includes('feedback')&&!item.reminderBackfillAt&&age>=0&&age<86400000
+}
+function backfill(state,user,id,ctx){
+  const item=find(state.feedback.items,id)
+  allow(mayBackfill(state,user,item))
+  const ids=[...missedRecipients(state,ctx.users,item)]
+  ensure(ids.length,'没有需要补发的账号',409)
+  const created=notify(state,ids,'feedback_new','新的全员反馈','有一条全员反馈，请查看',item.id,ctx)
+  for(const m of created)if(item.readBy?.includes(m.userId))m.readAt=m.createdAt
+  item.reminderBackfillAt=stamp()
+  ctx.changed=true
+  return {count:created.length}
+}
+function people(state,users,user){return users.filter(x=>x.id!==user.id&&recipient(state,x)).map(x=>({id:x.id,name:x.name,role:x.role}))}
 function canReadMessage(user,message){
   return message.userId===user.id&&(!message.feedbackId||hasEmployeeFeatures(user))
 }
+// Older versions sent a new-post notice to moderators even for their own posts.
+function inbox(f,user){
+  const authored=new Set((f?.items||[]).filter(x=>x.authorId===user.id).map(x=>x.id))
+  return (f?.messages||[]).filter(m=>canReadMessage(user,m)).map(m=>
+    m.type==='feedback_new'&&!m.readAt&&authored.has(m.feedbackId)?{...m,readAt:m.createdAt}:m)
+}
 function readStatus(f,user,item){
   const messages=(f.messages||[]).filter(x=>x.userId===user.id&&x.feedbackId===item.id)
-  if(messages.some(x=>!x.readAt))return '未读'
+  if(messages.some(x=>!x.readAt&&(x.type!=='feedback_new'||item.authorId!==user.id)))return '未读'
   if(messages.length||item.authorId===user.id||item.readBy?.includes(user.id))return '已读'
   return '未读'
 }
@@ -53,16 +86,17 @@ function summary(f,item,users,viewer){
     if(item.authorMode==='anonymous')delete row.authorId
   }
   delete row.readBy
+  delete row.reminderBackfillAt
   return row
 }
 function handle(state,user,op,b,ctx){
   state.feedback??=seed(); const f=state.feedback, users=ctx.users
   // The inbox also contains the user's own appeals and duty reminders.
-  if(op==='messages')return f.messages.filter(x=>canReadMessage(user,x)).slice(0,100)
+  if(op==='messages')return inbox(f,user).slice(0,100)
   if(op==='read'){const m=find(f.messages,b.id);allow(canReadMessage(user,m));m.readAt=stamp();ctx.changed=true;return {}}
   allow(hasEmployeeFeatures(user))
   hydrateAliases(f,ctx)
-  if(op==='people')return people(users,user)
+  if(op==='people')return people(state,users,user)
   if(op==='list'){
     const sort=pick(b.sort||'latest',['latest','hot'])
     const category=['吐槽','建议','表扬','求助'].includes(String(b.category||''))?String(b.category):''
@@ -83,11 +117,12 @@ function handle(state,user,op,b,ctx){
     const audience=pick(b.audienceType,['all','boss','person']),category=pick(b.category,['吐槽','建议','表扬','求助'])
     const content=field(b.content,1000); const mode=pick(b.authorMode||'anonymous',['real','anonymous'])
     let targetUserId=''
-    if(audience==='person'){targetUserId=String(b.targetUserId||'');ensure(users.some(x=>x.id===targetUserId&&x.id!==user.id&&recipient(x)),'请选择有效的指定人')}
+    if(audience==='person'){targetUserId=String(b.targetUserId||'');ensure(users.some(x=>x.id===targetUserId&&x.id!==user.id&&recipient(state,x)),'请选择有效的指定人')}
     if(audience==='boss')targetUserId=users.find(x=>x.role==='admin')?.id||''
     const item={id:uid(),orgId:'company',authorId:user.id,authorMode:mode,anonymousAlias:mode==='anonymous'?randomAlias():'',audienceType:audience,targetUserId,category,content,status:'待查看',handlerId:'',handlerNote:'',createdAt:stamp(),updatedAt:stamp(),closedAt:'',deletedAt:''}
     f.items.unshift(item);ctx.changed=true
-    const recipients=audience==='all'?users.filter(x=>manager(x)).map(x=>x.id):[targetUserId,...users.filter(x=>manager(x)).map(x=>x.id)]
+    const recipients=audience==='all'?[...broadcastRecipients(state,users,item)]:
+      [targetUserId,...users.filter(manager).map(x=>x.id)].filter(id=>id!==user.id)
     notify(state,recipients,'feedback_new',audience==='all'?'新的全员反馈':'新的反馈','有一条新的反馈待查看',item.id,ctx)
     return summary(f,item,users,user)
   }
@@ -125,7 +160,7 @@ function handle(state,user,op,b,ctx){
     })
     return {...summary(f,item,users,user),comments,reports:f.reports.filter(x=>x.feedbackId===item.id).length}
   }
-  if(op==='comment'){allow(visible(state,user,item));const content=field(b.content,500);const authorMode=pick(b.authorMode||'real',['real','anonymous']);f.comments.push({id:uid(),feedbackId:item.id,authorId:user.id,authorMode,anonymousAlias:authorMode==='anonymous'?randomAlias():'',content,createdAt:stamp(),deletedAt:''});ctx.changed=true;notify(state,[item.authorId,item.targetUserId],'feedback_comment','收到新评论','你的反馈收到一条新评论',item.id,ctx);return {}}
+  if(op==='comment'){allow(visible(state,user,item));const content=field(b.content,500);const authorMode=pick(b.authorMode||'real',['real','anonymous']);f.comments.push({id:uid(),feedbackId:item.id,authorId:user.id,authorMode,anonymousAlias:authorMode==='anonymous'?randomAlias():'',content,createdAt:stamp(),deletedAt:''});ctx.changed=true;notify(state,[item.authorId,item.targetUserId].filter(id=>id!==user.id),'feedback_comment','收到新评论','你的反馈收到一条新评论',item.id,ctx);return {}}
   if(op==='react'){allow(visible(state,user,item));const old=f.reactions.find(x=>x.feedbackId===item.id&&x.userId===user.id);if(old)f.reactions=f.reactions.filter(x=>x!==old);else f.reactions.push({feedbackId:item.id,userId:user.id,type:'support',createdAt:stamp()});ctx.changed=true;return {active:!old}}
   if(op==='report'){allow(visible(state,user,item));f.reports.push({id:uid(),feedbackId:item.id,reporterId:user.id,reason:field(b.reason,80),note:field(b.note||'',300,true),status:'待处理',handledBy:'',createdAt:stamp(),handledAt:''});ctx.changed=true;notify(state,users.filter(x=>manager(x)).map(x=>x.id),'feedback_report','有新的反馈举报','请及时处理举报',item.id,ctx);return {}}
   if(op==='delete'){
@@ -143,4 +178,4 @@ function handle(state,user,op,b,ctx){
   if(op==='update'){const status=pick(b.status,['待查看','已查看','处理中','已回复','已关闭','隐藏']);item.status=status;item.handlerId=user.id;item.handlerNote=field(b.handlerNote||'',500,true);item.updatedAt=stamp();if(status==='已关闭')item.closedAt=stamp();ctx.changed=true;notify(state,[item.authorId,item.targetUserId],'feedback_status','反馈状态已更新','你的反馈状态已更新为“'+status+'”',item.id,ctx);return {}}
   ensure(false,'无此反馈操作',404)
 }
-module.exports={seed,handle,anonymousAliases,canReadMessage}
+module.exports={seed,handle,anonymousAliases,canReadMessage,inbox,broadcastRecipients,recipient,mayBackfill,backfill}
