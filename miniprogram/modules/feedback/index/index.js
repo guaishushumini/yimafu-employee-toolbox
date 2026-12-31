@@ -1,10 +1,11 @@
 const {page,api,tip}=require('../../../api')
 page({
-  data:{rows:[],people:[],tab:'all',sort:'latest',categoryFilter:'all',form:false,busy:false,claiming:false,password:'',commentMode:'real',audience:'all',category:'吐槽',authorMode:'anonymous',targetName:'',targetUserId:'',content:'',detail:null,canReward:false,rewardingId:'',rewardAmount:'',rewardPassword:'',rewardNote:'搜索口令红包，领取',rewardBusy:false},
-  async refresh(){const [rows,people,home]=await Promise.all([api('feedback/list',{status:this.data.tab==='all'?'':this.data.tab,category:this.data.categoryFilter==='all'?'':this.data.categoryFilter,sort:this.data.sort}),api('feedback/people'),api('home')]);this.setData({rows,people,canReward:['admin','manager'].includes(home.user.role)});if(this.query&&this.query.id){const detail=await api('feedback/detail',{id:this.query.id});this.setData({detail,form:false})}},
+  data:{rows:[],allRows:[],people:[],readFilter:'unread',sort:'latest',categoryFilter:'all',form:false,busy:false,claiming:false,password:'',commentMode:'real',audience:'all',category:'吐槽',authorMode:'anonymous',targetName:'',targetUserId:'',content:'',detail:null,canReward:false,rewardingId:'',rewardAmount:'',rewardPassword:'',rewardNote:'搜索口令红包，领取',rewardBusy:false},
+  async refresh(){const [allRows,people,home]=await Promise.all([api('feedback/list',{read:'all',category:this.data.categoryFilter==='all'?'':this.data.categoryFilter,sort:this.data.sort}),api('feedback/people'),api('home')]);const rows=this.data.readFilter==='unread'?allRows.filter(x=>x.readStatus==='未读'):allRows;this.setData({rows,allRows,people,unreadCount:allRows.filter(x=>x.readStatus==='未读').length,canReward:['admin','manager'].includes(home.user.role)});if(this.query&&this.query.id){const detail=await api('feedback/detail',{id:this.query.id});this.setData({detail,form:false})}},
   showForm(){wx.navigateTo({url:'/modules/feedback/publish/index'})},
   backList(){this.query={};this.setData({detail:null,form:false},()=>this.refresh().catch(e=>tip(e)))},
-  choose(e){const k=e.currentTarget.dataset.k,v=e.currentTarget.dataset.v;this.setData({[k]:v},()=>{if(k==='tab'||k==='sort'||k==='categoryFilter')this.refresh()})},
+  choose(e){const k=e.currentTarget.dataset.k,v=e.currentTarget.dataset.v;this.setData({[k]:v},()=>{if(k==='sort'||k==='categoryFilter')this.refresh()})},
+  filterRead(e){const readFilter=e.currentTarget.dataset.value;this.setData({readFilter,rows:readFilter==='unread'?this.data.allRows.filter(x=>x.readStatus==='未读'):this.data.allRows})},
   noop(){},
   input(e){this.setData({[e.currentTarget.dataset.k]:e.detail.value})},
   person(e){const p=this.data.people[Number(e.detail.value)];if(p)this.setData({targetUserId:p.id,targetName:p.name})},

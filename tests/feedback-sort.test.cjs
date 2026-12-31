@@ -48,5 +48,5 @@ test('网页端和小程序端都提供最新最热入口',()=>{
   assert.match(mini,/最热/)
   assert.match(mini,/全部想法/)
   assert.match(mini,/表扬/)
-  assert.match(fs.readFileSync(path.join(__dirname,'..','miniprogram/modules/feedback/index/index.js'),'utf8'),/k==='tab'\|\|k==='sort'\|\|k==='categoryFilter'/)
+  assert.match(fs.readFileSync(path.join(__dirname,'..','miniprogram/modules/feedback/index/index.js'),'utf8'),/k==='sort'\|\|k==='categoryFilter'/)
 })

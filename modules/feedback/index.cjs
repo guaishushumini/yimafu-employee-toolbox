@@ -32,10 +32,14 @@ function visible(state,user,item){
   return item.targetUserId===user.id
 }
 function people(users,user){return users.filter(x=>x.id!==user.id&&x.role!=='merchant'&&!x.disabled).map(x=>({id:x.id,name:x.name,role:x.role}))}
-function summary(item,users,viewer){
+function readStatus(f,user,item){
+  const messages=(f.messages||[]).filter(x=>x.userId===user.id&&x.feedbackId===item.id)
+  return messages.some(x=>!x.readAt)?'未读':'已读'
+}
+function summary(f,item,users,viewer){
   const author=users.find(x=>x.id===item.authorId)
   const reward=item.reward?{amount:item.reward.amount,status:item.reward.status,claimedAt:item.reward.claimedAt||'',expiresAt:item.reward.expiresAt||'',note:item.reward.note||''}:null
-  const row={...item,reward,authorName:item.authorMode==='anonymous'&&!canRevealAnonymous(viewer)?item.anonymousAlias||'匿名':author?.name||'已离职',targetName:users.find(x=>x.id===item.targetUserId)?.name||'',comments:0,reactions:0}
+  const row={...item,readStatus:readStatus(f,viewer,item),reward,authorName:item.authorMode==='anonymous'&&!canRevealAnonymous(viewer)?item.anonymousAlias||'匿名':author?.name||'已离职',targetName:users.find(x=>x.id===item.targetUserId)?.name||'',comments:0,reactions:0}
   if(!canRevealAnonymous(viewer)){
     delete row.authorMode
     delete row.anonymousAlias
@@ -52,7 +56,7 @@ function handle(state,user,op,b,ctx){
   if(op==='list'){
     const sort=pick(b.sort||'latest',['latest','hot'])
     const category=['吐槽','建议','表扬','求助'].includes(String(b.category||''))?String(b.category):''
-    const rows=f.items.filter(x=>!x.deletedAt&&visible(state,user,x)).filter(x=>!b.status||x.status===b.status).filter(x=>!category||x.category===category).map(x=>summary(x,users,user))
+    const rows=f.items.filter(x=>!x.deletedAt&&visible(state,user,x)).filter(x=>!category||x.category===category).map(x=>summary(f,x,users,user)).filter(x=>b.read!=='unread'||x.readStatus==='未读')
     for(const x of rows){x.comments=f.comments.filter(c=>c.feedbackId===x.id&&!c.deletedAt).length;x.reactions=f.reactions.filter(r=>r.feedbackId===x.id).length}
     rows.sort((a,b)=>{
       if(sort==='hot'){
@@ -75,7 +79,7 @@ function handle(state,user,op,b,ctx){
     f.items.unshift(item);ctx.changed=true
     const recipients=audience==='all'?users.filter(x=>manager(x)).map(x=>x.id):[targetUserId,...users.filter(x=>manager(x)).map(x=>x.id)]
     notify(state,recipients,'feedback_new',audience==='all'?'新的全员反馈':'新的反馈','有一条新的反馈待查看',item.id,ctx)
-    return summary(item,users,user)
+    return summary(f,item,users,user)
   }
   if(op==='reward'){
     const item=find(f.items,b.id); ensure(!item.deletedAt,'反馈已移除',404)
@@ -89,7 +93,7 @@ function handle(state,user,op,b,ctx){
     item.updatedAt=stamp();ctx.changed=true
     const recipients=item.audienceType==='person'?[item.targetUserId]:item.audienceType==='boss'?[item.authorId]:users.filter(x=>x.role==='employee'||x.role==='hr').map(x=>x.id)
     notify(state,recipients,'feedback_reward','老板已发放口令红包',item.reward.amount?`这条反馈已获得 ${item.reward.amount} 元打赏，可凭口令领取`:'这条反馈已获得口令红包，可凭口令领取',item.id,ctx)
-    return summary(item,users,user)
+    return summary(f,item,users,user)
   }
   if(op==='claimReward'){
     const item=find(f.items,b.id); ensure(!item.deletedAt,'反馈已移除',404)
@@ -98,6 +102,7 @@ function handle(state,user,op,b,ctx){
   const item=find(f.items,b.id); ensure(!item.deletedAt,'反馈已移除',404)
   if(op==='detail'){
     allow(visible(state,user,item))
+    for(const message of f.messages||[])if(message.userId===user.id&&message.feedbackId===item.id&&!message.readAt){message.readAt=stamp();ctx.changed=true}
     const comments=f.comments.filter(c=>c.feedbackId===item.id&&!c.deletedAt).map(c=>{
       const row={...c,authorName:c.authorMode==='anonymous'&&!canRevealAnonymous(user)?c.anonymousAlias||'匿名':(users.find(x=>x.id===c.authorId)?.name||'已离职')}
       if(!canRevealAnonymous(user)){
@@ -107,7 +112,7 @@ function handle(state,user,op,b,ctx){
       }
       return row
     })
-    return {...summary(item,users,user),comments,reports:f.reports.filter(x=>x.feedbackId===item.id).length}
+    return {...summary(f,item,users,user),comments,reports:f.reports.filter(x=>x.feedbackId===item.id).length}
   }
   if(op==='comment'){allow(visible(state,user,item));const content=field(b.content,500);const authorMode=pick(b.authorMode||'real',['real','anonymous']);f.comments.push({id:uid(),feedbackId:item.id,authorId:user.id,authorMode,anonymousAlias:authorMode==='anonymous'?randomAlias():'',content,createdAt:stamp(),deletedAt:''});ctx.changed=true;notify(state,[item.authorId,item.targetUserId],'feedback_comment','收到新评论','你的反馈收到一条新评论',item.id,ctx);return {}}
   if(op==='react'){allow(visible(state,user,item));const old=f.reactions.find(x=>x.feedbackId===item.id&&x.userId===user.id);if(old)f.reactions=f.reactions.filter(x=>x!==old);else f.reactions.push({feedbackId:item.id,userId:user.id,type:'support',createdAt:stamp()});ctx.changed=true;return {active:!old}}

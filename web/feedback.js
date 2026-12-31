@@ -6,7 +6,7 @@ const audience=x=>x==='all'?'全员':x==='boss'?'老板':'指定人'
 const filters=['全部','待查看','已查看','处理中','已回复','已关闭']
 const categories=['全部','吐槽','建议','表扬','求助']
 let sort='latest'
-let filter='全部',category='全部',fbView='feed',messageFilter='unread'
+let filter='全部',category='全部',fbView='feed',fbReadView='unread',messageFilter='unread'
 
 function viewNav(){
   const count=app.home.messageCount||0
@@ -14,7 +14,8 @@ function viewNav(){
 }
 
 export async function loadFeedback(){
-  app.feedback=await api('feedback/list',{status:filter==='全部'?'':filter,category:category==='全部'?'':category,sort})
+  const status=fbView==='admin'?(filter==='全部'?'':filter):''
+  app.feedback=await api('feedback/list',{status,category:category==='全部'?'':category,sort,read:'all'})
   if(fbView==='messages')app.feedbackMessages=await api('feedback/messages')
 }
 export async function loadFeedbackPublish(){app.feedbackPeople=await api('feedback/people')}
@@ -30,7 +31,7 @@ function row(x,admin=false){
   const inlineComment=`<form class="fb-inline-comment" data-form="feedbackInlineComment" data-inline-comment><div class="fb-inline-comment-head"><b>直接评论</b><select name="authorMode" aria-label="评论身份"><option value="real" selected>实名评论</option><option value="anonymous">匿名评论</option></select></div><div class="fb-inline-comment-row"><textarea name="content" placeholder="写下你的看法，支持换行" maxlength="500" required></textarea><input type="hidden" name="id" value="${esc(x.id)}"><button type="submit" class="btn primary">发表评论</button></div></form>`
   const rewardAction=canManage()?btn('feedbackReward','发放打赏','Gift','btn',x.id):''
   const actionBlock=rewardAction||admin?`<div class="fb-admin-action">${rewardAction}${admin?btn('feedbackDetail','处理反馈','Settings2','btn',x.id)+deleteAction:''}</div>`:''
-  return `<article class="fb-card" data-act="feedbackDetail" data-id="${esc(x.id)}"><div class="row"><div class="grow"><div><span class="fb-tag">${esc(x.category)}</span><b> ${esc(audience(x.audienceType))}</b></div><small>${esc(x.authorName)}　·　${esc(x.createdAt)} ${identity}</small></div><span class="fb-status">${esc(x.status)}</span></div><p>${esc(x.content)}</p>${rewardCard(x)}<small>${x.comments||0} 条评论　♡ ${x.reactions||0} 人支持</small>${inlineComment}${actionBlock}</article>`
+  return `<article class="fb-card" data-act="feedbackDetail" data-id="${esc(x.id)}"><div class="row"><div class="grow"><div><span class="fb-tag">${esc(x.category)}</span><b> ${esc(audience(x.audienceType))}</b></div><small>${esc(x.authorName)}　·　${esc(x.createdAt)} ${identity}</small></div><span class="fb-status ${x.readStatus==='已读'?'read':'unread'}">${esc(admin?x.status:x.readStatus)}</span></div><p>${esc(x.content)}</p>${rewardCard(x)}<small>${x.comments||0} 条评论　♡ ${x.reactions||0} 人支持</small>${inlineComment}${actionBlock}</article>`
 }
 function messages(){
   const all=app.feedbackMessages||[],rows=messageFilter==='unread'?all.filter(x=>!x.readAt):all
@@ -38,8 +39,8 @@ function messages(){
   return `<section class="fb-content">${viewNav()}<section class="fb-panel">${tabs}<div class="fb-message-list">${rows.length?rows.map(x=>`<div class="fb-message row"><div class="grow"><b>${esc(x.title)}</b><small>${esc(x.summary)}　·　${esc(x.createdAt)}</small></div><span class="fb-message-status ${x.readAt?'read':'unread'}">${x.readAt?'已读':'未读'}</span>${x.dutyId?btn('dutyDetail','查看值日','CalendarCheck','link',x.dutyId):x.feedbackId?btn('feedbackDetail','打开','','link',x.feedbackId):x.appealId?btn('nav','打开账单申诉','ReceiptText','link','appeals'):''}${!x.readAt?btn('feedbackRead','标为已读','Check','link',x.id):''}</div>`).join(''):empty(messageFilter==='unread'?'暂无未读消息':'暂无消息')}</div></section></section>`
 }
 function feed(){
-  const rows=app.feedback||[]
-  return `<section class="fb-content">${viewNav()}<section class="fb-hero"><div><h2>说点真实想法</h2><p>实名或匿名都可以，反馈会被记录并跟进。</p></div><div class="fb-hero-art">💬</div></section><div class="fb-toolbar"><div class="fb-toolbar-left"><div class="fb-sort-tabs" aria-label="内容排序"><span>排序</span>${[['latest','最新'],['hot','最热']].map(([id,label])=>btn('feedbackSort',label,'','btn '+(sort===id?'active':''),id)).join('')}</div><div class="fb-tabs" aria-label="想法分类">${categories.map(x=>btn('feedbackCategory',x,'','btn '+(category===x?'active':''),x)).join('')}</div><div class="fb-tabs" aria-label="状态筛选">${filters.map(x=>btn('feedbackFilter',x,'','btn '+(filter===x?'active':''),x)).join('')}</div></div><div class="fb-toolbar-right"><span>${rows.length} 条反馈</span>${btn('nav','发布反馈','Plus','btn primary','feedbackPublish')}</div></div><div class="fb-grid">${rows.map(row).join('')||empty('暂时还没有反馈')}</div></section>`
+  const allRows=app.feedback||[], rows=fbReadView==='unread'?allRows.filter(x=>x.readStatus==='未读'):allRows
+  return `<section class="fb-content">${viewNav()}<section class="fb-hero"><div><h2>说点真实想法</h2><p>实名或匿名都可以，反馈会被记录并跟进。</p></div><div class="fb-hero-art">💬</div></section><div class="fb-toolbar"><div class="fb-toolbar-left"><div class="fb-sort-tabs" aria-label="内容排序"><span>排序</span>${[['latest','最新'],['hot','最热']].map(([id,label])=>btn('feedbackSort',label,'','btn '+(sort===id?'active':''),id)).join('')}</div><div class="fb-tabs" aria-label="想法分类">${categories.map(x=>btn('feedbackCategory',x,'','btn '+(category===x?'active':''),x)).join('')}</div>${canManage()?`<div class="fb-tabs" aria-label="管理状态筛选">${filters.map(x=>btn('feedbackFilter',x,'','btn '+(filter===x?'active':''),x)).join('')}</div>`:''}<div class="fb-tabs" aria-label="消息状态筛选">${btn('feedbackReadFilter','未读 '+allRows.filter(x=>x.readStatus==='未读').length,'','btn '+(fbReadView==='unread'?'active':''),'unread')}${btn('feedbackReadFilter','全部 '+allRows.length,'','btn '+(fbReadView==='all'?'active':''),'all')}</div></div><div class="fb-toolbar-right"><span>${rows.length} 条反馈</span>${btn('nav','发布反馈','Plus','btn primary','feedbackPublish')}</div></div><div class="fb-grid">${rows.map(row).join('')||empty('暂时还没有反馈')}</div></section>`
 }
 function admin(){
   return `<section class="fb-content">${viewNav()}<section class="fb-hero"><div><h2>管理处理</h2><p>只有最高管理员可以查看匿名发布的真实姓名和身份模式，其他人只看到随机角色名。</p></div><div class="fb-hero-art">✓</div></section><div class="fb-grid">${(app.feedback||[]).map(x=>row(x,true)).join('')||empty('暂时还没有反馈')}</div></section>`
@@ -50,6 +51,7 @@ export function feedback(){
 }
 actions.feedbackView=async id=>{fbView=id||'feed';await actions.refresh()}
 actions.feedbackFilter=async id=>{filter=id;await actions.refresh()}
+actions.feedbackReadFilter=async id=>{fbReadView=id==='all'?'all':'unread';await actions.refresh()}
 actions.feedbackSort=async id=>{sort=id||'latest';await actions.refresh()}
 actions.feedbackCategory=async id=>{category=id||'全部';await actions.refresh()}
 actions.feedbackExit=()=>actions.nav('work')
@@ -93,7 +95,8 @@ actions.feedbackDetail=async id=>{
   const deleteAction=canDelete(x)?btn('feedbackDelete','删除发布','Trash2','btn danger',id):''
   const identity=app.home.user.role==='admin'?`<span class="fb-identity ${x.authorMode==='anonymous'?'anonymous':'real'}">${x.authorMode==='anonymous'?'匿名发布':'实名发布'}</span>`:''
   const comments=x.comments.map(c=>`<div class="fb-comment"><b>${esc(c.authorName)}</b>${app.home.user.role==='admin'?`<span class="fb-identity ${c.authorMode==='anonymous'?'anonymous':'real'}">${c.authorMode==='anonymous'?'匿名评论':'实名评论'}</span>`:''}<small>${esc(c.createdAt)}</small><p>${esc(c.content)}</p></div>`).join('')||empty('还没有评论')
-  dialog(esc(x.category)+' · '+esc(x.authorName),`${rewardBlock(x)}<p class="fb-detail-content">${esc(x.content)}</p><small>${esc(audience(x.audienceType))}　·　${esc(x.createdAt)}　·　${esc(x.status)} ${identity}</small><hr><h3>评论</h3><div class="fb-comments">${comments}</div><form class="stack" data-feedback-form>${field('评论',area('content','写下你的看法，支持换行','',500))}${field('评论身份',select('authorMode',[['real','实名评论'],['anonymous','匿名评论']],'real'))}${canManage()?field('处理状态',select('status',[['待查看','待查看'],['已查看','已查看'],['处理中','处理中'],['已回复','已回复'],['已关闭','已关闭'],['隐藏','隐藏']],x.status))+field('处理说明',area('handlerNote','填写处理说明',x.handlerNote||'',500)):''}</form>`,deleteAction+rewardAction+btn('close','关闭'))
+  const detailStatus=canManage()?x.status:x.readStatus
+  dialog(esc(x.category)+' · '+esc(x.authorName),`${rewardBlock(x)}<p class="fb-detail-content">${esc(x.content)}</p><small>${esc(audience(x.audienceType))}　·　${esc(x.createdAt)}　·　${esc(detailStatus)} ${identity}</small><hr><h3>评论</h3><div class="fb-comments">${comments}</div><form class="stack" data-feedback-form>${field('评论',area('content','写下你的看法，支持换行','',500))}${field('评论身份',select('authorMode',[['real','实名评论'],['anonymous','匿名评论']],'real'))}${canManage()?field('处理状态',select('status',[['待查看','待查看'],['已查看','已查看'],['处理中','处理中'],['已回复','已回复'],['已关闭','已关闭'],['隐藏','隐藏']],x.status))+field('处理说明',area('handlerNote','填写处理说明',x.handlerNote||'',500)):''}</form>`,deleteAction+rewardAction+btn('close','关闭'))
   const d=document.querySelector('dialog[open]'),f=d?.querySelector('[data-feedback-form]')
   if(f)f.onsubmit=async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(f));if(b.content)await api('feedback/comment',{id,content:b.content,authorMode:b.authorMode});if(canManage()&&b.status)await api('feedback/update',{id,status:b.status,handlerNote:b.handlerNote});closeAll();await actions.refresh();toast('已保存')}
 }

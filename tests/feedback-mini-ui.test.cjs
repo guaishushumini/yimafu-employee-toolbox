@@ -28,4 +28,8 @@ test('吐槽详情可以返回列表，评论支持换行，消息中心默认�
   assert.match(messages,/visibleRows:this\.data\.messageFilter==='unread'/)
   assert.match(messageWxml,/item\.readAt\?'已读':'未读'/)
   assert.match(messageWxml,/data-value="unread"/)
+  assert.match(index,/readFilter:'unread'/)
+  assert.match(index,/readStatus==='未读'/)
+  assert.match(wxml,/readStatus/)
+  assert.doesNotMatch(wxml,/全部状态|处理中|已关闭/)
 })
