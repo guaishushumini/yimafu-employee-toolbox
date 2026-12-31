@@ -67,7 +67,7 @@ function dispatch(state,user,route,b,context){
   const live=(g.modules?state.modules:[]).filter(m=>m.live&&m.active).map(m=>({...m.live,active:true,id:m.id,owner:m.owner,version:m.version}))
   const hrOn=!!g.hr&&!state.disabled.includes('hr')
   const catalogFor=()=>{
-    const visible=built.filter(m=>m.active&&(m.id!=='feedback'||user.staffId||g.hr>0||['admin','manager','hr'].includes(user.role))&&(m.id!=='training'||user.role!=='agent')&&(m.id!=='duty'||duty.manager(state,user))&&
+    const visible=built.filter(m=>m.active&&(m.id!=='feedback'||user.staffId||g.hr>0||['admin','manager','hr'].includes(user.role))&&(m.id!=='duty'||duty.manager(state,user))&&
       (m.id==='appeals'?appeals.canCreate(user):(user.role==='merchant'?m.id===user.business&&g[m.id]>0:(g[m.id]??!user.agencyId))))
     const training=visible.filter(m=>m.id==='training')
     return [...visible.filter(m=>m.id!=='training'),...live,...training]
@@ -96,8 +96,8 @@ function dispatch(state,user,route,b,context){
   }
   if(route==='home'){
     const tasks=hrOn?hr.mine(state.hr,user):[]
-    // 培训中心面向员工端。代理商仍可通过已授予的培训接口完成阅卷和进度管理，
-    // 但不把员工学习入口混入代理商的业务模块列表。吐槽大会在演示环境也保持可见，
+    // 培训中心按账号的 training 权限展示。代理商也可以使用已授予的培训入口，
+    // 由 training 接口继续执行服务端权限校验。吐槽大会在演示环境也保持可见，
     // 方便直接在微信体验版查看匿名评论和口令红包流程。
     const catalog=catalogFor()
     const messageCount=(state.feedback?.messages||[]).filter(x=>x.userId===user.id&&!x.readAt).length
