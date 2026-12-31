@@ -10,7 +10,7 @@ function handle(state,user,op,b={},ctx={}){
   return {
     projectName:'易码付百宝箱',
     appId:'wx63fe1c1eb7c9eb4d',
-    release:{version:'2.1.33',status:'已生成提审包，待上传微信开发者工具',packageSize:'1.9 MB',updatedAt:'2026-12-31 09:33'},
+    release:{version:'2.1.33',status:'已上传微信开发者工具，待提交审核',packageSize:'2.0 MB',updatedAt:'2026-12-31 09:41'},
     design:{name:'消息提醒与培训加载修复',version:'2.1.33',status:'已同步',summary:'登录前主动勾选隐私政策，培训中心提供稳定目录加载和网络异常提示，消息中心接入微信提醒。',features:['主动勾选用户服务协议','主动勾选隐私政策','培训目录异常降级展示','课程页面加载提示','消息中心保存全员提醒','小悟空右下紧凑悬浮球']},
     notifications,
     checks:[
