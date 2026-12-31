@@ -29,7 +29,18 @@ function open(e){
     // Omitting path lets the target mini program use its own configured
     // startup page. Passing '/' can land on a blank root route instead of its
     // home page.
-    const options={appId:m.appId,envVersion:m.envVersion||'release',fail:()=>tip('暂时无法打开易码付作业端，请稍后重试')}
+    const envVersion=m.envVersion||'release'
+    const options={
+      appId:m.appId,
+      envVersion,
+      success:res=>console.info('[mini-jump] success',{appId:m.appId,envVersion,path:m.path||'(default)',errMsg:res?.errMsg||'ok'}),
+      fail:err=>{
+        const errMsg=String(err?.errMsg||'未知错误').replace(/wx[0-9a-f]{16}/ig,'wx********').slice(0,160)
+        console.warn('[mini-jump] fail',{appId:m.appId,envVersion,path:m.path||'(default)',errMsg})
+        tip('暂时无法打开易码付作业端，请稍后重试')
+      },
+      complete:res=>console.info('[mini-jump] complete',{appId:m.appId,envVersion,path:m.path||'(default)',errMsg:res?.errMsg||'completed'})
+    }
     if(m.path)options.path=m.path
     return wx.navigateToMiniProgram(options)
   }

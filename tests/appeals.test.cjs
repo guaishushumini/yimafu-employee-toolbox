@@ -11,7 +11,7 @@ test('合作伙伴提交账单申诉，负责人处理并向双方发送提醒',
   t.after(()=>{server.close();fs.rmSync(dir,{recursive:true,force:true})})
   const request=async(route,data={},token='',status=200)=>{const r=await fetch('http://127.0.0.1:'+server.address().port+'/api/'+route,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(data)});const body=await r.json();assert.equal(r.status,status,route+' '+(body.error||''));return body}
   const login=async(id)=>{const body=await request('session',{demoUser:id});return body.session}
-  const employee=await login('member'),admin=await login('admin')
+  const employee=await login('member'),secondOwner=await login('member2'),hr=await login('hr'),admin=await login('admin')
   const home=await request('home',{},employee)
   assert.equal(home.catalog.some(x=>x.id==='appeals'),true)
   const created=await request('appeals/create',{machineNo:'N5-2026-001',issue:'本月账单中有一笔服务费需要核对'},employee)
@@ -26,4 +26,13 @@ test('合作伙伴提交账单申诉，负责人处理并向双方发送提醒',
   assert.match(mine[0].responseImage,/^data:image\/png/)
   assert.equal((await request('feedback/messages',{},employee)).some(x=>x.appealId===created.id&&x.type==='appeal_update'),true)
   await request('appeals/update',{id:created.id,status:'已处理',response:'已完成核对'},employee,403)
+  await request('appeals/setOwners',{ownerIds:['member','member2']},admin)
+  assert.equal((await request('home',{},employee)).appealManager,true)
+  assert.equal((await request('home',{},secondOwner)).appealManager,true)
+  assert.equal((await request('home',{},hr)).appealManager,false)
+  const created2=await request('appeals/create',{machineNo:'N5-2026-002',issue:'第二笔账单需要两位负责人同时可见'},employee)
+  assert.equal((await request('feedback/messages',{},secondOwner)).some(x=>x.appealId===created2.id&&x.type==='appeal_new'),true)
+  await request('appeals/update',{id:created2.id,status:'已处理',response:'已由第二负责人完成核对'},secondOwner)
+  await request('appeals/update',{id:created2.id,status:'已处理',response:'无权限'},hr,403)
+  await request('appeals/setOwners',{ownerIds:['member','member2','hr']},admin,400)
 })

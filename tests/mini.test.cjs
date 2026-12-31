@@ -10,7 +10,7 @@ const pages=[...app.pages,...app.subPackages.flatMap(m=>m.pages.map(p=>m.root+'/
 test('入口、分包与静态资源',()=>{
   const exists=file=>assert(fs.existsSync(path.join(__dirname,'../miniprogram',file)),file)
   const catalog=require('../miniprogram/catalog.json')
-  assert.deepEqual(app.navigateToMiniProgramAppIdList,['wxb91a2af60fb7fd86'])
+  assert.equal('navigateToMiniProgramAppIdList' in app,false)
   for(const m of catalog)if(m.appId)assert.match(m.appId,/^wx[0-9a-f]{16}$/);else assert(pages.includes(m.route.slice(1)))
   for(const item of app.tabBar.list){exists(item.iconPath);exists(item.selectedIconPath)}
   for(const p of pages){
@@ -59,7 +59,11 @@ test('模拟微信运行环境并通过本地服务验证员工与人事跨端�
   home.open({currentTarget:{dataset:{id:'hr'}}})
   assert(logs.includes('/modules/hr/index/index'))
   home.open({currentTarget:{dataset:{id:'work'}}})
-  assert.deepEqual({appId:miniTargets.at(-1).appId,path:miniTargets.at(-1).path,envVersion:miniTargets.at(-1).envVersion},{appId:'wxb91a2af60fb7fd86',path:undefined,envVersion:'release'})
+  const jump=miniTargets.at(-1)
+  assert.deepEqual({appId:jump.appId,path:jump.path,envVersion:jump.envVersion},{appId:'wxb91a2af60fb7fd86',path:undefined,envVersion:'release'})
+  assert.equal(typeof jump.success,'function')
+  assert.equal(typeof jump.fail,'function')
+  assert.equal(typeof jump.complete,'function')
   const employee=await open('modules/hr/index/index')
   assert.equal(employee.data.h,null)
   const task=await open('modules/hr/task/index',{id:employee.data.tasks[0].id})

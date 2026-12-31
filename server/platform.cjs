@@ -68,7 +68,7 @@ function dispatch(state,user,route,b,context){
   const hrOn=!!g.hr&&!state.disabled.includes('hr')
   const catalogFor=()=>{
     const visible=built.filter(m=>m.active&&(m.id!=='feedback'||user.staffId||g.hr>0||['admin','manager','hr'].includes(user.role))&&(m.id!=='duty'||duty.manager(state,user))&&
-      (m.id==='appeals'?appeals.canCreate(user):(user.role==='merchant'?m.id===user.business&&g[m.id]>0:(g[m.id]??!user.agencyId))))
+      (m.id==='appeals'?appeals.canCreate(user,state):(user.role==='merchant'?m.id===user.business&&g[m.id]>0:(g[m.id]??!user.agencyId))))
     const training=visible.filter(m=>m.id==='training')
     return [...visible.filter(m=>m.id!=='training'),...live,...training]
   }
@@ -105,7 +105,7 @@ function dispatch(state,user,route,b,context){
     const announcementCount=(state.announcements?.items||[]).filter(x=>!x.archived&&(!x.expiresAt||Date.parse(x.expiresAt)>=Date.now())&&(x.audience==='all'||(x.audience==='staff'&&user.role!=='merchant')||(x.audience==='hr'&&['admin','manager','hr'].includes(user.role)))&&!state.announcements?.acks?.[user.id]?.[x.id]).length
     const trainingReportCount=(state.school?.reports||[]).filter(x=>x.status==='待查看'&&(user.role==='admin'||x.reviewerIds?.includes(user.id))).length
     const presence=context.presence?context.presence():{onlineEmployees:0,onlineStaff:0,updatedAt:new Date().toISOString()}
-    return {demo,user,grants:g,canHR:hr.authorized(user)&&hrOn,today:day(),tasks,messageCount,notificationCount,announcementCount,trainingReportCount,...presence,
+    return {demo,user,grants:g,canHR:hr.authorized(user)&&hrOn,appealManager:appeals.canManage(state,user),today:day(),tasks,messageCount,notificationCount,announcementCount,trainingReportCount,...presence,
       hasBattleScreen:!demo&&g.battle>0&&companyScreen(state,user),
       catalog,
       layout:layoutFor(),
