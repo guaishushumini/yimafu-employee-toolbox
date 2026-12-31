@@ -34,7 +34,9 @@ function visible(state,user,item){
 function people(users,user){return users.filter(x=>x.id!==user.id&&x.role!=='merchant'&&!x.disabled).map(x=>({id:x.id,name:x.name,role:x.role}))}
 function readStatus(f,user,item){
   const messages=(f.messages||[]).filter(x=>x.userId===user.id&&x.feedbackId===item.id)
-  return messages.some(x=>!x.readAt)?'未读':'已读'
+  if(messages.some(x=>!x.readAt))return '未读'
+  if(messages.length||item.authorId===user.id||item.readBy?.includes(user.id))return '已读'
+  return '未读'
 }
 function summary(f,item,users,viewer){
   const author=users.find(x=>x.id===item.authorId)
@@ -45,6 +47,7 @@ function summary(f,item,users,viewer){
     delete row.anonymousAlias
     if(item.authorMode==='anonymous')delete row.authorId
   }
+  delete row.readBy
   return row
 }
 function handle(state,user,op,b,ctx){
@@ -103,6 +106,7 @@ function handle(state,user,op,b,ctx){
   if(op==='detail'){
     allow(visible(state,user,item))
     for(const message of f.messages||[])if(message.userId===user.id&&message.feedbackId===item.id&&!message.readAt){message.readAt=stamp();ctx.changed=true}
+    if(item.authorId!==user.id){item.readBy=Array.isArray(item.readBy)?item.readBy:[];if(!item.readBy.includes(user.id)){item.readBy.push(user.id);ctx.changed=true}}
     const comments=f.comments.filter(c=>c.feedbackId===item.id&&!c.deletedAt).map(c=>{
       const row={...c,authorName:c.authorMode==='anonymous'&&!canRevealAnonymous(user)?c.anonymousAlias||'匿名':(users.find(x=>x.id===c.authorId)?.name||'已离职')}
       if(!canRevealAnonymous(user)){

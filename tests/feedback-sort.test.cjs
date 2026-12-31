@@ -38,6 +38,18 @@ test('吐槽大会支持最新和最热排序',()=>{
   assert.deepEqual(categoryRows.map(x=>x.id),[latest.id])
 })
 
+test('反馈对员工默认未读，打开详情后标记已读',()=>{
+  const state={feedback:feedback.seed()}
+  const item=create(state,users[1],'需要员工查看的反馈')
+  const before=feedback.handle(state,users[2],'list',{read:'unread'},ctx())
+  assert.equal(before.length,1)
+  assert.equal(before[0].id,item.id)
+  assert.equal(before[0].readStatus,'未读')
+  const detail=feedback.handle(state,users[2],'detail',{id:item.id},ctx())
+  assert.equal(detail.readStatus,'已读')
+  assert.equal(feedback.handle(state,users[2],'list',{read:'unread'},ctx()).length,0)
+})
+
 test('网页端和小程序端都提供最新最热入口',()=>{
   const web=fs.readFileSync(path.join(__dirname,'..','web/feedback.js'),'utf8')
   const mini=fs.readFileSync(path.join(__dirname,'..','miniprogram/modules/feedback/index/index.wxml'),'utf8')
