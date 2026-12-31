@@ -40,7 +40,7 @@ test('服务商与商户分入口，核验商户只能查自有门店，修改�
  await login({...b,portal:'provider'},401)
  const h=await api('home')
  assert.equal(h.user.business,'verify')
- assert.deepEqual(h.catalog.map(x=>x.id),['verify'])
+ assert.deepEqual(h.catalog.map(x=>x.id),['appeals','verify'])
  assert.deepEqual(Object.entries(h.grants).filter(([,v])=>v),[['verify',2]])
  assert.equal((await api('verify/stats')).status,'pending')
  for(const op of ['launch/list','access/list','logs','access/merchant','hr/mine','battle/view','training/catalog','verify/connect','verify/recordsExport'])await api(op,{},403)

@@ -33,6 +33,16 @@
     "version": "1.0.0"
   },
   {
+    "id": "appeals",
+    "name": "账单申诉",
+    "summary": "合作伙伴提交机器账单申诉，负责人回复并跟进",
+    "route": "/modules/appeals/index/index",
+    "pages": [
+      "index/index"
+    ],
+    "version": "1.0.0"
+  },
+  {
     "id": "wechat",
     "name": "微信小程序上架",
     "summary": "查看微信体验版、上架版本和最新设计同步状态",

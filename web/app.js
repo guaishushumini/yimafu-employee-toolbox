@@ -5,13 +5,14 @@ import {loadLaunch,launchPage} from './launch.js'
 import {loadVerify,verifyPage} from './verify.js'
 import {accessPage} from './access.js'
 import {loadBattle,battle,bindBattle,leaveBattle} from './battle.js'
-import {loadTraining,training,bindTraining} from './training.js'
+import {loadTraining,training,bindTraining} from './training.js?v=2.1.29'
 import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage} from './feedback.js?v=2.1.28'
 import {loadWechat,wechatPage} from './wechat.js'
 import {loadNotifications,notificationsPage} from './notifications.js'
 import {loadAnnouncements,announcementsPage,announcementGate} from './announcements.js'
 import {albumPage,loadAlbum} from './album.js'
 import {loadDuty,dutyPage} from './duty.js'
+import {loadAppeals,appealsPage} from './billing-appeals.js?v=2.1.33'
 import {downloadCenterPage,mountDownloadQr} from './downloads.js?v=2.1.28'
 import {resonance,dailyAt,floatingAt,loveAt,contentCount,boost as wukongBoost,weekIndex} from './xiaowukong-content.js'
 const pcTraining=['training','培训中心','GraduationCap']
@@ -20,9 +21,9 @@ import {nav,riskPage,pageList,listRows,sources,pending,channels} from './hr/page
 import {insurancePage} from './hr/insurance.js'
 import {steps} from './hr/actions.js?v=2.1.28'
 import {work,modules,logs,logRows,moduleCards,manage,appVisibility,xiaowukongConfig} from './platform.js'
-const main=[['work','工作台','LayoutDashboard'],['modules','模块中心','Boxes'],['notifications','重要通知','Bell'],['announcements','公告中心','Megaphone']]
+const main=[['work','工作台','LayoutDashboard'],['modules','模块中心','Boxes'],['notifications','重要通知','Bell'],['announcements','公告中心','Megaphone'],['messageCenter','消息中心','Bell']]
 const services=[['verify','易码付核验通','ScanFace'],['launch','支付宝小程序上架','Rocket']]
-const business=[['battle','战役数据大屏','Activity'],['feedback','吐槽大会','MessageSquare'],['album','王牌军相册','LibraryBig'],['duty','易码付值日','CalendarCheck']]
+const business=[['battle','战役数据大屏','Activity'],['feedback','吐槽大会','MessageSquare'],['album','王牌军相册','LibraryBig'],['duty','易码付值日','CalendarCheck'],['appeals','账单申诉','ReceiptText']]
 const campaigns=['campaigns','自定义战役','Activity']
 const quick=[['downloads','下载中心','Download']]
 const isBattle=k=>k==='battle'||k==='campaigns'
@@ -30,7 +31,7 @@ const admin=[['members','账号权限','UsersRound'],['merchants','商户管理'
 const sectionIcons={services:'WalletCards',business:'Activity',hr:'BriefcaseBusiness',system:'ShieldCheck'}
 const current=()=>[...main,...services,...business,...nav,...admin,pcTraining,campaigns,...quick,['feedbackPublish','发布反馈','MessageSquare']].find(x=>x[0]===app.page)
 const isHr=()=>nav.some(x=>x[0]===app.page)
-const permitted=k=>['feedback','feedbackPublish'].includes(k)?app.home.user.role!=='merchant'&&app.home.catalog.some(m=>m.id==='feedback'):k==='duty'?app.home.catalog.some(m=>m.id==='duty'):services.some(([id])=>id===k)?app.home.catalog.some(m=>m.id===k):isBattle(k)?app.home.grants.battle>0:k!=='training'||app.home.grants.training>0
+const permitted=k=>k==='messageCenter'?app.home.user.role!=='merchant':['feedback','feedbackPublish'].includes(k)?app.home.user.role!=='merchant'&&app.home.catalog.some(m=>m.id==='feedback'):k==='appeals'?app.home.catalog.some(m=>m.id==='appeals'):k==='duty'?app.home.catalog.some(m=>m.id==='duty'):services.some(([id])=>id===k)?app.home.catalog.some(m=>m.id===k):isBattle(k)?app.home.grants.battle>0:k!=='training'||app.home.grants.training>0
 function sections(){
   const {canHR}=app.home
   return [
@@ -54,7 +55,8 @@ function sidebar(){
   const {home,h}=app
   const items=rows=>rows.filter(([k])=>permitted(k)).map(([k,title,ic])=>{
     if(k==='battle'&&home.hasBattleScreen)return btn('nav','<span>'+title+'</span>'+icon('ArrowUpRight',15),ic,'nav',k,'title="战役数据大屏（新标签页打开）"')
-    const count=k==='review'&&h?h.records.filter(pending).length:0
+    const count=k==='messageCenter'?home.messageCount:k==='review'&&h?h.records.filter(pending).length:0
+    if(k==='messageCenter')return btn('messageCenter','<span>'+title+'</span>'+(count?'<em>'+count+'</em>':''),ic,'nav '+(app.page==='feedback'?'active':''),k,'title="消息中心，点击查看全部提醒"')
     return btn('nav','<span>'+title+'</span>'+(count?'<em>'+count+'</em>':''),ic,'nav '+(k===app.page?'active':''),k,'title="'+title+'"')
   }).join('')
   return `<aside><button class="brand" data-act="nav" data-id="work"><img src="/assets/Xiaowukong.png" alt="小悟空"><span>易码付百宝箱<small>小悟空陪伴工作台</small></span></button>
@@ -107,7 +109,7 @@ function render(){
   if(app.home.user.role==='merchant')return merchantHome()
   if(app.phone){mobile();mountFloatingWukong();return}
   if(isBattle(app.page)){ $('#app').innerHTML=battle();bindBattle();return }
-  const fn=({work,modules,notifications:notificationsPage,announcements:announcementsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback,feedbackPublish:feedbackPublishPage,album:albumPage,duty:dutyPage,downloads:downloadCenterPage})[app.page]||pageList
+  const fn=({work,modules,notifications:notificationsPage,announcements:announcementsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback,feedbackPublish:feedbackPublishPage,album:albumPage,duty:dutyPage,appeals:appealsPage,downloads:downloadCenterPage})[app.page]||pageList
   $('#app').innerHTML=sidebar()+'<div class="shell">'+top()+'<main>'+fn()+'</main></div>'
   mountFloatingWukong()
   if(app.page==='training')bindTraining()
@@ -147,6 +149,7 @@ actions.refresh=async()=>{
   if(app.page==='feedback'){await loadFeedback();if(v===version)render();return}
   if(app.page==='feedbackPublish'){await loadFeedbackPublish();if(v===version)render();return}
   if(app.page==='duty'){await loadDuty();if(v===version)render();return}
+  if(app.page==='appeals'){await loadAppeals();if(v===version)render();return}
   if((app.phone?app.view:app.page)==='album')await loadAlbum()
   if((app.phone?app.view:app.page)==='duty')await loadDuty()
   if(app.page==='wechat'){await loadWechat();if(v===version)render();return}
@@ -217,9 +220,11 @@ document.addEventListener('change',e=>{
   if(e.target.name==='filter'){app.filter=e.target.value;app.index=1;repaint()}
 })
 actions.paginate=id=>{app.index=Number(id);repaint()}
+actions.messageCenter=async()=>{closeAll();await actions.nav('feedback');await actions.feedbackView('messages')}
 actions.inbox=()=>{
   const entries=[]
   if(app.home.notificationCount)entries.push(['notifications','重要通知',app.home.notificationCount])
+  if(app.home.messageCount)entries.push(['messageCenter','消息中心',app.home.messageCount])
   if(app.home.trainingReportCount)entries.push(['training','待查看的必学回传',app.home.trainingReportCount])
   if(app.home.canHR&&app.h){
     const review=app.h.records.filter(pending).length
@@ -229,7 +234,7 @@ actions.inbox=()=>{
   }
   const n=app.home.modules.filter(m=>m.status==='待审核').length
   if(n&&app.home.grants.modules===2)entries.push(['modules','待审核的模块',n])
-  dialog('待办提醒',entries.map(([page,label,count])=>`<button class="row pick" data-act="nav" data-id="${page}"><b>${label}</b>${count} 项 ${icon('ChevronRight')}</button>`).join('')||empty('暂无待办'))
+  dialog('待办提醒',entries.map(([page,label,count])=>`<button class="row pick" data-act="${page==='messageCenter'?'messageCenter':'nav'}" data-id="${page}"><b>${label}</b>${count} 项 ${icon('ChevronRight')}</button>`).join('')||empty('暂无待办'))
 }
 actions.profile=()=>dialog('当前账号',kv({'登录编号':app.home.user.username||'未设置','手机号':maskPhone(app.home.user.phone),'姓名':app.home.user.name,'角色':roleName[app.home.user.role],'工号':app.home.user.no})+switches(),(!app.home.demo?btn('password','账号密码','LockKeyhole'):'')+btn('logout','退出登录','LogOut'))
 function switches(){
@@ -463,6 +468,31 @@ async function syncPresence(){
   }catch{}
 }
 presenceTimer=setInterval(syncPresence,60000)
+let alertTimer,alertBaselineReady=false,lastAlertTotal=0
+function syncAlertBadge(){
+  const total=Number(app.home?.messageCount||0)+Number(app.home?.notificationCount||0)+Number(app.home?.announcementCount||0)
+  document.querySelector('.bell')?.classList.toggle('has-unread',total>0)
+  return total
+}
+async function syncDesktopAlerts(){
+  if(!getSession()||!app.home)return
+  try{
+    const next=await api('home')
+    if(!next?.user||next.user.id!==app.home.user.id)return
+    const previous=Number(app.home.messageCount||0)+Number(app.home.notificationCount||0)+Number(app.home.announcementCount||0)
+    Object.assign(app.home,{messageCount:Number(next.messageCount||0),notificationCount:Number(next.notificationCount||0),announcementCount:Number(next.announcementCount||0),trainingReportCount:Number(next.trainingReportCount||0)})
+    const total=syncAlertBadge()
+    if(!alertBaselineReady){alertBaselineReady=true;lastAlertTotal=total;return}
+    if(total>lastAlertTotal||total>previous){
+      const amount=Math.max(1,total-lastAlertTotal,total-previous)
+      toast('小悟空提醒你，有 '+amount+' 条新消息')
+      if(document.hidden&&window.Notification?.permission==='granted')try{new Notification('小悟空提醒',{body:'有新的工作通知，请打开易码付百宝箱查看',tag:'ymf-workbench-alert'})}catch{}
+    }
+    lastAlertTotal=total
+  }catch{}
+}
+alertTimer=setInterval(syncDesktopAlerts,30000)
+syncDesktopAlerts()
 document.addEventListener('change',async e=>{
   const input=e.target.closest('input[data-task-upload]')
   if(!input||!input.files?.[0])return

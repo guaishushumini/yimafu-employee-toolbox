@@ -256,7 +256,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       ensure(route==='access/password'&&(!b.id||b.id===user.id),'请先在服务商网页完善登录信息',403)
     }
     if(route==='access/password')return passwords.change(user,b,token)
-    if(user.role==='merchant')allow(route==='home'||route.startsWith(user.business+'/'))
+    if(user.role==='merchant')allow(route==='home'||route.startsWith(user.business+'/')||route.startsWith('appeals/'))
     if(route==='access/merchant'&&!b.id)return passwords.provision(user,b,token)
     if(route.startsWith('launch/'))return launch.handle(user,route.slice(7),b)
     const {id,no}=user
@@ -267,7 +267,7 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       return {onlineEmployees:staff.filter(x=>x.role==='employee').length,onlineStaff:staff.length,updatedAt:new Date(now).toISOString()}
     }
     if(route==='presence')return presence()
-    const ctx={demo,users:actors(),wechat:wechatNotifier,changed:false,presence,allowSearch(){
+    const ctx={demo,users:actors(),client:auth.client||'',wechat:wechatNotifier,changed:false,presence,allowSearch(){
       const times=(recent.get(id)||[]).filter(t=>Date.now()-t<60000)
       ensure(times.length<8,'查询频率过高，请稍后再试',429)
       recent.set(id,[...times,Date.now()])
@@ -315,7 +315,9 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       check()
       return answer
     }
-    const result=dispatch(state,{...user,staffId},route,b,ctx)
+    // Some module operations perform a short external lookup before marking
+    // the snapshot changed. Awaiting dispatch makes those writes durable.
+    const result=await dispatch(state,{...user,staffId},route,b,ctx)
     if(ctx.changed)store.save(state)
     // 微信订阅消息是异步发送。先把站内消息和发送队列落盘，再由后台重试队列处理。
     if(ctx.wechat)ctx.wechat.processSoon()

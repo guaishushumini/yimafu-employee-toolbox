@@ -1,14 +1,16 @@
 const {page,api,tip}=require('../../api')
+const accepted=status=>['accept','acceptWithAudio','acceptWithAlert'].includes(status)
 page({
   data:{rows:[],unread:0,notifyReady:false,notifyBound:false,notifyConfigured:false,templates:[],notifyMessage:''},
   async refresh(){
     const rows=await api('feedback/messages')
     let notify={enabled:false,bound:false,templates:[]}
-    try{notify=await api('wechat/status')}catch(e){}
-    this.setData({rows,unread:rows.filter(x=>!x.readAt).length,notifyReady:!!notify.enabled&&notify.templates?.some(x=>x.status!=='accept'),notifyBound:!!notify.bound&&notify.templates?.some(x=>x.status==='accept'),notifyConfigured:!!notify.enabled,templates:notify.templates||[]})
+    try{const status=await api('wechat/status');notify=status.notifications||status}catch(e){}
+    const templates=Array.isArray(notify.templates)?notify.templates:[]
+    this.setData({rows,unread:rows.filter(x=>!x.readAt).length,notifyReady:!!notify.enabled&&templates.some(x=>!accepted(x.status)),notifyBound:!!notify.bound&&templates.some(x=>accepted(x.status)),notifyConfigured:!!notify.enabled,templates})
   },
   async enableNotify(){
-    const ids=this.data.templates.filter(x=>x.id&&x.status!=='accept').slice(0,3).map(x=>x.id)
+    const ids=this.data.templates.filter(x=>x.id&&!accepted(x.status)).slice(0,3).map(x=>x.id)
     if(!ids.length){tip('请先在后台配置提醒模板');return}
     if(typeof wx.requestSubscribeMessage!=='function'){tip('请在微信真机中开启提醒');return}
     try{

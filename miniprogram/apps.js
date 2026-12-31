@@ -6,7 +6,8 @@ const built={
   wechat:{icon:'Boxes',summary:'查看微信体验版、上架版本和最新设计同步状态'},
   training:{icon:'BookOpen',summary:'课程学习、视频进度、学习资料与考试入口'},
   feedback:{icon:'MessageSquare',summary:'向全员、老板或指定同事表达建议与反馈'},
-  duty:{icon:'ClipboardCheck',summary:'发布每日和每周值日安排，提醒对应员工'}
+  duty:{icon:'ClipboardCheck',summary:'发布每日和每周值日安排，提醒对应员工'},
+  appeals:{icon:'FileText',summary:'提交机器账单申诉，负责人回复并跟进'}
 }
 const logoClass={feedback:'feedback',hr:'hr',launch:'launch',wechat:'wechat',verify:'verify',training:'training',duty:'duty'}
 function apps(home){

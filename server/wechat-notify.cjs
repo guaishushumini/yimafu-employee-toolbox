@@ -8,7 +8,9 @@ const templateKey={
   feedback_report:'feedback',
   duty_reminder:'feedback',
   notification:'feedback',
-  announcement:'feedback'
+  announcement:'feedback',
+  appeal_new:'status',
+  appeal_update:'status'
 }
 // The current public WeChat mini-program template is used as the safe default
 // when the production config has AppID/AppSecret but no template mapping yet.
@@ -21,6 +23,7 @@ const defaultTemplates={
   reward:{id:defaultTemplateId,fields:{thing1:'title',thing2:'summary',time3:'createdAt'}}
 }
 const now=()=>new Date().toISOString()
+const accepted=status=>['accept','acceptWithAudio','acceptWithAlert'].includes(status)
 
 function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
   const raw=config.wechat||{}
@@ -67,7 +70,7 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
   function subscribe(state,user,b,ctx){
     const key=String(b.templateId||''),info=templateInfo(key)
     ensure(info,'微信提醒模板未配置',404)
-    const status=['accept','reject','ban','filter'].includes(b.status)?b.status:'reject'
+    const status=['accept','acceptWithAudio','acceptWithAlert','reject','ban','filter'].includes(b.status)?b.status:'reject'
     state.wechatSubscriptions??={}
     state.wechatSubscriptions[user.id]??={}
     state.wechatSubscriptions[user.id][key]={status,updatedAt:now()}
@@ -97,7 +100,7 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     const binding=state.wechatBindings?.[delivery.userId]
     const consent=state.wechatSubscriptions?.[delivery.userId]?.[delivery.templateKey]
     const selected=values(delivery,message)
-    if(!selected||!binding?.openid||consent?.status!=='accept'){
+    if(!selected||!binding?.openid||!accepted(consent?.status)){
       delivery.status='skipped';delivery.error=!selected?'template_not_configured':!binding?.openid?'openid_not_bound':'user_not_subscribed';return
     }
     try{

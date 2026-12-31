@@ -99,7 +99,7 @@ async function change(op,b,msg){
 actions.openModule=id=>{
   const m=app.home.catalog.find(x=>x.id===id)
   if(!m)return toast('模块已下架')
-  if(['verify','launch','feedback','album','duty'].includes(id))return app.phone?actions.mobile(id):actions.nav(id)
+  if(['verify','launch','feedback','album','duty','appeals'].includes(id))return app.phone?actions.mobile(id):actions.nav(id)
   if(id==='hr')return app.phone?actions.mobile('hr'):app.home.canHR?actions.nav('risk'):actions.preview('hr')
   if(m.native)return dialog(esc(m.name),notice('请在微信小程序中打开此原生模块。'))
   dialog(esc(m.name),'<p>'+esc(m.summary)+'</p><div class="prose">'+esc(m.body)+'</div>')

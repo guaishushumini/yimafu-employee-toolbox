@@ -69,6 +69,13 @@
         "index/index",
         "detail/index"
       ]
+    },
+    {
+      "root": "modules/appeals",
+      "name": "appeals",
+      "pages": [
+        "index/index"
+      ]
     }
   ],
   "window": {

@@ -55,7 +55,7 @@ test('代理商权限上限、归属范围、战役与阅卷相互隔离，收�
  const user=await login('13800000101',200,true),other=await login('13800000102',200,true)
  const home=await user('home')
  assert.equal(home.user.agencyName,'北区')
- assert.deepEqual(home.catalog.map(m=>m.id),['verify'])
+ assert.deepEqual(home.catalog.map(m=>m.id),['appeals','verify'])
  for(const route of ['accounts','access/list','access/agency','logs','save','hr/mine','hr/dashboard','issue','access/grants','toggle'])await user(route,{id:b.id},403)
  await user('verify/records',{shop:'101'},403)
  assert.equal((await user('verify/stats')).status,'unbound')
