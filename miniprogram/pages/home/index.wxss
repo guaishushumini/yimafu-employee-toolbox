@@ -21,13 +21,13 @@
 .slogan{position:relative;font-size:49rpx;font-weight:700;line-height:1.3;color:#112448}
 .slogan view{color:#225ef2}
 .subtitle{position:relative;color:#405b8b;font-size:25rpx;margin-top:14rpx}
-.greeting{margin:32rpx 6rpx;color:#405b8b}
-.greeting .grow{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.greeting{flex-wrap:wrap;gap:12rpx;margin:32rpx 6rpx;color:#405b8b}
+.greeting .grow{min-width:160rpx;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .presence-pill{flex:none;padding:7rpx 12rpx;border:1rpx solid #ccebdc;border-radius:999rpx;background:#f0fbf5;color:#16845c;font-size:20rpx;font-weight:650;white-space:nowrap}
 .notify-entry{display:flex;align-items:center;gap:16rpx;margin:0 0 24rpx;padding:18rpx 20rpx;border:1rpx solid #cfe0ff;background:linear-gradient(135deg,#f5f9ff,#fff)}
 .notify-entry .icon{display:grid;place-items:center;width:64rpx;height:64rpx;border-radius:18rpx;background:#e8f0ff}.notify-entry .icon image{width:38rpx;height:38rpx}
 .notify-entry .title{color:#203c70;font-size:27rpx;font-weight:650}.notify-entry .sub{margin-top:5rpx;color:#7184a3;font-size:21rpx;line-height:1.45}
-.notify-entry button{width:auto;min-width:92rpx;margin:0;padding:10rpx 16rpx;border:0;border-radius:14rpx;background:#2863ef;color:#fff;font-size:23rpx}.notify-entry-ok{border-color:#c9ead1;background:#f5fff7}.notify-entry-ok .title{color:#217a3b}
+.notify-entry button{width:auto;min-width:92rpx;margin:0;padding:10rpx 16rpx;border:0;border-radius:14rpx;background:#2863ef;color:#fff;font-size:23rpx}
 .app-heading{margin:38rpx 6rpx 20rpx;align-items:center}
 .app-heading .sectionTitle{margin:0}
 .app-actions{display:flex;align-items:center;gap:16rpx}
@@ -93,3 +93,6 @@
 .logo-duty .app-icon{background:linear-gradient(145deg,#79d8ff,#2863ef);box-shadow:inset 0 2rpx 2rpx rgba(255,255,255,.55),0 8rpx 18rpx rgba(40,99,239,.2)}
 /* 小悟空紧凑悬浮球，固定在右下角并避开底部导航。 */
 .wukong-fab{top:auto!important;right:20rpx!important;bottom:calc(112rpx + env(safe-area-inset-bottom))!important;width:82rpx!important;min-width:82rpx!important;height:82rpx!important;min-height:0!important;margin:0!important;padding:5rpx!important;flex:0 0 82rpx!important;overflow:visible;border:2rpx solid #f4c2a7;border-radius:50%;justify-content:center;gap:0;background:linear-gradient(145deg,#fffaf3,#fff)!important;box-shadow:0 7rpx 0 #e7ad88,0 12rpx 25rpx rgba(126,44,30,.26),inset 0 2rpx 4rpx rgba(255,255,255,.9);transition:transform .2s ease}.wukong-fab:active{transform:translateY(3rpx) scale(.96)}.wukong-fab image{width:70rpx!important;height:70rpx!important;padding:0!important;border-radius:0!important;background:transparent!important;filter:drop-shadow(0 4rpx 4rpx rgba(126,44,30,.28))}.wukong-fab>view:not(.wukong-fab-bubble){display:none}.wukong-fab-bubble{display:flex!important;position:absolute;right:0;bottom:91rpx;width:max-content;max-width:300rpx;min-width:0!important;margin:0;padding:8rpx 12rpx;border:1rpx solid #f2d7c6;border-radius:16rpx 16rpx 4rpx 16rpx;background:linear-gradient(135deg,#fffaf2,#fff);color:#20283b;box-shadow:0 6rpx 16rpx rgba(142,68,35,.14);font-size:18rpx;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wukong-fab-bubble text{display:none}.wukong-fab-bubble text:last-child{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.reminder-link{display:flex;align-items:center;gap:6rpx;flex:none;padding:12rpx 15rpx;color:#225ad3;background:#eaf1ff;border:1rpx solid #d3e2ff;border-radius:999rpx;font-size:23rpx;font-weight:600}
+.reminder-link image{height:27rpx;width:27rpx}

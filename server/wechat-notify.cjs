@@ -56,7 +56,7 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     const query=new URLSearchParams({appid,secret,js_code:code,grant_type:'authorization_code'})
     const res=await fetchImpl('https://api.weixin.qq.com/sns/jscode2session?'+query,{signal:AbortSignal.timeout(8000)})
     const body=await res.json()
-    ensure(!body.errcode&&body.openid,'微信登录凭证校验失败：'+(body.errmsg||body.errcode||res.status),401)
+    ensure(!body.errcode&&body.openid,'微信绑定失败，请重试',502)
     return body.openid
   }
   function bind(state,user,b,ctx){
@@ -75,16 +75,12 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     const status=['accept','acceptWithAudio','acceptWithAlert','reject','ban','filter'].includes(b.status)?b.status:'reject'
     state.wechatSubscriptions??={}
     state.wechatSubscriptions[user.id]??={}
-    state.wechatSubscriptions[user.id][key]={status,updatedAt:now()}
-    // Several logical reminder types may intentionally share one public WeChat
-    // template. A single user consent for that template covers each logical
-    // type, so keep their status aligned when consent is accepted.
-    if(accepted(status)){
-      for(const candidate of Object.keys(templates)){
-        if(templateInfo(candidate)?.id===info.id)
-          state.wechatSubscriptions[user.id][candidate]={status,updatedAt:now()}
-      }
+    // Accept and reject apply to the physical template, including all aliases.
+    const record={status,templateId:info.id,updatedAt:now(),revision:uid()}
+    for(const candidate of Object.keys(templates)){
+      if(templateInfo(candidate)?.id===info.id)state.wechatSubscriptions[user.id][candidate]={...record}
     }
+    if(state.wechatReminderPrompts)delete state.wechatReminderPrompts[user.id]
     ctx.changed=true
     return {templateId:key,status}
   }
@@ -109,11 +105,8 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
   async function sendOne(delivery,state){
     const message=state.feedback?.messages?.find(x=>x.id===delivery.messageId)
     const binding=state.wechatBindings?.[delivery.userId]
-    const subscriptions=state.wechatSubscriptions?.[delivery.userId]||{}
-    const consent=subscriptions[delivery.templateKey]||Object.keys(templates)
-      .filter(candidate=>templateInfo(candidate)?.id===templateInfo(delivery.templateKey)?.id)
-      .map(candidate=>subscriptions[candidate]).find(value=>accepted(value?.status))
     const selected=values(delivery,message)
+    const consent=selected&&consentFor(state,delivery.userId,selected.id)
     if(!selected||!binding?.openid||!accepted(consent?.status)){
       delivery.status='skipped';delivery.error=!selected?'template_not_configured':!binding?.openid?'openid_not_bound':'user_not_subscribed';return
     }
@@ -124,7 +117,10 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
       const body=await res.json()
       if(body.errcode){
         if(body.errcode===40001){accessToken='';accessExpiry=0}
-        if(body.errcode===43101){consent.status='reject';delivery.status='skipped'}
+        if(body.errcode===43101){
+          delivery.status='skipped';delivery.error='subscription_unavailable'
+          return {userId:delivery.userId,templateId:selected.id,revision:consent.revision,updatedAt:consent.updatedAt}
+        }
         else throw Error(body.errmsg||String(body.errcode))
       }else{delivery.status='sent';delivery.sentAt=now();delivery.error=''}
     }catch(error){
@@ -140,25 +136,46 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     try{
       const state=structuredClone(store.get()),rows=state.feedback?.deliveries||[],due=rows.filter(x=>x.status==='pending'&&x.nextAt<=Date.now()).slice(0,20)
       if(!due.length)return
-      for(const row of due)await sendOne(row,state)
+      const unavailable=[]
+      for(const row of due){
+        const lost=await sendOne(row,state)
+        if(lost){
+          unavailable.push(lost)
+          expireConsent(state,lost)
+        }
+      }
       // 发送期间可能有新的反馈写入。只合并本轮投递结果，避免覆盖并发请求的数据。
       const latest=structuredClone(store.get()),updates=new Map(due.map(row=>[row.id,row]))
       for(const row of latest.feedback?.deliveries||[]){const update=updates.get(row.id);if(update)Object.assign(row,update)}
+      for(const lost of unavailable)expireConsent(latest,lost)
       store.save(latest)
     }finally{running=false}
   }
   function processSoon(){setTimeout(()=>process().catch(()=>{}),0)}
+  function consentFor(state,userId,id){
+    const records=state.wechatSubscriptions?.[userId]||{}
+    return Object.keys(templates).filter(key=>templateInfo(key)?.id===id).map(key=>records[key])
+      .filter(x=>x&&(!x.templateId||x.templateId===id))
+      .sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0]
+  }
+  function expireConsent(state,lost){
+    const current=consentFor(state,lost.userId,lost.templateId)
+    if(!current||current.revision!==lost.revision||current.updatedAt!==lost.updatedAt)return
+    for(const key of Object.keys(templates)){
+      if(templateInfo(key)?.id===lost.templateId)
+        state.wechatSubscriptions[lost.userId][key]={...current,status:'expired',templateId:lost.templateId}
+    }
+  }
   function status(state,user){
     const list=Object.entries(templates).map(([key,value])=>({key,id:templateInfo(key)?.id||'',configured:!!templateInfo(key)})).filter(x=>x.configured)
-    const subscriptions=state.wechatSubscriptions?.[user.id]||{}
-    const resolvedStatus=x=>{
-      const direct=subscriptions[x.key]
-      if(accepted(direct?.status))return direct.status
-      const shared=list.filter(other=>other.id===x.id).map(other=>subscriptions[other.key]).find(value=>accepted(value?.status))
-      return shared?.status||direct?.status||'unknown'
-    }
-    return {enabled:configured(),bound:!!state.wechatBindings?.[user.id]?.openid,templates:list.map(x=>({...x,status:resolvedStatus(x)})),channel:'微信服务通知'}
+    const reopen=state.wechatReminderPrompts?.[user.id]===true
+    const bound=!!state.wechatBindings?.[user.id]?.openid
+    const rows=list.map(x=>{
+      const recorded=consentFor(state,user.id,x.id)?.status||'unknown'
+      return {...x,status:(reopen||!bound)&&accepted(recorded)?'renew':recorded,recorded}
+    })
+    return {enabled:configured(),bound,reopen,templates:rows,channel:'微信服务通知'}
   }
-  return {bind,subscribe,queue,processSoon,status,configured}
+  return {bind,subscribe,queue,processSoon,process,status,configured}
 }
 module.exports={createWechatNotifier}

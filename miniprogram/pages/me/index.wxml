@@ -2,10 +2,10 @@
   <view wx:if="{{error}}" class="error" bindtap="backHome">{{error}} · 返回首页</view>
   <block wx:if="{{home}}">
     <view class="card row"><image class="avatar" src="/assets/avatar.png"/><view class="grow"><view class="title">{{home.user.name}}</view><view class="sub">{{home.user.agencyName || home.user.no || '百宝箱账号'}} · {{role}}</view></view></view>
+    <navigator wx:if="{{home.user.role!=='merchant'}}" url="/pages/messages/index" class="card row"><view class="icon"><image src="/assets/Bell.png"/></view><view class="grow"><view class="title">微信订阅通知</view><view class="sub">开启或再次订阅微信提醒 · 查看消息中心</view></view><image class="arrow" src="/assets/ChevronRight.png"/></navigator>
     <view class="head">我的任务</view>
     <view class="card"><view class="row item" wx:for="{{tasks}}" wx:key="id" bindtap="openTask" data-id="{{item.id}}"><view class="icon"><image src="/assets/FileCheck2.png"/></view><view class="grow"><view class="title">{{item.autoCheck?'全量核验 · ':''}}{{item.channel||'个人征信'}}任务</view><view class="sub">截止 {{item.expiry}}</view></view><view class="badge">{{item.state}}</view><image class="arrow" src="/assets/ChevronRight.png"/></view><view class="empty" wx:if="{{!tasks.length}}">暂无任务</view></view>
     <navigator url="/pages/privacy/index" class="card row"><view class="icon"><image src="/assets/LockKeyhole.png"/></view><view class="grow"><view class="title">使用与隐私说明</view><view class="sub">查看账号权限、数据使用与反馈方式</view></view><image class="arrow" src="/assets/ChevronRight.png"/></navigator>
-    <navigator url="/pages/messages/index" class="card row"><view class="icon"><image src="/assets/Bell.png"/></view><view class="grow"><view class="title">消息中心</view><view class="sub">查看吐槽大会的反馈、评论和处理提醒</view></view><image class="arrow" src="/assets/ChevronRight.png"/></navigator>
     <!-- IDE-BEGIN -->
     <block wx:if="{{local && home.demo}}">
       <view class="head">切换演示身份</view>
@@ -13,7 +13,7 @@
     </block>
     <!-- IDE-END -->
     <button bindtap="exit">退出登录</button>
-    <view class="foot">易码付百宝箱 · 2.1.40</view>
+    <view class="foot">易码付百宝箱 · 2.1.41</view>
   </block>
   <!-- IDE-BEGIN -->
   <button wx:if="{{isIDE}}" bindtap="switchEnv">切换至{{local?'正式':'演示'}}环境</button>

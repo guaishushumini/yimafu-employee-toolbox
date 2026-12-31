@@ -323,7 +323,15 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
     // Some module operations perform a short external lookup before marking
     // the snapshot changed. Awaiting dispatch makes those writes durable.
     const result=await dispatch(state,{...user,staffId},route,b,ctx)
-    if(ctx.changed)store.save(state)
+    if(ctx.changed&&route==='wechat/bind'){
+      // The code exchange may outlive other writes. Only merge this user's binding.
+      ensure(sessions.get(token)===auth&&auth.exp>Date.now(),'请重新登录',401)
+      const latest=structuredClone(store.get()),binding=state.wechatBindings[id]
+      latest.wechatBindings??={}
+      if(latest.wechatBindings[id]?.openid!==binding.openid&&latest.wechatSubscriptions)delete latest.wechatSubscriptions[id]
+      latest.wechatBindings[id]=binding
+      store.save(latest)
+    }else if(ctx.changed)store.save(state)
     // 微信订阅消息是异步发送。先把站内消息和发送队列落盘，再由后台重试队列处理。
     if(ctx.wechat)ctx.wechat.processSoon()
     if(ctx.query){

@@ -243,3 +243,69 @@ test('小程序代理商单账号开通员工功能，同组织其他账号仍�
  assert.equal((await open('pages/create')).data.canCreate,false)
  for(const name of ['modules/feedback/index','modules/album/index'])assert((await open(name)).data.error)
 })
+
+test('管理员三类均曾授权时可直接再次订阅，拒绝、总开关关闭和重试分别处理',async t=>{
+  api.clear()
+  const original={request:wx.request,login:wx.login,requestSubscribeMessage:wx.requestSubscribeMessage}
+  t.after(()=>{Object.assign(wx,original);api.clear()})
+  const saves=[],calls=[]
+  let decision='acceptWithAudio',status='accept',offline=false,shape='nested',messageFailure=false
+  wx.login=o=>o.success({code:'test-code'})
+  wx.request=o=>{
+    const route=o.url.slice(base.length)
+    if(route==='wechat/status'&&offline||route==='feedback/messages'&&messageFailure)return o.fail()
+    const notifications={enabled:true,bound:true,templates:['feedback','status','reward'].map(key=>({key,id:'shared',status}))}
+    if(route==='wechat/subscribe'){saves.push(o.data);status=o.data.status}
+    const data={
+      session:{session:'test-token'},home:{user:{role:'admin',name:'管理员'},grants:{},tasks:[],catalog:[]},
+      'wechat/status':shape==='nested'?{notifications}:notifications,
+      'wechat/bind':{bound:true},'wechat/subscribe':{status},'feedback/messages':[]
+    }[route]
+    assert.ok(data,route)
+    o.success({statusCode:200,data})
+  }
+  wx.requestSubscribeMessage=o=>{
+    calls.push(o.tmplIds)
+    if(decision==='disabled')return o.fail({errCode:20004})
+    o.success({shared:decision})
+  }
+  await api.login({username:'test',password:'test'})
+  const home=await open('pages/home')
+  t.after(()=>clearInterval(home._wukongTicker))
+  assert.equal(home.data.notifyReady,false)
+  const page=await open('pages/messages')
+  assert.equal(page.data.notifyRepeat,true)
+  assert.equal(calls.length,0)
+  const first=page.enableNotify()
+  assert.deepEqual(calls,[['shared']])
+  await page.enableNotify()
+  await first
+  assert.deepEqual(saves,[{templateId:'shared',status:'acceptWithAudio'}])
+  assert.match(page.data.notifyMessage,/订阅已成功/)
+  decision='reject'
+  await page.enableNotify()
+  assert.match(page.data.notifyMessage,/未获得授权/)
+  assert.equal(page.data.notifyReady,true)
+  await home.retry()
+  assert.equal(home.data.notifyReady,true)
+  decision='disabled'
+  await home.enableNotify()
+  assert.match(home.data.notifyMessage,/通知已关闭/)
+  assert.equal(saves.length,2)
+  decision='accept'
+  await home.enableNotify()
+  assert.equal(home.data.notifyReady,false)
+  assert.equal(saves.length,3)
+  offline=true
+  await page.retry()
+  assert.match(page.data.notifyHint,/加载失败/)
+  assert.deepEqual(page.data.notifyIds,[])
+  offline=false
+  shape='flat'
+  messageFailure=true
+  await page.retry()
+  assert.deepEqual(page.data.notifyIds,['shared'])
+  wx.requestSubscribeMessage=o=>{api.clear();o.success({shared:'accept'})}
+  await page.enableNotify()
+  assert.equal(saves.length,3)
+})

@@ -13,6 +13,24 @@ const failure=(message,status)=>Object.assign(Error(message),{status})
 const expired=()=>failure('请重新登录',401)
 function clear(){session='';signing=null;revision++;if(!local)try{wx.removeStorageSync?.(sessionStorageKey)}catch{}}
 function ready(){return local||!!session}
+function sessionGuard(){
+  const rev=revision,token=session
+  return ()=>rev===revision&&token===session
+}
+let binding
+function bindWechat(){
+  if(local)return Promise.resolve()
+  if(binding?.current())return binding.promise
+  const current=sessionGuard()
+  const promise=new Promise((resolve,reject)=>wx.login({
+    timeout:10000,success:r=>r.code?resolve(r.code):reject(Error('微信登录失败')),fail:reject
+  })).then(code=>{
+    if(!current())throw expired()
+    return api('wechat/bind',{code})
+  }).finally(()=>{if(binding?.current===current)binding=null})
+  binding={current,promise}
+  return promise
+}
 function downloadTraining(file){
   return new Promise((resolve,reject)=>{
     if(!session)return reject(expired())
@@ -74,9 +92,7 @@ async function login(account,demoUser){
   if(!local&&typeof wx.setStorageSync==='function')try{wx.setStorageSync(sessionStorageKey,{token:session,expiresAt:Date.now()+30*24*3600000})}catch{}
   if(local)env.remember(args)
   // 账号登录完成后绑定微信 openid。绑定失败不阻断员工进入小程序，站内消息仍可用。
-  if(!local&&typeof wx.login==='function')wx.login({success:r=>{
-    if(r.code)send('wechat/bind',{code:r.code},session).catch(()=>{})
-  }})
+  if(!local&&args.portal!=='merchant'&&typeof wx.login==='function')bindWechat().catch(()=>{})
 }
 async function api(path,body,allowSetup=false){
   if(!session){
@@ -117,4 +133,4 @@ function page(spec){
   Page({openTask,exit,backHome(){wx.switchTab({url:start})},...spec,
     data:{error:'',local,isIDE,...spec.data},onLoad(q){this.query=q},onShow:load,onPullDownRefresh:load,retry:load})
 }
-module.exports={api,page,tip,login,clear,logout,exit,ready,downloadTraining,trainingVideo,openTrainingDocument,local,isIDE}
+module.exports={api,page,tip,sessionGuard,bindWechat,login,clear,logout,exit,ready,downloadTraining,trainingVideo,openTrainingDocument,local,isIDE}

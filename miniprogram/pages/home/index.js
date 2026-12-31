@@ -9,13 +9,13 @@ function ordered(list,layout){
   for(const item of list)if(!result.includes(item))result.push(item)
   return result
 }
-const accepted=status=>['accept','acceptWithAudio','acceptWithAlert'].includes(status)
+const {initialReminder,loadReminder,requestReminder}=require('../../subscribe')
 page({
   public:true,
-  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),privacyAgreed:false,setup:'',notice:'',notifyReady:false,notifyMessage:'',showPresence:false,wukongOpen:false,wukongTop:'70vh',wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
+  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),privacyAgreed:false,setup:'',notice:'',...initialReminder,showPresence:false,wukongOpen:false,wukongTop:'70vh',wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
   async refresh(){
     if(!ready()){
-      this.setData({home:null,catalog:[],tasks:[],count:0,setup:'',signIn:true,privacyAgreed:false,showPresence:false,notifyReady:false,notifyMessage:''})
+      this.setData({home:null,catalog:[],tasks:[],count:0,setup:'',signIn:true,privacyAgreed:false,showPresence:false,...initialReminder})
       return
     }
     this.setData({signIn:false})
@@ -26,35 +26,15 @@ page({
     }
     const catalog=ordered(apps(home),home.layout)
     const tasks=home.tasks.filter(t=>!t.closed)
-    let notify={enabled:false,bound:false,templates:[]}
-    try{
-      const status=await api('wechat/status')
-      // The platform response keeps notification details under `notifications`.
-      // Accept the flat shape too so older services remain compatible.
-      notify=status?.notifications||status||notify
-    }catch{}
-    const templates=Array.isArray(notify.templates)?notify.templates:[]
-    const notifyReady=!!notify.enabled&&templates.some(x=>x.id&&!accepted(x.status))
     const now=new Date(),week=weekIndex(now)
     const showPresence=['admin','manager','hr'].includes(home.user.role)
-    this.setData({home:{user:{name:home.user.name,role:home.user.role},demo:home.demo,presence:{onlineEmployees:Number(home.onlineEmployees||0),onlineStaff:Number(home.onlineStaff||0)}},setup:'',catalog,messageCount:home.messageCount||0,notifyReady,notifyMessage:'',showPresence,
+    this.setData({home:{user:{name:home.user.name,role:home.user.role},demo:home.demo,presence:{onlineEmployees:Number(home.onlineEmployees||0),onlineStaff:Number(home.onlineStaff||0)}},setup:'',catalog,messageCount:home.messageCount||0,showPresence,
       columns:home.layout?.columns===2?2:3,
       showTasks:!!home.grants.hr,tasks:tasks.slice(0,3),count:tasks.length,wukongQuote:dailyAt(now),wukongLove:loveAt(now),wukongBoost:boost[week%boost.length],wukongFloating:floatingAt(now)})
     this.startWukongTicker()
+    if(home.user.role!=='merchant')await loadReminder(this)
   },
-  async enableNotify(){
-    const status=await api('wechat/status'),templates=Array.isArray(status.templates)?status.templates:[]
-    const ids=[...new Set(templates.filter(x=>x.id&&!accepted(x.status)).slice(0,3).map(x=>x.id))]
-    if(!ids.length)return tip('微信提醒已经开启')
-    if(typeof wx.requestSubscribeMessage!=='function')return tip('请在微信真机中开启提醒')
-    try{
-      const result=await new Promise((resolve,reject)=>wx.requestSubscribeMessage({tmplIds:ids,success:resolve,fail:reject}))
-      await Promise.all(ids.map(id=>api('wechat/subscribe',{templateId:id,status:result[id]||'reject'})))
-      // 授权成功后首页不再保留入口卡片，避免重复操作影响版面。
-      this.setData({notifyReady:false,notifyMessage:''})
-      tip('微信提醒已开启')
-    }catch(e){tip(e.message||'微信提醒授权未完成')}
-  },
+  async enableNotify(){return requestReminder(this)},
   open,
   onPageScroll(e){
     const scroll=Number(e?.scrollTop)||0
