@@ -4,7 +4,7 @@ const fs=require('node:fs')
 const path=require('node:path')
 const crypto=require('node:crypto')
 const {ensure,allow}=require('./common.cjs')
-const {createStore,createSessionStore}=require('./store.cjs')
+const {createStore,createSessionStore,createOfficialStore}=require('./store.cjs')
 const access=require('./access.cjs')
 const {setupFor,upgradeProviders,entryFor}=require('./provider.cjs')
 const {dispatch}=require('./platform.cjs')
@@ -68,7 +68,7 @@ function installerSyncToken(config){
   const seed=config.trainingSyncToken||config.users?.find(x=>x.tokenHash)?.tokenHash||''
   return seed?crypto.createHmac('sha256',String(seed)).update('employee-box-installer-sync-v1').digest('hex'):''
 }
-function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live'),config={}}={}){
+function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live'),config={},officialPreset,notifyFetch}={}){
   const users=demo?demoUsers:config.users
   if(!demo && !(Array.isArray(users)&&users.length&&users.every(u=>u.id&&u.name&&['admin','employee','hr'].includes(u.role))&&['id','no','openid'].every(k=>{
     const values=users.map(u=>u[k]).filter(Boolean);return new Set(values).size===values.length
@@ -110,7 +110,8 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
   }
   const saveSessions=()=>sessionStore.save([...sessions])
   if(sessionsChanged)saveSessions()
-  const wechatNotifier=require('./wechat-notify.cjs').createWechatNotifier({config,store,demo})
+  const officialStore=!demo&&(officialPreset||fs.existsSync(path.join(dir,'wechat-service','workspace.bin')))?createOfficialStore(dir):null
+  const wechatNotifier=require('./wechat-notify.cjs').createWechatNotifier({config,store,demo,officialStore,officialPreset,fetchImpl:notifyFetch})
   // The reviewed template is now released. Upgrade only this exact template and
   // only when the saved binding is older, so a newer administrator choice stays.
   if(!demo&&dir==='/data/employee-box/data'){
@@ -301,6 +302,15 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
       ensure(times.length<8,'查询频率过高，请稍后再试',429)
       recent.set(id,[...times,Date.now()])
     }}
+    if(route==='wechat/officialSetup'){
+      allow(!demo&&auth.pc&&user.role==='admin'&&req.headers.host==='yg.payymf.com'&&
+        req.headers.origin==='https://yg.payymf.com'&&req.headers['x-forwarded-proto']==='https')
+      ctx.allowSearch()
+      return wechatNotifier.setupOfficial(user,b,()=>{
+        const current=actors().find(x=>x.id===auth.id)
+        allow(sessions.get(token)===auth&&auth.exp>Date.now()&&current?.role==='admin'&&access.enabled(store.get(),current))
+      })
+    }
     let temporaryPassword
     if(['issue','access/reset','access/enable'].includes(route)){
       access.checkAccess(store.get(),user,route,b)
@@ -501,7 +511,9 @@ if(require.main===module){
   const demo=!process.env.TOOLBOX_CONFIG
   const config=demo?{}:JSON.parse(fs.readFileSync(process.env.TOOLBOX_CONFIG,'utf8'))
   const port=Number(process.env.PORT||8788)
-  const server=createServer({demo,config,dir:config.dataDir})
+  const presetPath=path.join(__dirname,'official-account.local.json')
+  const officialPreset=!demo&&fs.existsSync(presetPath)?JSON.parse(fs.readFileSync(presetPath,'utf8')):undefined
+  const server=createServer({demo,config,dir:config.dataDir,officialPreset})
   server.listen(port,'127.0.0.1',()=>console.log('易码付百宝箱 · '+(demo?'本机演示':'正式数据')+' http://127.0.0.1:'+port))
 }
 module.exports={createServer}

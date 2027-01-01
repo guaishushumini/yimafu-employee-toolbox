@@ -32,7 +32,7 @@ function setup(overrides={}){
       return answer({openid:'private-openid',access_token:'oauth-not-for-sending'})
     }
     if(pathname==='/cgi-bin/user/info')return answer({subscribe:options.follow,openid:'private-openid'})
-    if(pathname==='/cgi-bin/template/get_all_private_template')return answer({template_list:[
+    if(pathname==='/cgi-bin/template/get_all_private_template')return answer({template_list:options.list||[
       {template_id:'fixture-appeal_update',title:'进度提醒',content:'业务{{thing1.DATA}}\n进度{{thing2.DATA}}\n时间{{time3.DATA}}'}]})
     if(pathname==='/cgi-bin/token')return answer({access_token:'mini-token'})
     if(pathname==='/cgi-bin/message/template/send'||pathname==='/cgi-bin/message/subscribe/send'){
@@ -182,4 +182,123 @@ test('微信超时或拒绝时不重复发，凭证明确过期时只重试一�
     assert.equal(x.store.get().feedback.deliveries[0].status,'failed')
     assert.doesNotMatch(JSON.stringify(x.store.get().feedback.deliveries),/openid|credential|token/)
   }
+})
+
+const resultTemplate={template_id:'fixture-work-order-result',title:'工单处理结果通知',
+  content:'工单号 {{character_string1.DATA}}\n项目名称 {{thing6.DATA}}\n处理时间 {{time3.DATA}}'}
+test('62333 从申诉处理和匿名反馈结果生成三个字段，只给提交人发送',async()=>{
+  const x=setup({templates:{},workOrderResultTemplateId:resultTemplate.template_id})
+  x.options.list=[resultTemplate]
+  const s=x.store.get()
+  const {handle:appeal}=require('../modules/appeals/index.cjs')
+  const {handle:feedback}=require('../modules/feedback/index.cjs')
+  x.bind(staff,await x.pin())
+  s.officialBindings.admin={...s.officialBindings.staff,openid:'handler',revision:'admin'}
+  assert.deepEqual(x.wechat.status(s,staff).official.topics,['本人账单申诉处理结果','本人反馈处理结果'])
+  const item=s.appeals.items[0],post=s.feedback.items[0]
+  Object.assign(item,{id:'d1164ff6-3247-47c7-8cde-90e5408dd598',machineNo:'private-machine',issue:'申诉内容'})
+  Object.assign(post,{authorMode:'anonymous',authorName:'不应出现的姓名',content:'投诉原文',audienceType:'person',targetUserId:'admin',status:'待查看'})
+  appeal(s,admin,'update',{id:item.id,status:'待处理',response:'等待核实'},x.ctx)
+  feedback(s,admin,'update',{id:post.id,status:'处理中'},x.ctx)
+  assert.equal(s.feedback.deliveries.filter(x=>x.channel==='official').length,0)
+  appeal(s,admin,'update',{id:item.id,status:'已处理',response:'具体处理说明'},x.ctx)
+  feedback(s,admin,'update',{id:post.id,status:'已回复',handlerNote:'不应透露'},x.ctx)
+  assert.equal(s.feedback.deliveries.filter(x=>x.channel==='official').length,2)
+  await x.wechat.process()
+  assert.deepEqual(x.sent.map(d=>d.touser),['private-openid','private-openid'])
+  assert.deepEqual(x.sent.map(d=>d.template_id),[resultTemplate.template_id,resultTemplate.template_id])
+  assert.deepEqual(x.sent.map(d=>d.data),[
+    {character_string1:{value:item.id.replace(/-/g,'')},thing6:{value:'账单申诉'},time3:{value:item.handledAt}},
+    {character_string1:{value:post.id},thing6:{value:'意见反馈'},time3:{value:post.updatedAt}}
+  ])
+  assert.equal(x.calls.filter(p=>p.includes('get_all_private_template')).length,1)
+  assert.deepEqual((await x.wechat.official.inspect())[0].matched,['appeal_update','feedback_status'])
+})
+
+test('62333 校验服务号已添加模板的 ID、名称和字段，不匹配时不发',async()=>{
+  for(const override of [{template_id:'other-template'},{title:'收款成功通知'},{content:resultTemplate.content.replace('thing6','thing2')},{content:resultTemplate.content.replace('time3','thing6')}]){
+    const x=setup({templates:{},workOrderResultTemplateId:resultTemplate.template_id})
+    x.options.list=[{...resultTemplate,...override}]
+    x.bind(staff,await x.pin())
+    x.queue('feedback_status')
+    await x.wechat.process()
+    assert.equal(x.sent.length,0)
+    assert.equal(x.store.get().feedback.deliveries[0].error,'official_template_mismatch')
+  }
+})
+
+test('最高管理员专用表单核验模板后独立加密保存，只开放本人，重启后有效',async t=>{
+  const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),http=require('node:http')
+  const {once}=require('node:events')
+  const {createServer}=require('../server/start.cjs')
+  const {initAdmin}=require('../scripts/init-admin.cjs')
+  const {createStore}=require('../server/store.cjs')
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'oa-setup-'))
+  const users=[{...admin,name:'测试管理员'},{...staff,name:'测试成员'}]
+  const password='isolated-fixture-password'
+  await initAdmin(dir,users[0],{username:'testadmin',phone:'13800000201',password})
+  const db=createStore(dir,false),initial=db.get()
+  initial.passwords.push({...initial.passwords[0],username:'teststaff',phone:'13800000202',id:'staff'})
+  db.save(initial)
+  const officialPreset={name:'测试服务号',appid:'wx0000000000000000',workOrderResultTemplateId:resultTemplate.template_id}
+  const secret='not-a-real-service-secret-123456'
+  let failure=40164,calls=0,server
+  const start=async()=>{
+    server=createServer({demo:false,dir,config:{users,appid:'mini'},officialPreset,notifyFetch:async(url,opt)=>{
+      calls++
+      if(url.includes('stable_token')){
+        assert.equal(JSON.parse(opt.body).secret,secret)
+        return {json:async()=>failure===40164?{errcode:40164,errmsg:'invalid ip 192.0.2.1 ipv6 '+secret}:{access_token:'fake-access'}}
+      }
+      assert.ok(url.includes('get_all_private_template'))
+      return {json:async()=>({template_list:failure?[]:[resultTemplate]})}
+    }})
+    server.listen(0,'127.0.0.1')
+    await once(server,'listening')
+  }
+  t.after(()=>{server?.close();fs.rmSync(dir,{recursive:true,force:true})})
+  await start()
+  async function api(route,body={},token='',expected=200,more={}){
+    const res=await new Promise((resolve,reject)=>{
+      const req=http.request({hostname:'127.0.0.1',port:server.address().port,path:'/api/'+route,method:'POST',headers:{
+        host:'yg.payymf.com',origin:'https://yg.payymf.com','x-forwarded-proto':'https','content-type':'application/json',authorization:'Bearer '+token,...more}},resolve)
+      req.on('error',reject);req.end(JSON.stringify(body))
+    })
+    let raw=''
+    for await(const chunk of res)raw+=chunk
+    assert.equal(res.statusCode,expected,route+' '+raw.slice(0,70))
+    assert.ok(!raw.includes(secret)&&!raw.includes('fake-access'))
+    return JSON.parse(raw)
+  }
+  const login=async(username,client='web')=>(await api('session',{username,password,client})).session
+  const top=await login('testadmin'),employee=await login('teststaff'),mini=await login('testadmin','miniprogram')
+  const route='wechat/officialSetup',data={appid:officialPreset.appid,secret,rollout:'all',pilotIds:['staff']}
+  assert.equal((await api('wechat/status',{},top)).officialSetup.ready,false)
+  for(const who of [employee,mini]){
+    assert.equal((await api('wechat/status',{},who)).officialSetup,undefined)
+    await api(route,data,who,403)
+  }
+  await api(route,data,top,403,{'x-forwarded-proto':'http'})
+  await api(route,data,top,403,{origin:'https://other.invalid'})
+  await api(route,{...data,appid:'other'},top,409)
+  assert.equal(calls,0)
+  assert.match((await api(route,data,top,502)).error,/192\.0\.2\.1/)
+  failure=1
+  await api(route,data,top,409)
+  assert.equal((await api('wechat/status',{},top)).officialSetup.ready,false)
+  failure=0
+  assert.deepEqual(await api(route,data,top),{ready:true})
+  await api(route,data,top,409)
+  for(const folder of [dir,path.join(dir,'wechat-service')]){
+    assert.equal(fs.readFileSync(path.join(folder,'workspace.bin')).includes(secret),false)
+  }
+  assert.equal(JSON.stringify(createStore(dir,false).get()).includes(secret),false)
+  assert.equal(fs.statSync(path.join(dir,'wechat-service','workspace.bin')).mode&0o077,0)
+  await new Promise(resolve=>server.close(resolve))
+  await start()
+  const status=await api('wechat/status',{},top)
+  assert.equal(status.officialSetup.ready,true)
+  assert.equal(status.notifications.official.enabled,true)
+  assert.equal((await api('wechat/status',{},employee)).notifications.official.enabled,false)
+  assert.equal((await api('wechat/status',{},mini)).notifications.official.enabled,true)
 })

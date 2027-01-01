@@ -1,4 +1,4 @@
-import {app,api,esc,badge,empty,pageHead,notice,actions,btn,toast,dialog,closeAll,confirmAction} from './ui.js'
+import {app,api,esc,badge,empty,pageHead,notice,actions,btn,toast,dialog,closeAll,confirmAction,formDialog,field} from './ui.js'
 
 export async function loadWechat(){
   app.wechat=await api('wechat/status')
@@ -10,6 +10,40 @@ actions.wechatReopen=async()=>{
   toast('已恢复本账号的订阅入口')
 }
 
+function officialPanel(s,n){
+  const info=s.officialSetup
+  if(app.home.user.role!=='admin')return ''
+  if(info&&!info.ready)return `<section class="box wechat-notify">
+    <div class="row"><div><h2>服务号提醒</h2><small>${esc(info.name)} · ${esc(info.appid)}</small></div>${badge('待接入','orange')}</div>
+    <p>工单处理结果通知 · 62333</p>
+    <p>完成核验后，仅当前最高管理员可绑定试用。员工的提醒设置保持不变。</p>
+    ${btn('officialSetup','配置服务号','LockKeyhole','btn primary')}</section>`
+  if(!n.official?.inspectReady)return ''
+  return `<section class="box wechat-notify"><div class="row"><div><h2>服务号提醒</h2><small>${esc(info?.name||n.official.name)} · 已接入</small></div>
+    ${badge(n.official.bound?'本账号已绑定':'本账号未绑定',n.official.bound?'teal':'orange')}</div>
+    <p>${n.official.enabled?'在服务号获取绑定码，然后进入百宝箱小程序「我的 → 消息中心」完成绑定。':'当前账号暂未开放绑定。'}</p>
+    ${btn('officialTemplates','核对服务号模板')}</section>`
+}
+actions.officialSetup=()=>{
+  const info=app.wechat?.officialSetup
+  if(app.home.user.role!=='admin'||!info||info.ready)return
+  if(location.origin!=='https://yg.payymf.com')return toast('请在百宝箱正式网站配置服务号')
+  formDialog('配置服务号',
+    `<div><h3>${esc(info.name)}</h3><small>服务号 AppID · ${esc(info.appid)}</small></div>`+
+    field('服务号 AppSecret','<input type="password" required name="serviceSecret" maxlength="128" autocomplete="new-password" autocapitalize="off" spellcheck="false" placeholder="输入服务号开发密钥">')+
+    notice('服务器会向微信验证密钥，核对 62333「工单处理结果通知」及三个字段。验证通过后加密保存，仅为当前账号开放绑定。此操作不会发送消息。'),
+    '验证并保存',async (values,form,target)=>{
+      const secret=values.serviceSecret.trim()
+      form.reset()
+      delete values.serviceSecret
+      if(target)target.textContent='正在核验…'
+      try{await api('wechat/officialSetup',{appid:info.appid,secret})}
+      finally{if(target)target.textContent='验证并保存'}
+      closeAll()
+      await actions.refresh()
+      toast('已核验服务号和结果模板，请继续绑定')
+    })
+}
 actions.officialTemplates=async()=>{
   const rows=await api('wechat/officialTemplates')
   const labels={feedback_status:'本人反馈进度',appeal_update:'本人申诉进度',appeal_new:'申诉负责人待办'}
@@ -75,9 +109,9 @@ export function wechatPage(){
     : ''
   const templates=(n.templates||[]).map(x=>`<div class="wechat-check"><div class="row"><b>${esc(x.key)}</b>${badge(statusName[x.status]||'待授权',statusName[x.status]==='曾授权'?'teal':'orange')}</div><small>${esc(x.id)}</small></div>`).join('')
   return pageHead('微信小程序上架','放在系统设置中，查看体验版和最新设计同步状态。')+
+    officialPanel(s,n)+
     `<section class="box wechat-release"><div class="row"><div><h2>${esc(s.projectName)}</h2><small>AppID：${esc(s.appId)}</small></div>${badge(s.release?.status||'未发布','teal')}</div><div class="wechat-meta"><div><span>版本</span><b>${esc(s.release?.version||'—')}</b></div><div><span>代码包</span><b>${esc(s.release?.packageSize||'—')}</b></div><div><span>更新时间</span><b>${esc(s.release?.updatedAt||'—')}</b></div></div></section>`+
     `<section class="box wechat-design"><div class="row"><div><h2>最新设计 · ${esc(s.design?.name||'吐槽大会')}</h2><small>${esc(s.design?.summary||'')}</small></div>${badge(s.design?.status||'待同步','teal')}</div><ul>${features}</ul></section>`+
     `<section class="box wechat-notify"><div class="row"><div><h2>微信提醒</h2><small>${esc(n.channel||'微信服务通知')} · ${n.enabled?'服务端已配置':'等待后台配置模板'}</small></div>${badge(n.bound?'已绑定':'未绑定',n.bound?'teal':'orange')}</div><p>${n.enabled?'下方显示本账号的订阅记录。历史授权不代表仍可接收通知，可在小程序消息中心再次订阅。':'请在正式配置中填写 AppID、AppSecret 和订阅消息模板 ID。密钥只放服务端。'}</p>${templates||notice('暂无订阅模板')}${reopen}${selfTest(n)}</section>`+
-    (n.official?.inspectReady?`<section class="box wechat-notify"><div class="row"><h2>服务号提醒</h2>${badge(n.official.bound?'本账号已绑定':'本账号未绑定',n.official.bound?'teal':'orange')}</div><p>${n.official.enabled?'在小程序「我的 → 消息中心」中绑定或解除服务号。':'当前账号未启用服务号提醒，可先核对模板。'}</p>${btn('officialTemplates','核对服务号模板')}</section>`:'')+
     `<section class="box wechat-checks"><div class="head"><h2>上架检查</h2></div>${checks||notice('暂无检查记录')}</section>`
 }

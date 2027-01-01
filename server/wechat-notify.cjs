@@ -1,4 +1,4 @@
-const {ensure,uid}=require('./common.cjs')
+const {ensure,uid,allow}=require('./common.cjs')
 const {stamp}=require('../modules/hr/matching.cjs')
 const {recipient}=require('../modules/feedback/index.cjs')
 
@@ -22,8 +22,38 @@ const defaultTemplates={feedback:defaultTemplateId,status:defaultTemplateId,rewa
 const now=()=>new Date().toISOString()
 const accepted=status=>['accept','acceptWithAudio','acceptWithAlert'].includes(status)
 
-function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
-  const official=require('./wechat-official.cjs').createOfficialAccount({config,store,demo,fetchImpl})
+function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch,officialStore,officialPreset}){
+  const {createOfficialAccount}=require('./wechat-official.cjs')
+  const build=accountSettings=>createOfficialAccount({config,accountSettings,store,demo,fetchImpl})
+  const saved=officialStore?.get()
+  const preset=!demo&&officialStore&&!config.officialAccount?.secret&&officialPreset
+  let ready=!!saved?.secret,settingUp=false
+  let official=build(config.officialAccount?.secret?config.officialAccount:ready?saved:config.officialAccount)
+  function setupInfo(user){
+    if(!preset||user.role!=='admin')return
+    const {name,appid}=ready?officialStore.get():preset
+    return {name,appid,ready}
+  }
+  async function setupOfficial(user,body,checkAccess){
+    allow(preset&&user.role==='admin')
+    ensure(!settingUp&&!ready,'已配置或正在核验，请刷新页面',409)
+    const {name,appid,workOrderResultTemplateId}=preset
+    ensure(body.appid===appid&&appid!==(config.wechat?.appid||config.appid),'服务号信息已变更，请刷新页面',409)
+    ensure(typeof body.secret==='string'&&/^[A-Za-z0-9_-]{16,128}$/.test(body.secret),'请检查服务号 AppSecret')
+    const next={name,appid,workOrderResultTemplateId,secret:body.secret,enabled:true,pilotIds:[user.id],linkMiniProgram:false}
+    settingUp=true
+    try{
+      const candidate=build(next)
+      ensure(candidate.active,'服务号配置尚未准备好',503)
+      const rows=await candidate.inspect()
+      checkAccess()
+      ensure(rows.some(t=>t.id===workOrderResultTemplateId&&t.matched.includes('appeal_update')&&t.matched.includes('feedback_status')),'未匹配 62333 工单处理结果通知，请核对服务号及模板字段',409)
+      officialStore.save(next)
+      official=candidate
+      ready=true
+      return {ready:true}
+    }finally{settingUp=false}
+  }
   const raw=config.wechat||{}
   const appid=raw.appid||config.appid||''
   const secret=raw.secret||config.secret||''
@@ -239,6 +269,6 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     const testResult=last?{status:last.status,code:last.wechatCode,createdAt:last.createdAt,sentAt:last.sentAt}:null
     return {enabled:configured(),bound,reopen,templates:rows,channel:'微信服务通知',testResult,official:official.status(state,user)}
   }
-  return {bind,subscribe,queue,processSoon,process,status,configured,inspectTemplate,testSelf,official}
+  return {bind,subscribe,queue,processSoon,process,status,configured,inspectTemplate,testSelf,setupInfo,setupOfficial,get official(){return official}}
 }
 module.exports={createWechatNotifier}

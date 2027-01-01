@@ -66,13 +66,14 @@ function handle(state,user,op,b={},ctx={}){
   return {
     projectName:'易码付百宝箱',
     appId:'wx63fe1c1eb7c9eb4d',
-    release:{version:'2.1.43',status:'已上传微信开发者工具，待提交审核',packageSize:'2.0 MB',updatedAt:'2026-12-31 16:37'},
-    design:{name:'王牌军相册',version:'2.1.43',status:'已上传开发版',summary:'照片按年份分组，支持分类筛选和大图预览。管理员可批量调整年份、分类。',features:['三列照片墙，按需加载','在当前筛选结果内滑动预览','多选照片调整分类和年份','批量上传时可单独重试失败照片']},
+    release:{version:'2.1.44',status:'已上传微信开发者工具，待提交审核',packageSize:'2.0 MB',updatedAt:'2027-01-01 10:45'},
+    design:{name:'服务号提醒',version:'2.1.44',status:'已上传开发版',summary:'在消息中心自愿绑定服务号，接收本人申诉与反馈的处理结果。',features:['服务号绑定及解绑','工单处理结果提醒','保留小程序订阅和站内消息','王牌军相册批量整理和大图预览']},
     notifications,
+    ...(ctx.client==='web'&&user.role==='admin'?{officialSetup:ctx.wechat?.setupInfo?.(user)}:{}),
     // Older home pages check the root object again when tapping the button.
     templates:notifications.templates,enabled:notifications.enabled,bound:notifications.bound,
     checks:[
-      {name:'开发版代码',status:'已上传，待提交审核',note:'2.1.43 已上传微信开发者工具。从首页进入「王牌军相册」，可按年份、分类查看照片。'},
+      {name:'开发版代码',status:'已上传，待提交审核',note:'2.1.44 已上传微信开发者工具。服务号配置完成后，试点账号可进入「我的 → 消息中心」绑定。'},
       {name:'小悟空右下角陪伴',status:'已同步',note:'网页端、移动端和小程序端的右下浮层位置已统一。'},
       {name:'口令红包',status:'演示流程',note:'当前为金额记录和一次性口令领取，不发放真实微信零钱红包。'}
     ]
