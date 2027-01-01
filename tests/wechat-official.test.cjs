@@ -302,3 +302,55 @@ test('最高管理员专用表单核验模板后独立加密保存，只开放�
   assert.equal((await api('wechat/status',{},employee)).notifications.official.enabled,false)
   assert.equal((await api('wechat/status',{},mini)).notifications.official.enabled,true)
 })
+
+test('服务号自检只给已绑定的当前最高管理员发一条结果，不动小程序授权与业务数据',async()=>{
+  const x=setup({templates:{},workOrderResultTemplateId:resultTemplate.template_id})
+  x.options.list=[resultTemplate]
+  const state=x.store.get(),ctx={...x.ctx,client:'web'}
+  const send=(user=admin,body={confirm:true},client='web')=>handle(state,user,'officialTest',body,{...ctx,client})
+  assert.throws(()=>send(),/先绑定/)
+  x.bind(admin,await x.pin())
+  assert.throws(()=>send(staff),/无权/)
+  assert.throws(()=>send(admin,{}),/无权/)
+  assert.throws(()=>send(admin,{confirm:true},'mini'),/无权/)
+  assert.equal(x.wechat.status(state,admin).official.canTest,true)
+  assert.deepEqual(send(admin,{confirm:true,openid:'other',userId:'staff',data:{thing6:'forged'}}),{queued:true})
+  assert.throws(()=>send(),/请勿重复/)
+  await x.wechat.process()
+  await x.wechat.process()
+  assert.equal(x.sent.length,1)
+  const msg=x.sent[0],n=x.wechat.status(x.store.get(),admin)
+  assert.equal(msg.touser,'private-openid')
+  assert.equal(msg.template_id,resultTemplate.template_id)
+  assert.equal(msg.data.thing6.value,'服务号提醒自检')
+  assert.match(msg.data.character_string1.value,/^CS[0-9a-f]{16}$/)
+  assert.match(msg.data.time3.value,/^\d{4}-\d\d-\d\d \d\d:\d\d$/)
+  assert.equal(msg.miniprogram,undefined)
+  assert.equal(n.testResult,null)
+  assert.equal(n.official.testResult.code,0)
+  assert.equal(n.official.testResult.receipt,'789')
+  assert.equal(x.wechat.status(x.store.get(),staff).official.testResult,undefined)
+  assert.equal(x.store.get().feedback.messages.length,0)
+  assert.equal(x.store.get().feedback.items.length,1)
+  assert.equal(x.calls.includes('/cgi-bin/message/subscribe/send'),false)
+})
+test('服务号自检在取消关注、模板有误、绑定变化或权限撤销后停止，拒绝或超时不重复投递',async()=>{
+  for(const scenario of ['unfollow','mismatch','changed','role','timeout','rejected','expired']){
+    const x=setup({templates:{},workOrderResultTemplateId:resultTemplate.template_id})
+    x.options.list=scenario==='mismatch'?[]:[resultTemplate]
+    const s=x.store.get()
+    x.bind(admin,await x.pin())
+    handle(s,admin,'officialTest',{confirm:true},{...x.ctx,client:'web'})
+    if(scenario==='unfollow')x.options.follow=0
+    if(scenario==='changed')s.officialBindings.admin.revision='other'
+    if(scenario==='role')s.accounts.push({id:admin.id,role:'employee'})
+    if(scenario==='timeout')x.options.timeout=true
+    if(scenario==='rejected')x.options.code=43004
+    if(scenario==='expired')s.feedback.deliveries[0].createdAt=new Date(Date.now()-400000).toISOString()
+    await x.wechat.process()
+    await x.wechat.process()
+    assert.equal(x.sent.length,['timeout','rejected'].includes(scenario)?1:0,scenario)
+    assert.ok(['failed','skipped'].includes(x.store.get().feedback.deliveries[0].status),scenario)
+    assert.equal(x.calls.includes('/cgi-bin/message/subscribe/send'),false)
+  }
+})

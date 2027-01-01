@@ -3,6 +3,7 @@
 const {randomBytes,randomInt}=require('node:crypto')
 const {allow,ensure,uid,hasEmployeeFeatures}=require('./common.cjs')
 const {enabled}=require('./access.cjs')
+const {stamp}=require('../modules/hr/matching.cjs')
 const {canManage}=require('../modules/appeals/index.cjs')
 const base='https://yg.payymf.com/wechat/service'
 const api='https://api.weixin.qq.com'
@@ -153,6 +154,31 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
     if(binding(state,user.id)){delete state.officialBindings[user.id];ctx.changed=true}
     return {bound:false}
   }
+  // Each check is a private support request. It never enters the employee feed,
+  // uses the mini-program queue, or accepts a recipient or message from the client.
+  function canCheck(state,user){
+    const pair=binding(state,user?.id)
+    return !!(user?.role==='admin'&&allowed(user)&&enabled(state,user)&&isResult('feedback_status')&&
+      pair?.appid===appid&&pair.openid&&pair.revision&&pair.events?.includes('feedback_status'))
+  }
+  function lastCheck(state,id){
+    return state.feedback?.deliveries?.findLast(d=>d.channel==='official'&&d.eventType==='official_check'&&d.userId===id)
+  }
+  function testSelf(state,user,ctx){
+    allow(!ctx.demo&&ctx.client==='web'&&user.role==='admin')
+    ensure(canCheck(state,user),'请先绑定本人的服务号并核对工单处理结果模板')
+    const previous=lastCheck(state,user.id)
+    const age=previous?Date.now()-Date.parse(previous.createdAt):Infinity
+    ensure(age>=(previous?.status==='pending'?lifetime:60000),'请勿重复发送，请刷新查看上次结果',429)
+    const id=uid()
+    state.feedback.deliveries??=[]
+    state.feedback.deliveries.push({id,eventType:'official_check',channel:'official',userId:user.id,
+      resultTemplate:62333,bindingRevision:binding(state,user.id).revision,
+      status:'pending',attempts:0,nextAt:0,createdAt:new Date().toISOString(),sentAt:'',error:''})
+    if(state.feedback.deliveries.length>20000)state.feedback.deliveries=state.feedback.deliveries.slice(-20000)
+    ctx.changed=true
+    return {queued:true}
+  }
   function status(state,user){
     const pair=binding(state,user.id)
     const on=allowed(user),bound=!!pair
@@ -161,7 +187,13 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
     const available=on&&(!bound||pair.appid===appid)
     const chosen=available?events.filter(k=>!bound||pair.events.includes(k)):[]
     const latest=bound&&state.feedback?.deliveries?.findLast(d=>d.userId===user.id&&d.bindingRevision===pair.revision)
-    return {enabled:!!available,bound,inspectReady,name:cfg.name||'服务号',topics:chosen.map(k=>isResult(k)?topics[k].resultName:topics[k].name),last:latest?{status:latest.status,code:latest.wechatCode}:null}
+    const info={enabled:!!available,bound,inspectReady,name:cfg.name||'服务号',topics:chosen.map(k=>isResult(k)?topics[k].resultName:topics[k].name),last:latest?{status:latest.status,code:latest.wechatCode}:null}
+    if(canCheck(state,user)){
+      info.canTest=true
+      const row=lastCheck(state,user.id)
+      if(row?.bindingRevision===pair.revision)info.testResult={status:row.status,code:row.wechatCode,createdAt:row.createdAt,sentAt:row.sentAt,receipt:row.receipt,error:row.error}
+    }
+    return info
   }
   function eligible(state,userId,message){
     if(!message||message.userId!==userId||!events.includes(message.type))return false
@@ -185,8 +217,16 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
     return selected
   }
   async function deliver(row){
+    const check=row.eventType==='official_check'
     const current=()=>{
       const state=store.get()
+      if(check){
+        const actor=state.accounts?.find(x=>x.id===row.userId)||config.users?.find(x=>x.id===row.userId)
+        const pair=binding(state,row.userId)
+        if(!canCheck(state,actor)||pair.revision!==row.bindingRevision||row.resultTemplate!==62333||
+          !(Date.now()-Date.parse(row.createdAt)<lifetime))return null
+        return {pair}
+      }
       const message=state.feedback?.messages?.find(x=>x.id===row.messageId)
       if(!message||message.type!==row.eventType)return null
       const chosen=select(state,row.userId,message)
@@ -196,21 +236,33 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
     const skip=()=>{row.status='skipped';row.error='official_unavailable'}
     if(!active||!row.bindingRevision||!current())return skip()
     try{
-      if(isResult(row.eventType)&&verifiedUntil<=Date.now()){
+      if(check||(isResult(row.eventType)&&verifiedUntil<=Date.now())){
         await inspect()
         if(!verifiedUntil){row.status='failed';row.error='official_template_mismatch';return}
       }
       const credential=await access()
+      if(check){
+        const target=current()
+        if(!target)return skip()
+        const openid=target.pair.openid
+        const info=await request('/cgi-bin/user/info?'+new URLSearchParams({access_token:credential,openid,lang:'zh_CN'}))
+        if(info.errcode||info.openid!==openid||info.subscribe!==1){
+          row.status='failed';row.error=info.subscribe===0?'official_unfollowed':'official_user_unconfirmed'
+          if(Number.isInteger(info.errcode))row.wechatCode=info.errcode
+          return
+        }
+      }
       // Recheck account, binding, actual record and permission after awaiting WeChat.
       const fresh=current()
       if(!fresh)return skip()
-      const {message,pair}=fresh,t=templates[message.type]
-      const source={...topics[message.type],createdAt:message.createdAt,time:message.createdAt.slice(11,16),
+      const {message,pair}=fresh,t=templates[check?'feedback_status':message.type]
+      const source=check?{subject:'服务号提醒自检',createdAt:stamp(),reference:'CS'+row.id.replace(/-/g,'').slice(0,16)}:
+        {...topics[message.type],createdAt:message.createdAt,time:message.createdAt.slice(11,16),
         date:message.createdAt.slice(0,10),reference:(message.appealId||message.feedbackId).replace(/-/g,'').slice(0,32)}
       const data={}
       for(const [field,value] of Object.entries(t.fields))data[field]={value:source[value]}
       const payload={touser:pair.openid,template_id:t.id,client_msg_id:row.id.replace(/-/g,''),data}
-      if(cfg.linkMiniProgram===true&&miniId)payload.miniprogram={appid:miniId,pagepath:'pages/messages/index'}
+      if(!check&&cfg.linkMiniProgram===true&&miniId)payload.miniprogram={appid:miniId,pagepath:'pages/messages/index'}
       const result=await request('/cgi-bin/message/template/send?access_token='+encodeURIComponent(credential),post(payload))
       ensure(Number.isInteger(result.errcode),'微信回执不明确')
       row.wechatCode=result.errcode
@@ -227,6 +279,6 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
       row.status='failed';row.error='official_unconfirmed'
     }
   }
-  return {active,inspect,page,bind,unbind,status,select,deliver}
+  return {active,inspect,page,bind,unbind,status,select,deliver,testSelf}
 }
 module.exports={createOfficialAccount}

@@ -19,10 +19,31 @@ function officialPanel(s,n){
     <p>完成核验后，仅当前最高管理员可绑定试用。员工的提醒设置保持不变。</p>
     ${btn('officialSetup','配置服务号','LockKeyhole','btn primary')}</section>`
   if(!n.official?.inspectReady)return ''
+  const o=n.official,r=o.testResult
+  const hint=!o.enabled?'当前账号暂未开放绑定。':o.bound?
+    '已绑定当前账号，可接收本人申诉与反馈的处理结果。':'在服务号获取绑定码，然后进入百宝箱小程序「我的 → 消息中心」完成绑定。'
+  const label={pending:'正在发送，请刷新查看结果',sent:'微信已受理，请在服务号中确认收件',failed:'未确认发送成功',skipped:'未发送，请检查账号绑定状态'}
+  const reason={official_unfollowed:'请先关注服务号',official_template_mismatch:'请重新核对工单处理结果模板',official_user_unconfirmed:'无法核验关注状态'}
+  const receipt=r?.receipt?' · 消息编号 '+r.receipt:''
+  const code=Number.isInteger(r?.code)?' · 微信返回码 '+r.code:''
+  const summary=r?notice(esc(new Date(r.sentAt||r.createdAt).toLocaleString('zh-CN',{hour12:false})+' · '+(reason[r.error]||label[r.status])+code+receipt)):''
+  const pending=r?.status==='pending'&&Date.now()-Date.parse(r.createdAt)<300000
   return `<section class="box wechat-notify"><div class="row"><div><h2>服务号提醒</h2><small>${esc(info?.name||n.official.name)} · 已接入</small></div>
     ${badge(n.official.bound?'本账号已绑定':'本账号未绑定',n.official.bound?'teal':'orange')}</div>
-    <p>${n.official.enabled?'在服务号获取绑定码，然后进入百宝箱小程序「我的 → 消息中心」完成绑定。':'当前账号暂未开放绑定。'}</p>
-    ${btn('officialTemplates','核对服务号模板')}</section>`
+    <p>${hint}</p>
+    <div class="actions wrap">${o.canTest&&!pending?btn('officialTest','发送服务号测试给我','Bell','btn primary'):''}
+    ${btn('officialTemplates','核对服务号模板')}
+    ${r?btn('refresh','刷新服务号测试结果','RefreshCw'):''}</div>${summary}</section>`
+}
+actions.officialTest=()=>{
+  const o=app.wechat?.notifications?.official
+  if(!o?.canTest)return
+  confirmAction('服务号提醒自检','将核验关注状态和工单模板，通过「'+esc(o.name)+'」向当前管理员本人发送一条自检结果。不会消耗小程序订阅次数。','确认发送一条',async()=>{
+    await api('wechat/officialTest',{confirm:true})
+    closeAll()
+    await actions.refresh()
+    toast('已提交服务号自检，请刷新查看结果')
+  })
 }
 actions.officialSetup=()=>{
   const info=app.wechat?.officialSetup
@@ -93,7 +114,7 @@ function selfTest(n){
   const summary=result?notice(esc(latest+' · '+label[result.status]+code)):''
   return '<h3>管理员自测</h3><p>仅发送给当前登录账号绑定的微信，可能会用掉一次订阅机会。</p>'+
     '<div class="actions wrap">'+btn('wechatTemplate','核对微信模板')+btn('wechatFeedbackReport','查看全员吐槽提醒记录')+
-    (canSend&&result?.status!=='pending'?btn('wechatTest','发一条测试给我','Bell'):'')+
+    (canSend&&result?.status!=='pending'?btn('wechatTest','发送小程序测试给我','Bell'):'')+
     (result?btn('refresh','刷新测试结果','RefreshCw'):'')+'</div>'+summary
 }
 

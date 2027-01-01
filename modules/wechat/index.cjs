@@ -32,6 +32,10 @@ function feedbackReport(state,user,ctx){
   })
 }
 function handle(state,user,op,b={},ctx={}){
+  if(op==='officialTest'){
+    allow(user.role==='admin'&&!ctx.demo&&ctx.client==='web'&&b.confirm===true)
+    return ctx.wechat.official.testSelf(state,user,ctx)
+  }
   if(op==='officialTemplates'){
     allow(user.role==='admin'&&!ctx.demo)
     return ctx.wechat.official.inspect()
