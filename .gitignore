@@ -6,6 +6,8 @@ project.private.config.json
 node_modules/
 .env*
 *.local.*
+# WeChat domain verification files are provisioned on the target host.
+/web/MP_verify_*.txt
 易码付员工百宝箱-开发包.zip
 易码付百宝箱-开发包.zip
 desktop/android/.private/
