@@ -24,7 +24,9 @@ const accepted=status=>['accept','acceptWithAudio','acceptWithAlert'].includes(s
 
 function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch,officialStore,officialPreset}){
   const {createOfficialAccount}=require('./wechat-official.cjs')
-  const build=accountSettings=>createOfficialAccount({config,accountSettings,store,demo,fetchImpl})
+  const build=accountSettings=>createOfficialAccount({config,store,demo,fetchImpl,
+    accountSettings:officialPreset?.staffOptIn===true&&accountSettings?.appid===officialPreset.appid?
+      {...accountSettings,staffOptIn:true}:accountSettings})
   const saved=officialStore?.get()
   const preset=!demo&&officialStore&&!config.officialAccount?.secret&&officialPreset
   let ready=!!saved?.secret,settingUp=false

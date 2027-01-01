@@ -4,6 +4,7 @@
     "pages/create/index",
     "pages/me/index",
     "pages/messages/index",
+    "pages/service/index",
     "pages/module/index",
     "pages/privacy/index",
     "pages/agreement/index"

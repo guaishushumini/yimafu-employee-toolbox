@@ -3,6 +3,7 @@ const {initialReminder,loadReminder,requestReminder}=require('../../subscribe')
 page({
   data:{official:null,officialBusy:false,pin:'',rows:[],visibleRows:[],messageFilter:'unread',unread:0,...initialReminder},
   async refresh(){
+    await this.finishPair()
     await Promise.all([loadReminder(this),this.loadMessages()])
   },
   async loadMessages(){
@@ -11,6 +12,41 @@ page({
     this.setData({rows,visibleRows:this.data.messageFilter==='unread'?rows.filter(x=>!x.readAt):rows,unread})
   },
   async enableNotify(){return requestReminder(this)},
+  async quickBind(){
+    const o=this.data.official,current=sessionGuard()
+    if(!o?.quick||o.bound||this.data.officialBusy)return
+    this.setData({officialBusy:true})
+    try{
+      const {ticket,proof}=await api('wechat/officialPair',{agree:true})
+      if(!current())return
+      this.pair={ticket,proof,current}
+      wx.navigateTo({url:'/pages/service/index?ticket='+ticket,fail:()=>{this.pair=null;this.setData({manual:true});tip('请改用绑定码')}})
+    }catch(e){if(current())tip(e)}
+    finally{if(current())this.setData({officialBusy:false})}
+  },
+  async finishPair(){
+    const pair=this.pair
+    if(!pair)return
+    this.pair=null
+    if(!pair.current())return
+    try{
+      const {bound}=await api('wechat/officialFinish',{ticket:pair.ticket,proof:pair.proof,agree:true})
+      if(pair.current()){
+        this.setData({manual:!bound})
+        tip(bound?'服务号已绑定':'尚未确认，可改用绑定码')
+      }
+    }catch(e){if(pair.current()){this.setData({manual:true});tip(e)}}
+  },
+  toggleManual(){this.setData({manual:!this.data.manual,pin:''})},
+  toggleSettings(){this.setData({settings:!this.data.settings})},
+  changeOption(e){
+    const options=this.data.official.options.map(o=>o.key===e.currentTarget.dataset.key?{...o,on:!!e.detail.value}:o)
+    this.setData({'official.options':options})
+  },
+  saveOptions(){
+    const keys=this.data.official.options.filter(o=>o.on).map(o=>o.key)
+    return this.updateOfficial('officialPreferences',{keys,agree:true})
+  },
   officialPin(e){this.setData({pin:String(e.detail.value||'').trim()})},
   onHide(){this.setData({pin:''})},
   async linkOfficial(){
@@ -34,7 +70,8 @@ page({
       if(!current())return
       this.setData({pin:''})
       await loadReminder(this)
-      if(current())tip(op==='officialBind'?'服务号已绑定':'服务号已解绑')
+      if(current())this.setData({settings:false,manual:false})
+      if(current())tip(op==='officialPreferences'?'设置已保存':op==='officialBind'?'服务号已绑定':'服务号已解绑')
     }catch(e){if(current())tip(e)}
     finally{if(current())this.setData({officialBusy:false})}
   },

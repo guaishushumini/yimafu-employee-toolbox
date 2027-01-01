@@ -5,14 +5,28 @@
     <view class="scope" wx:for="{{official.topics}}" wx:key="*this">· {{item}}</view>
     <block wx:if="{{official.bound}}">
       <view wx:if="{{!official.enabled || !official.topics.length}}" class="sub">当前服务暂停，仍可查看站内消息。</view>
-      <view wx:elif="{{official.last}}" class="sub">最近一次提醒 · {{official.last.status==='sent'?'微信已受理':official.last.status==='pending'?'等待发送':official.last.status==='skipped'?'已跳过':'未确认发送成功'}}</view>
-      <button class="plain" bindtap="unlinkOfficial" disabled="{{officialBusy}}">解除绑定</button>
+      <view wx:elif="{{official.last}}" class="sub">最近一次提醒 · {{official.last.status==='sent'?'微信已受理':official.last.status==='pending'?'等待发送':'未确认发送成功'}}</view>
+      <button wx:if="{{official.quick}}" class="plain" bindtap="toggleSettings">{{settings?'收起设置':'管理提醒类型'}}</button>
+      <block wx:if="{{settings || !official.quick}}">
+        <view wx:if="{{official.quick}}" class="sub">个人处理结果保持开启。下列项目经本人同意并匹配模板后推送，未开通时仍可看站内消息。</view>
+        <view wx:for="{{official.options}}" wx:key="key" class="row choice"><view class="grow">{{item.name}}<view class="sub">{{item.title?'模板已配置':'待配置模板'}}</view></view><switch checked="{{item.on}}" color="#2464ee" data-key="{{item.key}}" bindchange="changeOption"/></view>
+        <button wx:if="{{official.quick}}" class="primary" bindtap="saveOptions" disabled="{{officialBusy}}">同意并保存</button>
+        <button class="plain" bindtap="unlinkOfficial" disabled="{{officialBusy}}">解除绑定</button>
+      </block>
     </block>
     <block wx:else>
-      <view class="sub">关注「{{official.name}}」，从菜单「绑定百宝箱」领取绑定码。仅限本人使用，5 分钟内有效。</view>
-      <input class="pin" type="number" maxlength="10" value="{{pin}}" placeholder="输入 10 位绑定码" bindinput="officialPin" />
-      <view class="sub">同意后会将服务号微信标识与当前账号绑定，可随时解绑。请勿输入他人提供的绑定码。</view>
-      <button class="primary" bindtap="linkOfficial" loading="{{officialBusy}}" disabled="{{officialBusy || pin.length!==10}}">同意并绑定服务号</button>
+      <view class="sub">先关注「{{official.name}}」，在微信中确认后返回本页即可。</view>
+      <block wx:if="{{official.quick}}">
+        <view class="sub">同意后接收个人处理结果、全员反馈、评论回复、待办、值日和公告。按已配置模板发送，绑定后可调整。</view>
+        <button class="primary" bindtap="quickBind" disabled="{{officialBusy}}">同意并去微信确认</button>
+        <view class="toggle" bindtap="toggleManual">{{manual?'收起绑定码':'已有绑定码或无法打开？'}}</view>
+      </block>
+      <block wx:if="{{manual || !official.quick}}">
+        <view class="sub">也可在电脑端百宝箱消息中心扫码绑定。使用本人领取的绑定码时，5 分钟内有效。</view>
+        <input class="pin" type="number" maxlength="10" value="{{pin}}" placeholder="输入 10 位绑定码" bindinput="officialPin" />
+        <view class="sub">仅接收上方列出的个人提醒，绑定后可另选其他类型。</view>
+        <button class="primary" bindtap="linkOfficial" loading="{{officialBusy}}" disabled="{{officialBusy || pin.length!==10}}">同意并绑定服务号</button>
+      </block>
     </block>
   </view>
   <view class="notify card">

@@ -6,8 +6,8 @@ import {loadVerify,verifyPage} from './verify.js'
 import {accessPage} from './access.js?v=2.1.40-agent1'
 import {loadBattle,battle,bindBattle,leaveBattle} from './battle.js'
 import {loadTraining,training,bindTraining} from './training.js?v=2.1.42-owners1'
-import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage,messages} from './feedback.js?v=2.1.42-reads1'
-import {loadWechat,wechatPage} from './wechat.js?v=2.1.44-service3'
+import {loadFeedback,loadFeedbackPublish,feedback,feedbackPublishPage,messages} from './feedback.js?v=2.1.45-oa2'
+import {loadWechat,wechatPage,serviceCard} from './wechat.js?v=2.1.45-oa2'
 import {loadNotifications,notificationsPage} from './notifications.js?v=2.1.42-reads1'
 import {loadAnnouncements,announcementsPage,announcementGate} from './announcements.js'
 import {albumPage,loadAlbum} from './album.js'
@@ -117,7 +117,7 @@ function render(){
   if(app.phone){mobile();mountFloatingWukong();return}
   if(isBattle(app.page)){ $('#app').innerHTML=battle();bindBattle();return }
   const fn=({work,modules,notifications:notificationsPage,announcements:announcementsPage,sources,risk:riskPage,insurance:insurancePage,members:accessPage,merchants:merchantPage,agencies:accessPage,wechat:wechatPage,appDisplay:appVisibility,xiaowukongConfig,verify:verifyPage,launch:launchPage,logs,training,feedback,messageCenter:messages,feedbackPublish:feedbackPublishPage,album:albumPage,duty:dutyPage,appeals:appealsPage,downloads:downloadCenterPage})[app.page]||pageList
-  $('#app').innerHTML=sidebar()+'<div class="shell">'+top()+'<main>'+fn()+'</main></div>'
+  $('#app').innerHTML=sidebar()+'<div class="shell">'+top()+'<main>'+(app.page==='messageCenter'?serviceCard():'')+fn()+'</main></div>'
   mountFloatingWukong()
   if(app.page==='training')bindTraining()
   if(app.page==='downloads')mountDownloadQr().catch(()=>{})
@@ -153,7 +153,11 @@ actions.refresh=async()=>{
     return
   }
   if(isBattle(app.page)){await loadBattle();if(v===version)render();return}
-  if(app.page==='messageCenter'){app.feedbackMessages=await api('feedback/messages');if(v===version)render();return}
+  if(app.page==='messageCenter'){
+    const [rows,wechat]=await Promise.all([api('feedback/messages'),api('wechat/status').catch(()=>null)])
+    if(v===version){app.feedbackMessages=rows;app.wechat=wechat;render()}
+    return
+  }
   if(app.phone&&['feedback','feedbackPublish','album','duty'].includes(app.view)&&!permitted(app.view))app.view='home'
   if(app.page==='feedback'){await loadFeedback();if(v===version)render();return}
   if(app.page==='feedbackPublish'){await loadFeedbackPublish();if(v===version)render();return}

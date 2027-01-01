@@ -13,3 +13,4 @@
 
 .wrap .group button.read-everything{color:#245cd5;background:transparent;border:0;flex:none;margin:0 0 0 auto;padding:10rpx 8rpx;font-size:24rpx;font-weight:600}
 .read-everything::after{border:0}
+.service .choice{margin-top:20rpx;border-top:1rpx solid #e4edfa;padding-top:16rpx;font-size:27rpx}.service .toggle{text-align:center;font-size:25rpx;color:#2464ee;padding-top:24rpx}

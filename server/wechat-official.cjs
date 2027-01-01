@@ -5,6 +5,7 @@ const {allow,ensure,uid,hasEmployeeFeatures}=require('./common.cjs')
 const {enabled}=require('./access.cjs')
 const {stamp}=require('../modules/hr/matching.cjs')
 const {canManage}=require('../modules/appeals/index.cjs')
+const extra=require('./official-topics.cjs')
 const base='https://yg.payymf.com/wechat/service'
 const api='https://api.weixin.qq.com'
 const lifetime=5*60*1000
@@ -20,15 +21,15 @@ const resultStates={
   appeal_update:['已处理','需要向支付宝申诉'],
   feedback_status:['已回复','已关闭']
 }
-const validField=(key,source)=>
-  /^thing\d+$/.test(key)&&['subject','progress'].includes(source)||
-  /^time\d+$/.test(key)&&['createdAt','time'].includes(source)||
+const validField=(key,source,topic)=>
+  /^thing\d+$/.test(key)&&(['subject','progress'].includes(source)||topic==='feedback_pending'&&source==='authorLabel')||
+  /^time\d+$/.test(key)&&['createdAt','time','dutyTime'].includes(source)||
   /^date\d+$/.test(key)&&source==='date'||
   /^character_string\d+$/.test(key)&&source==='reference'
-function mapping(t){
+function mapping(t,topic){
   const fields=Object.entries(t?.fields||{})
   return typeof t?.id==='string'&&/^[A-Za-z0-9_-]{8,128}$/.test(t.id)&&fields.length>=2&&
-    fields.every(([k,v])=>validField(k,v))&&fields.some(([,v])=>v==='subject'||v==='progress')
+    fields.every(([k,v])=>validField(k,v,topic))&&fields.some(([,v])=>v==='subject'||v==='progress')
 }
 function screen(title,content){
   return '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>百宝箱服务号提醒</title>'+
@@ -49,9 +50,48 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
   const isResult=key=>!!cfg.workOrderResultTemplateId&&Object.hasOwn(resultStates,key)
   const events=Object.keys(topics).filter(key=>mapping(templates[key]))
   const active=!!(credentials&&cfg.enabled===true&&events.length)
-  const allowed=user=>active&&!!user?.id&&user.role!=='merchant'&&(cfg.rollout==='all'||Array.isArray(cfg.pilotIds)&&cfg.pilotIds.includes(user.id))
+  const staff=cfg.staffOptIn===true
+  const allowed=user=>active&&!!user?.id&&user.role!=='merchant'&&(staff&&hasEmployeeFeatures(user)||cfg.rollout==='all'||Array.isArray(cfg.pilotIds)&&cfg.pilotIds.includes(user.id))
   const binding=(state,id)=>state.officialBindings?.[id]
-  const challenges=new Map(),codes=new Map()
+  const challenges=new Map(),codes=new Map(),pairs=new Map()
+  const routes=state=>staff&&state.officialRoutes?.appid===appid?state.officialRoutes.items:{}
+  const actors=state=>[...(state.accounts||[]),...(config.users||[])]
+  const findActor=(state,id)=>actors(state).find(x=>x.id===id)
+  const verified=new Map()
+  let catalog=[],checkedAt=0
+  function routeFor(state,message,pair){
+    const list=routes(state),key=extra.keyFor(message.type)
+    if(!key)return
+    if(pair?.extra?.includes('board_submission')){
+      if(list.feedback_pending&&message.type==='feedback_new'&&extra.feedbackOwner(state,findActor(state,message.userId),message))return list.feedback_pending
+      if(list.appeal_pending&&message.type==='appeal_new')return list.appeal_pending
+    }
+    return list[key]
+  }
+  function options(state){
+    const list=routes(state)
+    const enabledParts=Object.keys(extra.subtopics).filter(k=>list[k])
+    return extra.keys.map(key=>{
+      const name=extra.topics[key].name,title=list[key]?.title||''
+      if(key!=='board_submission'||title||!enabledParts.length)return {key,name,title}
+      const scope=enabledParts.map(k=>extra.subtopics[k].subject).join('、')
+      return {key,name:name+'（仅'+scope+'）',title:enabledParts.map(k=>list[k].title).join('、'),partial:true,baseName:name}
+    })
+  }
+  function configure(state,user,b,ctx){
+    allow(staff&&ctx.client==='web'&&user.role==='admin'&&!demo&&b.confirm===true)
+    ensure(Object.hasOwn(extra.all,b.key),'请选择业务场景')
+    const items={...routes(state)}
+    if(b.remove===true)delete items[b.key]
+    else{
+      const row=catalog.find(t=>t.id===b.id&&t.suggestion?.key===b.key)
+      ensure(row&&checkedAt>Date.now()-lifetime,'请先核对微信中的模板和字段')
+      items[b.key]={key:b.key,id:row.id,title:row.title,fields:row.suggestion.fields,revision:uid()}
+    }
+    state.officialRoutes={appid,items}
+    ctx.changed=true
+    return {ok:true}
+  }
   let token='',expires=0,loading,verifiedUntil=0
   const post=payload=>({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
   async function request(path,options={}){
@@ -85,13 +125,22 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
     ensure(!body.errcode&&Array.isArray(body.template_list),'无法读取服务号模板（'+Number(body.errcode||0)+'）',502)
     const rows=body.template_list.map(t=>{
       const fields=[...String(t.content||'').matchAll(/\{\s*\{\s*(\w+)\.DATA\s*\}\s*\}/g)].map(m=>m[1])
+      const labels=[...String(t.content||'').matchAll(/([^{}\r\n]+?)\s*[:：]\s*\{\{\s*(\w+)\.DATA\s*\}\}/g)].map(m=>m[1].trim().slice(0,30))
       const matched=events.filter(k=>{
         const info=templates[k]
         if(isResult(k)&&t.title!=='工单处理结果通知')return false
         return info.id===t.template_id&&Object.keys(info.fields).length===fields.length&&Object.keys(info.fields).every(f=>fields.includes(f))
       })
-      return {title:t.title,id:t.template_id,fields,matched}
+      const suggestion=staff&&extra.suggest(t.title,t.content,fields)
+      if(suggestion&&mapping({id:t.template_id,fields:suggestion.fields},suggestion.key)){
+        return {title:t.title,id:t.template_id,fields,matched,labels,suggestion}
+      }
+      return {title:t.title,id:t.template_id,fields,matched,...(staff?{labels}:{})}
     })
+    catalog=rows
+    checkedAt=Date.now()
+    verified.clear()
+    for(const t of rows)if(t.suggestion)verified.set(t.id,t.suggestion)
     verifiedUntil=rows.some(t=>t.matched.some(isResult))?Date.now()+3600000:0
     return rows
   }
@@ -99,17 +148,80 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
     for(const [key,value] of map)if(value.until<=Date.now())map.delete(key)
     ensure(map.size<3000,'请求过多，请稍后再试',429)
   }
+  // The public QR and the logged-in client's proof are different random values.
+  // Scanning alone never attaches a follower to an employee account.
+  function pairStart(state,user,b,ctx){
+    allow(staff&&allowed(user)&&hasEmployeeFeatures(user)&&b.agree===true)
+    ensure(!binding(state,user.id),'当前账号已绑定')
+    ctx.allowSearch()
+    prune(pairs)
+    for(const [key,r] of pairs)if(r.id===user.id)pairs.delete(key)
+    const ticket=randomBytes(24).toString('hex'),proof=randomBytes(24).toString('hex')
+    const name=String(user.name||'员工').replace(/[<>&"']/g,'').slice(0,20)
+    pairs.set(ticket,{id:user.id,proof,name,until:Date.now()+lifetime})
+    return {ticket,proof,url:base+'?pair='+ticket}
+  }
+  function pairFinish(state,user,b,ctx){
+    const pair=pairs.get(b.ticket)
+    allow(staff&&allowed(user)&&hasEmployeeFeatures(user))
+    ensure(pair&&pair.id===user.id&&pair.proof===b.proof&&pair.until>Date.now(),'绑定已失效，请重新发起')
+    if(b.cancel===true){pairs.delete(b.ticket);return {bound:false}}
+    if(!pair.openid)return {bound:false}
+    ensure(b.agree===true,'请确认绑定')
+    pairs.delete(b.ticket)
+    return attach(state,user,pair.openid,ctx,true)
+  }
+  function preferences(state,user,b,ctx){
+    const pair=binding(state,user.id)
+    allow(staff&&allowed(user)&&hasEmployeeFeatures(user)&&pair?.appid===appid)
+    ensure(Array.isArray(b.keys)&&b.keys.every(k=>extra.keys.includes(k))&&b.agree===true,'请确认本人的提醒范围')
+    pair.extra=[...new Set(b.keys)]
+    pair.extraAgreedAt=new Date().toISOString()
+    ctx.changed=true
+    return {saved:true}
+  }
+  function inbox(openid,html){
+    const state=store.get()
+    const entry=Object.entries(state.officialBindings||{}).find(([,x])=>x.appid===appid&&x.openid===openid)
+    const actor=entry&&findActor(state,entry[0])
+    if(!actor||!allowed(actor)||!hasEmployeeFeatures(actor)||!enabled(state,actor))return html(403,'请先绑定百宝箱','请在百宝箱消息中心绑定本人的微信。')
+    const counts=Object.fromEntries(extra.keys.map(k=>[k,0]))
+    const users=actors(state)
+    for(const m of state.feedback?.messages||[]){
+      const k=extra.keyFor(m.type)
+      if(!k||m.userId!==actor.id||m.readAt)continue
+      if(k==='feedback_new'&&extra.feedbackOwner(state,actor,m)&&routeFor(state,m,entry[1])?.key==='feedback_pending')counts.board_submission++
+      else if(extra.eligible(state,actor,m,users))counts[k]++
+    }
+    return html(200,'我的未读提醒',extra.keys.map(k=>'<p>'+extra.topics[k].name+'　'+counts[k]+' 条</p>').join('')+'<p>请进入百宝箱消息中心查看详情。</p>')
+  }
   async function page(req,res,url,send){
     const html=(status,title,body)=>send(status,screen(title,body),'text/html; charset=utf-8')
     if(!active)return html(404,'服务号提醒尚未开通','请继续使用百宝箱消息中心。')
+    const ticket=url.searchParams.get('pair')
+    const person=ticket&&pairs.get(ticket)
+    if(ticket&&(!person||person.until<=Date.now()||person.openid))return html(400,'绑定链接失效','请从百宝箱重新发起。')
+    if(url.pathname==='/wechat/service'&&ticket){
+      person.browser=randomBytes(24).toString('hex')
+      person.confirm=randomBytes(24).toString('hex')
+      res.setHeader('Set-Cookie','__Host-ymfLink='+person.browser+'; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=300')
+      return html(200,'绑定至 '+person.name,
+      '<p>请核对当前百宝箱账号，只绑定本人微信。关注服务号后，将使用微信标识接收个人处理结果、全员反馈、评论及回复、负责板块待办、值日和公告提醒。可在消息中心关闭。</p><a href="/wechat/service/authorize?pair='+ticket+'&amp;confirm='+person.confirm+'">同意并绑定本人微信</a>')
+    }
+    if(url.pathname==='/wechat/service'&&url.searchParams.get('inbox')==='1'&&staff)return html(200,'我的百宝箱提醒','核验关注状态后，仅显示本人未读数量。<a href="/wechat/service/authorize?inbox=1">查看我的提醒</a>')
     if(url.pathname==='/wechat/service')return html(200,'绑定服务号提醒','<p>关注服务号后，微信将提供本服务号下的用户标识，用于核验关注状态和接收个人业务提醒。在小程序确认前不会绑定。</p><a href="/wechat/service/authorize">同意并获取绑定码</a>')
     const cookie='__Host-ymfOa='
     const options='; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age='
     try{
       prune(challenges)
       if(url.pathname==='/wechat/service/authorize'){
+        if(ticket){
+          ensure(person.browser&&person.confirm===url.searchParams.get('confirm')&&String(req.headers.cookie||'').split(/;\s*/).includes('__Host-ymfLink='+person.browser),'请重新打开绑定页确认本人账号')
+          delete person.browser
+          delete person.confirm
+        }
         const state=randomBytes(24).toString('hex'),browser=randomBytes(24).toString('hex')
-        challenges.set(state,{browser,until:Date.now()+lifetime})
+        challenges.set(state,{browser,ticket,inbox:staff&&url.searchParams.get('inbox')==='1',until:Date.now()+lifetime})
         const params=new URLSearchParams({appid,redirect_uri:base+'/callback',response_type:'code',scope:'snsapi_base',state})
         res.writeHead(302,{'Set-Cookie':cookie+browser+options+'300','Cache-Control':'no-store','Referrer-Policy':'no-referrer',
           Location:'https://open.weixin.qq.com/connect/oauth2/authorize?'+params+'#wechat_redirect'})
@@ -126,6 +238,14 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
       const info=await request('/cgi-bin/user/info?'+new URLSearchParams({access_token:await access(),openid,lang:'zh_CN'}))
       ensure(!info.errcode,'无法核验关注状态，请联系管理员',502)
       ensure(info.subscribe===1&&info.openid===openid,'请先关注服务号再绑定',403)
+      if(pending.inbox)return inbox(openid,html)
+      if(pending.ticket){
+        const r=pairs.get(pending.ticket)
+        ensure(r&&!r.openid&&r.until>Date.now(),'绑定链接已过期，请重新获取')
+        ensure(!Object.values(store.get().officialBindings||{}).some(x=>x.appid===appid&&x.openid===openid),'该微信已绑定，请先在原账号解绑',409)
+        r.openid=openid
+        return html(200,'微信已确认','请返回发起绑定的百宝箱，在消息中心确认完成。无需填写绑定码。')
+      }
       prune(codes)
       for(const [key,pair] of codes)if(pair.openid===openid)codes.delete(key)
       let pin
@@ -143,14 +263,21 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
     const pin=String(b.pin||'').trim(),pair=codes.get(pin)
     ensure(pair&&pair.until>Date.now(),'绑定码错误或已过期')
     codes.delete(pin)
+    return attach(state,user,pair.openid,ctx,b.extra===true)
+  }
+  function attach(state,user,openid,ctx,optIn){
     state.officialBindings??={}
     ensure(!binding(state,user.id),'当前账号已绑定，请先解绑',409)
-    ensure(!Object.values(state.officialBindings).some(x=>x.appid===appid&&x.openid===pair.openid),'此微信已有绑定，请先在原账号解绑',409)
-    state.officialBindings[user.id]={appid,openid:pair.openid,revision:uid(),events:[...events],agreedAt:new Date().toISOString()}
+    ensure(!Object.values(state.officialBindings).some(x=>x.appid===appid&&x.openid===openid),'此微信已有绑定，请先在原账号解绑',409)
+    state.officialBindings[user.id]={appid,openid,revision:uid(),events:[...events],agreedAt:new Date().toISOString(),
+      ...(staff&&optIn&&hasEmployeeFeatures(user)?{extra:[...extra.keys],extraAgreedAt:new Date().toISOString()}:{})}
+    for(const [key,r] of pairs)if(r.id===user.id||r.openid===openid)pairs.delete(key)
+    for(const [key,r] of codes)if(r.openid===openid)codes.delete(key)
     ctx.changed=true
     return {bound:true}
   }
   function unbind(state,user,ctx){
+    for(const [key,r] of pairs)if(r.id===user.id)pairs.delete(key)
     if(binding(state,user.id)){delete state.officialBindings[user.id];ctx.changed=true}
     return {bound:false}
   }
@@ -188,6 +315,11 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
     const chosen=available?events.filter(k=>!bound||pair.events.includes(k)):[]
     const latest=bound&&state.feedback?.deliveries?.findLast(d=>d.userId===user.id&&d.bindingRevision===pair.revision)
     const info={enabled:!!available,bound,inspectReady,name:cfg.name||'服务号',topics:chosen.map(k=>isResult(k)?topics[k].resultName:topics[k].name),last:latest?{status:latest.status,code:latest.wechatCode}:null}
+    if(staff&&available&&hasEmployeeFeatures(user)){
+      info.quick=true
+      if(user.role==='admin')info.subtopics=Object.entries(extra.subtopics).map(([key,t])=>({key,name:t.name,title:routes(state)?.[key]?.title||''}))
+      info.options=options(state).map(x=>({...x,on:!!pair?.extra?.includes(x.key)}))
+    }
     if(canCheck(state,user)){
       info.canTest=true
       const row=lastCheck(state,user.id)
@@ -211,6 +343,15 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
   }
   function select(state,userId,message){
     const pair=binding(state,userId)
+    const route=routeFor(state,message,pair)
+    if(route){
+      const key=extra.subtopics[route.key]?'board_submission':extra.keyFor(message.type)
+      const actor=findActor(state,userId)
+      if(!active||pair?.appid!==appid||!pair.extra?.includes(key)||!allowed(actor)||
+        !(route.key==='feedback_pending'?extra.feedbackOwner(state,actor,message):extra.eligible(state,actor,message,actors(state))))return
+      if(Object.values(route.fields).includes('dutyTime')&&!extra.dutyEntry(state,message.dutyId,userId)?.time)return
+      return {channel:'official',bindingRevision:pair.revision,routeRevision:route.revision}
+    }
     if(!active||pair?.appid!==appid||!pair.events.includes(message.type)||!eligible(state,userId,message))return
     const selected={channel:'official',bindingRevision:pair.revision}
     if(isResult(message.type))selected.resultTemplate=62333
@@ -230,13 +371,21 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
       const message=state.feedback?.messages?.find(x=>x.id===row.messageId)
       if(!message||message.type!==row.eventType)return null
       const chosen=select(state,row.userId,message)
-      if(!chosen||chosen.bindingRevision!==row.bindingRevision||chosen.resultTemplate!==row.resultTemplate)return null
-      return {message,pair:binding(state,row.userId)}
+      if(!chosen||chosen.bindingRevision!==row.bindingRevision||chosen.resultTemplate!==row.resultTemplate||chosen.routeRevision!==row.routeRevision)return null
+      return {message,pair:binding(state,row.userId),route:routeFor(state,message,binding(state,row.userId))}
     }
     const skip=()=>{row.status='skipped';row.error='official_unavailable'}
     if(!active||!row.bindingRevision||!current())return skip()
     try{
-      if(check||(isResult(row.eventType)&&verifiedUntil<=Date.now())){
+      if(row.routeRevision){
+        if(checkedAt<=Date.now()-3600000)await inspect()
+        const route=current()?.route
+        if(!route)return skip()
+        const matched=verified.get(route.id)
+        if(!matched||matched.key!==route.key||JSON.stringify(matched.fields)!==JSON.stringify(route.fields)){
+          row.status='failed';row.error='official_template_mismatch';return
+        }
+      }else if(check||(isResult(row.eventType)&&verifiedUntil<=Date.now())){
         await inspect()
         if(!verifiedUntil){row.status='failed';row.error='official_template_mismatch';return}
       }
@@ -255,10 +404,25 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
       // Recheck account, binding, actual record and permission after awaiting WeChat.
       const fresh=current()
       if(!fresh)return skip()
-      const {message,pair}=fresh,t=templates[check?'feedback_status':message.type]
+      const {message,pair,route}=fresh,t=route||templates[check?'feedback_status':message.type]
       const source=check?{subject:'服务号提醒自检',createdAt:stamp(),reference:'CS'+row.id.replace(/-/g,'').slice(0,16)}:
-        {...topics[message.type],createdAt:message.createdAt,time:message.createdAt.slice(11,16),
-        date:message.createdAt.slice(0,10),reference:(message.appealId||message.feedbackId).replace(/-/g,'').slice(0,32)}
+        {...(route?extra.all[route.key]:topics[message.type]),createdAt:message.createdAt,time:message.createdAt.slice(11,16),
+        date:message.createdAt.slice(0,10),reference:(message.appealId||message.feedbackId||message.dutyId||message.sourceId||message.id).replace(/-/g,'').slice(0,32)}
+      if(route?.key==='feedback_pending'){
+        const item=store.get().feedback?.items?.find(x=>x.id===message.feedbackId)
+        if(!item)return skip()
+        source.authorLabel=item.authorMode==='real'?'实名用户':'匿名用户'
+        source.subject='吐槽大会'
+        source.createdAt=item.createdAt||message.createdAt
+        source.date=source.createdAt.slice(0,10)
+      }
+      if(route&&message.type==='duty_reminder'){
+        const entry=extra.dutyEntry(store.get(),message.dutyId,row.userId)
+        if(!entry)return skip()
+        source.dutyTime=entry.date+' '+entry.time
+        source.date=entry.date
+        source.subject='今日值日'
+      }
       const data={}
       for(const [field,value] of Object.entries(t.fields))data[field]={value:source[value]}
       const payload={touser:pair.openid,template_id:t.id,client_msg_id:row.id.replace(/-/g,''),data}
@@ -279,6 +443,6 @@ function createOfficialAccount({config={},accountSettings=config.officialAccount
       row.status='failed';row.error='official_unconfirmed'
     }
   }
-  return {active,inspect,page,bind,unbind,status,select,deliver,testSelf}
+  return {active,inspect,page,bind,unbind,status,select,deliver,testSelf,pairStart,pairFinish,preferences,configure}
 }
 module.exports={createOfficialAccount}

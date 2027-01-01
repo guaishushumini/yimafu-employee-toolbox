@@ -108,3 +108,4 @@
 .subscribe-panel .subscribe-allow{background:#2365ee;color:#fff;font-weight:600}
 .subscribe-panel .subscribe-later{background:transparent;color:#536887}
 .subscribe-panel button::after{border:0}
+.service-entry{display:flex;justify-content:space-between;align-items:center;margin:12rpx 0 18rpx;padding:18rpx 24rpx;color:#254d8c;background:#ebf3ff;border-radius:20rpx;font-size:26rpx}.service-entry text{font-weight:600;color:#2161ee}

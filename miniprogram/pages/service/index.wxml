@@ -1,0 +1,2 @@
+<view wx:if="{{error}}" class="wrap"><view class="card"><view class="title">暂时无法打开微信确认页</view><view class="sub">请返回消息中心使用绑定码，或在电脑端消息中心扫码绑定。</view><button class="primary" bindtap="back">返回消息中心</button></view></view>
+<web-view wx:elif="{{url}}" src="{{url}}" binderror="problem"/>

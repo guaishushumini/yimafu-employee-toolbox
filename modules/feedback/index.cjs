@@ -14,12 +14,12 @@ function hydrateAliases(f,ctx){
 }
 const manager=u=>['admin','manager','hr'].includes(u.role)
 const canRevealAnonymous=u=>u?.role==='admin'
-function notify(state,userIds,type,title,summary,feedbackId,ctx){
+function notify(state,userIds,type,title,summary,feedbackId,ctx,commentId){
   state.feedback.messages??=[]
   const created=[],eligible=new Set(ctx.users.filter(u=>recipient(state,u)).map(u=>u.id))
   for(const userId of new Set(userIds.filter(Boolean))){
     if(!eligible.has(userId))continue
-    const message={id:uid(),userId,type,title,summary,feedbackId,readAt:'',createdAt:stamp()}
+    const message={id:uid(),userId,type,title,summary,feedbackId,readAt:'',createdAt:stamp(),...(commentId?{commentId}:{})}
     state.feedback.messages.unshift(message);created.push(message)
   }
   state.feedback.messages=state.feedback.messages.slice(0,20000)
@@ -181,7 +181,18 @@ function handle(state,user,op,b,ctx){
     })
     return {...summary(f,item,users,user),comments,reports:f.reports.filter(x=>x.feedbackId===item.id).length}
   }
-  if(op==='comment'){allow(visible(state,user,item));const content=field(b.content,500);const authorMode=pick(b.authorMode||'real',['real','anonymous']);f.comments.push({id:uid(),feedbackId:item.id,authorId:user.id,authorMode,anonymousAlias:authorMode==='anonymous'?randomAlias():'',content,createdAt:stamp(),deletedAt:''});ctx.changed=true;notify(state,[item.authorId,item.targetUserId].filter(id=>id!==user.id),'feedback_comment','收到新评论','你的反馈收到一条新评论',item.id,ctx);return {}}
+  if(op==='comment'){
+    allow(visible(state,user,item))
+    const content=field(b.content,500),authorMode=pick(b.authorMode||'real',['real','anonymous'])
+    const parent=b.replyTo&&f.comments.find(c=>c.id===b.replyTo&&c.feedbackId===item.id&&!c.deletedAt)
+    ensure(!b.replyTo||parent,'被回复的评论已不存在')
+    const comment={id:uid(),feedbackId:item.id,authorId:user.id,authorMode,anonymousAlias:authorMode==='anonymous'?randomAlias():'',content,createdAt:stamp(),deletedAt:'',...(parent?{replyTo:parent.id}:{})}
+    f.comments.push(comment)
+    ctx.changed=true
+    const recipients=[item.authorId,item.targetUserId,parent?.authorId].filter(id=>id&&id!==user.id&&users.some(u=>u.id===id&&visible(state,u,item)))
+    notify(state,recipients,'feedback_comment',parent?'收到新回复':'收到新评论',parent?'反馈中有一条新回复':'你的反馈收到一条新评论',item.id,ctx,comment.id)
+    return {}
+  }
   if(op==='react'){allow(visible(state,user,item));const old=f.reactions.find(x=>x.feedbackId===item.id&&x.userId===user.id);if(old)f.reactions=f.reactions.filter(x=>x!==old);else f.reactions.push({feedbackId:item.id,userId:user.id,type:'support',createdAt:stamp()});ctx.changed=true;return {active:!old}}
   if(op==='report'){allow(visible(state,user,item));f.reports.push({id:uid(),feedbackId:item.id,reporterId:user.id,reason:field(b.reason,80),note:field(b.note||'',300,true),status:'待处理',handledBy:'',createdAt:stamp(),handledAt:''});ctx.changed=true;notify(state,users.filter(x=>manager(x)).map(x=>x.id),'feedback_report','有新的反馈举报','请及时处理举报',item.id,ctx);return {}}
   if(op==='delete'){

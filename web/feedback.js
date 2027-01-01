@@ -103,9 +103,16 @@ actions.feedbackDetail=async id=>{
   const rewardAction=canManage()?btn('feedbackReward','发放打赏','Gift','btn',id):''
   const deleteAction=canDelete(x)?btn('feedbackDelete','删除发布','Trash2','btn danger',id):''
   const identity=app.home.user.role==='admin'?`<span class="fb-identity ${x.authorMode==='anonymous'?'anonymous':'real'}">${x.authorMode==='anonymous'?'匿名发布':'实名发布'}</span>`:''
-  const comments=x.comments.map(c=>`<div class="fb-comment"><b>${esc(c.authorName)}</b>${app.home.user.role==='admin'?`<span class="fb-identity ${c.authorMode==='anonymous'?'anonymous':'real'}">${c.authorMode==='anonymous'?'匿名评论':'实名评论'}</span>`:''}<small>${esc(c.createdAt)}</small><p>${esc(c.content)}</p></div>`).join('')||empty('还没有评论')
+  const comments=x.comments.map(c=>`<div class="fb-comment"><b>${esc(c.authorName)}</b>${app.home.user.role==='admin'?`<span class="fb-identity ${c.authorMode==='anonymous'?'anonymous':'real'}">${c.authorMode==='anonymous'?'匿名评论':'实名评论'}</span>`:''}<small>${esc(c.createdAt)}</small><p>${c.replyTo?'回复 · ':''}${esc(c.content)}</p><button type="button" class="link" data-reply-id="${esc(c.id)}">回复</button></div>`).join('')||empty('还没有评论')
   const detailStatus=canManage()?x.status:x.readStatus
   dialog(esc(x.category)+' · '+esc(x.authorName),`${rewardBlock(x)}<p class="fb-detail-content">${esc(x.content)}</p><small>${esc(audience(x.audienceType))}　·　${esc(x.createdAt)}　·　${esc(detailStatus)} ${identity}</small><hr><h3>评论</h3><div class="fb-comments">${comments}</div><form class="stack" data-feedback-form>${field('评论',area('content','写下你的看法，支持换行','',500))}${field('评论身份',select('authorMode',[['real','实名评论'],['anonymous','匿名评论']],'real'))}${canManage()?field('处理状态',select('status',[['待查看','待查看'],['已查看','已查看'],['处理中','处理中'],['已回复','已回复'],['已关闭','已关闭'],['隐藏','隐藏']],x.status))+field('处理说明',area('handlerNote','填写处理说明',x.handlerNote||'',500)):''}</form>`,deleteAction+rewardAction+btn('close','关闭'))
   const d=document.querySelector('dialog[open]'),f=d?.querySelector('[data-feedback-form]')
-  if(f)f.onsubmit=async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(f));if(b.content){await api('feedback/comment',{id,content:b.content,authorMode:b.authorMode});f.elements.content.value=''}if(canManage()&&b.status)await api('feedback/update',{id,status:b.status,handlerNote:b.handlerNote});closeAll();await actions.refresh();toast('已保存')}
+  if(f)for(const button of d.querySelectorAll('[data-reply-id]'))button.onclick=()=>{
+    const next=button.dataset.replyId===f.dataset.reply?'':button.dataset.replyId
+    for(const el of d.querySelectorAll('[data-reply-id]'))el.textContent=el.dataset.replyId===next?'取消回复':'回复'
+    f.dataset.reply=next
+    f.elements.content.placeholder=next?'回复此评论，支持换行':'写下你的看法，支持换行'
+    f.elements.content.focus()
+  }
+  if(f)f.onsubmit=async e=>{e.preventDefault();const b=Object.fromEntries(new FormData(f));if(b.content){await api('feedback/comment',{id,content:b.content,authorMode:b.authorMode,replyTo:f.dataset.reply||''});f.elements.content.value=''}if(canManage()&&b.status&&(b.status!==x.status||b.handlerNote!==(x.handlerNote||'')))await api('feedback/update',{id,status:b.status,handlerNote:b.handlerNote});closeAll();await actions.refresh();toast('已保存')}
 }

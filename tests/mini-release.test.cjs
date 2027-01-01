@@ -582,3 +582,37 @@ test('服务号提醒仅在配置后出现，绑定须本人确认，解绑不�
   assert.equal(messages.data.official.bound,false)
   assert.deepEqual(messages.data.notifyIds,['mini'])
 })
+
+test('登录后展示服务号轻入口，确认后自动完成，个人凭据不进入地址，返回不重绑',async t=>{
+  const original={...wx},calls=[]
+  t.after(()=>{global.wx=original;api.clear()})
+  let bound=false
+  const ticket='d'.repeat(48),proof='s'.repeat(48)
+  wx.request=o=>{
+    const route=o.url.slice(base.length)
+    if(route==='wechat/officialFinish'){
+      assert.deepEqual(o.data,{ticket,proof,agree:true})
+      bound=true
+    }
+    calls.push(route)
+    const data={session:{session:'employee'},'feedback/messages':[],'wechat/status':{notifications:{
+      enabled:true,bound:false,templates:[{id:'mini',status:'unknown'}],official:{enabled:true,bound,quick:true,topics:[],options:[]}
+    }},'wechat/officialPair':{ticket,proof},'wechat/officialFinish':{bound}}[route]||{}
+    o.success({statusCode:200,data})
+  }
+  await api.login({username:'account',password:'fake'})
+  const messages=await open('pages/messages')
+  assert.ok(messages.data.official.quick)
+  assert.ok(!calls.includes('wechat/officialPair'))
+  await messages.quickBind()
+  assert.equal(events.at(-1),'/pages/service/index?ticket='+ticket)
+  const link={...specs['pages/service/index'],data:{},setData(d){Object.assign(this.data,d)}}
+  link.onLoad({ticket})
+  assert.equal(link.data.url,'https://yg.payymf.com/wechat/service?pair='+ticket)
+  await messages.onShow()
+  assert.equal(messages.data.official.bound,true)
+  await messages.onShow()
+  await messages.quickBind()
+  assert.equal(calls.filter(p=>p==='wechat/officialFinish').length,1)
+  assert.equal(calls.filter(p=>p==='wechat/officialPair').length,1)
+})

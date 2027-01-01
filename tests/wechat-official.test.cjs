@@ -354,3 +354,177 @@ test('服务号自检在取消关注、模板有误、绑定变化或权限撤�
     assert.equal(x.calls.includes('/cgi-bin/message/subscribe/send'),false)
   }
 })
+
+const staffTemplates=['全员反馈通知','评论回复提醒','待办事项通知','值班安排已确认通知','公司公告通知'].map((title,i)=>({
+  title,template_id:'only-fixture-'+i,content:i===3?'值班岗位:{{thing1.DATA}}\n值班时间:{{time2.DATA}}':'项目名称：{{thing1.DATA}}\n通知时间：{{time2.DATA}}'
+}))
+function staffSetup(){
+  const x=setup({templates:{},workOrderResultTemplateId:resultTemplate.template_id,pilotIds:['admin'],staffOptIn:true})
+  x.options.list=[resultTemplate,...staffTemplates,{title:'收款成功通知',template_id:'other-test',content:staffTemplates[0].content}]
+  const ctx={...x.ctx,client:'web'}
+  const call=(user,op,b={})=>handle(x.store.get(),user,op,b,ctx)
+  const configure=async()=>{
+    const rows=await call(admin,'officialTemplates')
+    const candidates=rows.filter(r=>r.suggestion)
+    assert.equal(candidates.length,5)
+    for(const row of candidates)call(admin,'officialConfigure',{key:row.suggestion.key,id:row.id,confirm:true})
+  }
+  return {...x,call,configure}
+}
+
+test('免填码绑定必须由发起账号和本人微信分别确认，不能换用其他账号或重复领取',async()=>{
+  const x=staffSetup(),s=x.store.get()
+  for(const u of [{role:'merchant',id:'third'},{role:'agent',agencyId:'biz',id:'agent'}])assert.throws(()=>x.call(u,'officialPair',{agree:true}),/无权/)
+  assert.equal(x.wechat.status(s,{role:'agent',agencyId:'biz',id:'supervised',employeeFeatures:true}).official.quick,true)
+  assert.throws(()=>x.call(staff,'officialPair',{}),/无权/)
+  const pair=x.call(staff,'officialPair',{agree:true})
+  const finish={ticket:pair.ticket,proof:pair.proof,agree:true}
+  assert.ok(!pair.url.includes(pair.proof))
+  assert.equal(x.call(staff,'officialFinish',finish).bound,false)
+  assert.throws(()=>x.call(admin,'officialFinish',finish),/失效/)
+  const landing=await x.page(pair.url)
+  assert.equal(landing.status,200)
+  const link=landing.html.match(/href="([^"]+)"/)[1].replace('&amp;','&')
+  assert.notEqual((await x.page(link)).status,302)
+  const auth=await x.page(link,landing.headers['Set-Cookie'].split(';')[0])
+  assert.equal(auth.status,302)
+  const state=new URL(auth.headers.Location).searchParams.get('state')
+  const done=await x.page('/wechat/service/callback?code=ok&state='+state,auth.headers['Set-Cookie'].split(';')[0])
+  assert.equal(done.status,200)
+  assert.doesNotMatch(done.html,/private-openid|<strong>/)
+  assert.ok(!s.officialBindings)
+  assert.equal(x.call(staff,'officialFinish',finish).bound,true)
+  assert.throws(()=>x.call(staff,'officialFinish',finish),/失效/)
+  assert.equal(x.wechat.status(s,staff).official.options.filter(x=>x.on).length,5)
+  assert.equal(x.sent.length,0)
+})
+
+test('五类匹配自愿订阅，跨场景、普通员工配置、通用和错误字段均拒绝，旧绑定不自动扩权',async()=>{
+  const x=staffSetup(),s=x.store.get()
+  x.bind(staff,await x.pin())
+  await x.configure()
+  const row={confirm:true,key:'announcement',id:'only-fixture-4'}
+  assert.throws(()=>x.call(staff,'officialConfigure',row),/无权/)
+  assert.throws(()=>x.call(admin,'officialConfigure',{...row,id:'only-fixture-3'}),/核对/)
+  assert.throws(()=>x.call(admin,'officialConfigure',{...row,id:'other-test'}),/核对/)
+  assert.equal(x.wechat.status(s,staff).official.options.some(x=>x.on),false)
+  const unsafe=require('../server/official-topics.cjs').suggest
+  assert.equal(unsafe('待办事项通知','申请人：{{thing1.DATA}}\n提交时间：{{time2.DATA}}',['thing1','time2']),undefined)
+  assert.throws(()=>x.call(staff,'officialPreferences',{keys:['bad'],agree:true}),/确认/)
+  x.call(staff,'officialPreferences',{keys:['announcement'],agree:true})
+  assert.deepEqual(x.wechat.status(s,staff).official.options.filter(x=>x.on).map(x=>x.key),['announcement'])
+  x.call(admin,'officialConfigure',{...row,remove:true})
+  assert.equal(x.wechat.status(s,staff).official.options.at(-1).title,'')
+})
+
+test('模拟五类事件投递到服务号，限定对象，发送前复查，拒绝正文和匿名身份进入模板',async()=>{
+  const x=staffSetup(),s=x.store.get(),f=s.feedback
+  const {day}=require('../modules/hr/matching.cjs')
+  x.bind(staff,await x.pin())
+  await x.configure()
+  x.call(staff,'officialPreferences',{keys:require('../server/official-topics.cjs').keys,agree:true})
+  f.items.push({id:'post',audienceType:'all',authorId:'admin',status:'待查看',content:'private'})
+  f.comments=[{id:'reply',feedbackId:'f1',authorId:'admin',content:'private'}]
+  s.appeals.ownerIds=['staff']
+  s.duty={plans:[{id:'p',status:'published',entries:[{id:'d',date:day(),assigneeId:'staff',time:'10:15',task:'private'}]}]}
+  s.announcements={items:[{id:'a',audience:'staff',body:'private'}]}
+  s.duty.adminIds=['staff']
+  const queue=(type,extra)=>{
+    const m={type,userId:'staff',id:'check'+f.messages.length,createdAt,title:'private',summary:'private',...extra}
+    f.messages.push(m)
+    x.wechat.queue(s,['staff'],m)
+    return f.deliveries.at(-1)
+  }
+  const rows=[queue('feedback_new',{feedbackId:'post'}),queue('feedback_comment',{feedbackId:'f1',commentId:'reply'}),queue('board_submission',{sourceId:'p',title:'值日安排已发布'}),queue('duty_reminder',{dutyId:'d'}),queue('announcement',{sourceId:'a'}),queue('appeal_new',{appealId:'ap1'})]
+  assert.ok(rows.every(r=>r.channel==='official'))
+  assert.notEqual(queue('feedback_new',{feedbackId:'f1'}).channel,'official')
+  const inbox=await x.page('/wechat/service/authorize?inbox=1')
+  const id=new URL(inbox.headers.Location).searchParams.get('state')
+  const counts=await x.page('/wechat/service/callback?state='+id+'&code=test',inbox.headers['Set-Cookie'].split(';')[0])
+  assert.match(counts.html,/板块负责人新待办.*2 条/)
+  assert.doesNotMatch(counts.html,/private|staff|openid/)
+  await x.wechat.process()
+  assert.deepEqual(x.sent.map(x=>x.template_id),[0,1,2,3,4,2].map(i=>'only-fixture-'+i))
+  assert.equal(x.sent[3].data.time2.value,day()+' 10:15')
+  for(const msg of x.sent)assert.doesNotMatch(JSON.stringify(msg.data),/private|admin|staff/)
+  assert.ok(!x.calls.includes('/cgi-bin/message/subscribe/send'))
+})
+
+test('更换申诉负责人或取消同意后停止待发投递',async()=>{
+  const x=staffSetup(),s=x.store.get()
+  await x.configure()
+  x.bind(staff,await x.pin())
+  const keys=require('../server/official-topics.cjs').keys
+  x.call(staff,'officialPreferences',{keys,agree:true})
+  s.appeals.ownerIds=['staff']
+  for(const mode of ['revoke','cancel']){
+    const row=x.queue('appeal_new')
+    assert.equal(row.channel,'official')
+    if(mode==='revoke')s.appeals.ownerIds=['admin']
+    else x.call(staff,'officialPreferences',{keys:[],agree:true})
+    await x.wechat.official.deliver(row)
+    assert.equal(row.status,'skipped')
+    s.appeals.ownerIds=['staff']
+  }
+  assert.equal(x.sent.length,0)
+})
+
+test('意见反馈待处理模板限定给有处理权限的接收人，不能套用到全员反馈和普通员工',async()=>{
+  const x=staffSetup(),s=x.store.get()
+  x.options.list.push({template_id:'feedback-pending-08',title:'意见反馈待处理提醒',content:'反馈人：{{thing8.DATA}}\n项目名称：{{thing15.DATA}}\n反馈时间：{{time3.DATA}}'})
+  const rows=await x.call(admin,'officialTemplates')
+  assert.equal(rows.at(-1).suggestion.key,'feedback_pending')
+  x.call(admin,'officialConfigure',{id:rows.at(-1).id,key:'feedback_pending',confirm:true})
+  x.bind(admin,await x.pin())
+  x.call(admin,'officialPreferences',{keys:['board_submission'],agree:true})
+  s.officialBindings.staff={...s.officialBindings.admin,revision:'staff-rev',openid:'employee'}
+  const option=x.wechat.status(s,admin).official.options.find(o=>o.key==='board_submission')
+  assert.ok(option.partial&&option.on)
+  assert.match(option.name,/仅意见反馈/)
+  Object.assign(s.feedback.items[0],{authorId:'third',authorMode:'anonymous',status:'待查看',audienceType:'all',createdAt:'2026-12-31 10:11:12'})
+  assert.equal(x.queue('feedback_new',admin).channel,'official')
+  assert.notEqual(x.queue('feedback_new',staff).channel,'official')
+  await x.wechat.process()
+  assert.equal(x.sent.length,1)
+  assert.equal(x.sent[0].template_id,rows.at(-1).id)
+  assert.equal(x.sent[0].data.thing15.value,'吐槽大会')
+  assert.equal(x.sent[0].data.thing8.value,'匿名用户')
+  assert.equal(x.sent[0].data.time3.value,'2026-12-31 10:11:12')
+  assert.doesNotMatch(JSON.stringify(x.sent[0].data),/third|真实信息|机具号/)
+  x.store.get().feedback.items[0].authorMode='real'
+  x.queue('feedback_new',admin)
+  await x.wechat.process()
+  assert.equal(x.sent.at(-1).data.thing8.value,'实名用户')
+  x.store.get().feedback.items[0].status='已关闭'
+  assert.notEqual(x.queue('feedback_new',admin).channel,'official')
+})
+
+test('回复评论通知原评论者与发帖人，每人一条，禁止回复其他帖或泄露匿名账号',()=>{
+  const x=staffSetup(),s=x.store.get()
+  const {handle:feedback}=require('../modules/feedback/index.cjs')
+  const other={id:'other',role:'employee',name:'第三人'}
+  x.ctx.users=[staff,admin,other]
+  Object.assign(s.feedback,{comments:[],reactions:[],reports:[]})
+  const item=s.feedback.items[0]
+  Object.assign(item,{authorMode:'anonymous',content:'意见',audienceType:'all'})
+  feedback(s,admin,'comment',{id:item.id,content:'问题',authorMode:'anonymous'},x.ctx)
+  const parent=s.feedback.comments[0]
+  s.feedback.messages=[]
+  feedback(s,other,'comment',{id:item.id,content:'回复',replyTo:parent.id,authorMode:'anonymous'},x.ctx)
+  assert.deepEqual(s.feedback.messages.map(x=>x.userId).sort(),['admin','staff'])
+  const view=feedback(s,staff,'detail',{id:item.id},x.ctx)
+  assert.equal(view.comments[1].replyTo,parent.id)
+  assert.equal(view.comments[1].authorId,undefined)
+  assert.throws(()=>feedback(s,other,'comment',{id:item.id,content:'错误回复',replyTo:'unrelated'},x.ctx),/不存在/)
+})
+
+test('值班申请受理、订单催办、违规警告和评审结果不能替代五类员工提醒',async()=>{
+  const x=staffSetup()
+  const titles=['员工值班申请已受理通知','订单催办处理通知','管理对象违规警告通知','项目评审结果通知']
+  x.options.list=titles.map((title,i)=>({...staffTemplates[0],title,template_id:'test-inapplicable-'+i}))
+  const rows=await x.call(admin,'officialTemplates')
+  for(const row of rows){
+    assert.equal(row.suggestion,undefined)
+    assert.throws(()=>x.call(admin,'officialConfigure',{key:'board_submission',id:row.id,confirm:true}),/核对/)
+  }
+})

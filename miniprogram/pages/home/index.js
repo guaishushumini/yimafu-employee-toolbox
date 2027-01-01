@@ -37,7 +37,7 @@ page({
       const current=sessionGuard()
       await loadReminder(this)
       if(!current())return
-      if(!this.data.notifyReady)this.dismissReminder()
+      if(!this.data.notifyReady||this.data.official?.quick)this.dismissReminder()
       else if(!this.data.notifyBusy&&!promptForSession?.()){
         promptForSession=current
         this.setData({notifyPrompt:true})

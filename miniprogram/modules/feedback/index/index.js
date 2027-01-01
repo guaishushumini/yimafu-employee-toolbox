@@ -1,7 +1,7 @@
 const {page,api,tip}=require('../../../api')
 page({
   data:{rows:[],allRows:[],people:[],readFilter:'unread',sort:'latest',categoryFilter:'all',form:false,busy:false,claiming:false,password:'',commentMode:'real',drafts:{},commentBusy:false,audience:'all',category:'吐槽',authorMode:'anonymous',targetName:'',targetUserId:'',content:'',detail:null,canReward:false,rewardingId:'',rewardAmount:'',rewardPassword:'',rewardNote:'搜索口令红包，领取',rewardBusy:false},
-  async refresh(){const [allRows,people,home]=await Promise.all([api('feedback/list',{read:'all',category:this.data.categoryFilter==='all'?'':this.data.categoryFilter,sort:this.data.sort}),api('feedback/people'),api('home')]);const rows=this.data.readFilter==='unread'?allRows.filter(x=>x.readStatus==='未读'):allRows;this.setData({rows,allRows,people,unreadCount:allRows.filter(x=>x.readStatus==='未读').length,canReward:['admin','manager'].includes(home.user.role)});if(this.query&&this.query.id){const detail=await api('feedback/detail',{id:this.query.id});this.setData({detail,form:false})}},
+  async refresh(){const [allRows,people,home]=await Promise.all([api('feedback/list',{read:'all',category:this.data.categoryFilter==='all'?'':this.data.categoryFilter,sort:this.data.sort}),api('feedback/people'),api('home')]);const rows=this.data.readFilter==='unread'?allRows.filter(x=>x.readStatus==='未读'):allRows;this.setData({rows,allRows,people,unreadCount:allRows.filter(x=>x.readStatus==='未读').length,canReward:['admin','manager'].includes(home.user.role)});if(this.query&&this.query.id){const detail=await api('feedback/detail',{id:this.query.id});this.setData({detail,form:false,replyTo:''})}},
   showForm(){wx.navigateTo({url:'/modules/feedback/publish/index'})},
   backList(){this.query={};this.setData({detail:null,form:false},()=>this.refresh().catch(e=>tip(e)))},
   choose(e){const k=e.currentTarget.dataset.k,v=e.currentTarget.dataset.v;this.setData({[k]:v},()=>{if(k==='sort'||k==='categoryFilter')this.refresh()})},
@@ -30,7 +30,11 @@ page({
       await this.retry()
     }catch(error){tip(error)}finally{this.setData({busy:false})}
   },
-  async open(e){const detail=await api('feedback/detail',{id:e.currentTarget.dataset.id});this.setData({detail,form:false})},
+  async open(e){const detail=await api('feedback/detail',{id:e.currentTarget.dataset.id});this.setData({detail,form:false,replyTo:''})},
+  reply(e){
+    const id=e.currentTarget.dataset.id
+    this.setData({replyTo:this.data.replyTo===id?'':id})
+  },
   commentInput(e){
     const id=e.currentTarget.dataset.id
     if(id)this.setData({drafts:{...this.data.drafts,[id]:e.detail.value}})
@@ -43,7 +47,7 @@ page({
     if(!content)return tip('请先填写评论')
     this.setData({commentBusy:true})
     try{
-      await api('feedback/comment',{id,content,authorMode:this.data.commentMode})
+      await api('feedback/comment',{id,content,authorMode:this.data.commentMode,replyTo:detail?this.data.replyTo||'':''})
       this.setData({drafts:{...this.data.drafts,[id]:''}})
       tip('评论已发布')
       if(detail&&this.data.detail?.id===id)await this.open({currentTarget:{dataset:{id}}})

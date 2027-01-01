@@ -1,7 +1,7 @@
 const {api,tip,sessionGuard,bindWechat}=require('./api')
 const accepted=value=>['accept','acceptWithAlert','acceptWithAudio'].includes(value)
 const idsFor=rows=>[...new Set(rows.map(x=>x.id))].slice(0,3)
-const initialReminder={notifyReady:false,notifyIds:[],notifyBusy:false,notifyRepeat:false,notifyHint:'正在读取订阅状态…',notifyMessage:''}
+const initialReminder={official:null,notifyReady:false,notifyIds:[],notifyBusy:false,notifyRepeat:false,notifyHint:'正在读取订阅状态…',notifyMessage:''}
 
 async function loadReminder(page){
   const current=sessionGuard(),load=(page.reminderLoad||0)+1

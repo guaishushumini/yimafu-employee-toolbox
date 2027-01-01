@@ -10,6 +10,81 @@ actions.wechatReopen=async()=>{
   toast('已恢复本账号的订阅入口')
 }
 
+const reminderText='本人申诉和反馈处理结果，以及全员反馈、评论及回复、板块待办、值日、公司公告。新场景匹配到服务号模板后推送，可随时调整。'
+function personalButton(o){
+  if(!o?.quick)return ''
+  return o.bound?btn('officialChoices','提醒设置','Bell'):btn('officialQuick','扫码绑定服务号','QrCode','btn primary')
+}
+export function serviceCard(){
+  const o=app.wechat?.notifications?.official
+  if(!o?.quick)return ''
+  return `<section class="box row wechat-notify" style="padding:16px;margin-bottom:16px;gap:10px;flex-wrap:wrap">
+    <div><b>${esc(o.name)}</b><p style="margin:4px 0 0">${o.bound?'服务号已绑定 · 按本人选择接收提醒':'用本人微信扫码确认，无需填写绑定码'}</p></div>${personalButton(o)}</section>`
+}
+actions.officialQuick=async()=>{
+  const o=app.wechat?.notifications?.official
+  if(!o?.quick||o.bound)return
+  const {url,ticket,proof}=await api('wechat/officialPair',{agree:true})
+  const d=formDialog('绑定我的服务号',
+    '<p>请先关注「'+esc(o.name)+'」，再用本人微信扫码确认。二维码 5 分钟内有效，请勿转发。</p>'+
+    '<canvas style="width:218px;align-self:center;max-width:100%;margin:auto" aria-label="个人微信绑定二维码"></canvas>'+
+    notice('同意绑定后，通过服务号接收'+reminderText),
+    '已扫码，同意绑定',async()=>{
+      const result=await api('wechat/officialFinish',{ticket,proof,agree:true})
+      if(!result.bound)throw Error('请先用微信扫码并确认')
+      closeAll()
+      await actions.refresh()
+      toast('已绑定本人微信')
+    })
+  try{
+    if(!window.QRCode)await new Promise((resolve,reject)=>{
+      const script=document.createElement('script')
+      script.src='/assets/qrcode.js';script.onload=resolve;script.onerror=reject;document.head.append(script)
+    })
+    await window.QRCode.toCanvas(d.querySelector('canvas'),url,{width:272,margin:4})
+  }catch{closeAll();toast('二维码未加载，请重试')}
+}
+actions.officialChoices=()=>{
+  const o=app.wechat?.notifications?.official
+  if(!o?.quick||!o.bound)return
+  const rows=o.options.map(x=>`<label class="row" style="padding:10px 0;gap:10px;cursor:pointer">
+    <input type="checkbox" name="scene" value="${esc(x.key)}" ${x.on?'checked':''}>
+    <b class="grow">${esc(x.name)}</b>${badge(x.partial?'部分已配置':x.title?'模板已配置':'待配置模板',x.title?'teal':'gray')}</label>`).join('')
+  formDialog('服务号提醒设置',notice('已绑定「'+esc(o.name)+'」。本人申诉与反馈处理结果保持开启。下列选中项目匹配模板后启用推送。')+rows,
+    '同意并保存',async(_,form)=>{
+      await api('wechat/officialPreferences',{keys:new FormData(form).getAll('scene'),agree:true})
+      closeAll()
+      await actions.refresh()
+      toast('已保存本人提醒设置')
+    },btn('officialRemove','解除绑定','','btn danger'))
+}
+actions.officialRemove=()=>confirmAction('解除服务号绑定','将停止本人所有服务号提醒，站内消息与小程序订阅保持不变。','解除绑定',async()=>{
+  await api('wechat/officialUnbind')
+  closeAll()
+  await actions.refresh()
+  toast('已解除绑定')
+})
+function templateStates(o){
+  if(!o?.options?.length)return ''
+  const n=o.options.filter(x=>x.title&&!x.partial).length
+  const partial=o.options.filter(x=>x.partial).length
+  return `<div class="row" style="flex-wrap:wrap;gap:8px;margin:14px 0"><b>新增提醒 · 已配置 ${n}/${o.options.length}${partial?' · 部分配置 '+partial+' 项':''}</b>
+    ${o.options.map(x=>badge(esc(x.name)+' · '+(x.partial?'部分已配置':x.title?'已配置':'待配'),x.title?'teal':'gray')).join('')}${(o.subtopics||[]).filter(x=>x.title).map(x=>badge(esc(x.name)+' · 已配置','teal')).join('')}</div>`
+}
+let candidates=[]
+actions.officialRoute=index=>{
+  const t=candidates[Number(index)]
+  if(!t)return
+  confirmAction(t.remove?'停用提醒模板':'启用提醒模板',
+    esc(t.name+' · '+t.title)+(t.remove?'。停用后保留站内消息。':'。请确认微信批准的用途与本业务一致。只对自愿开启该项的接收人生效，不补发旧消息。'),
+    t.remove?'停用':'确认启用',async()=>{
+      await api('wechat/officialConfigure',{key:t.key,id:t.id,remove:t.remove,confirm:true})
+      closeAll()
+      await actions.refresh()
+      toast('服务号模板设置已更新')
+    })
+}
+
 function officialPanel(s,n){
   const info=s.officialSetup
   if(app.home.user.role!=='admin')return ''
@@ -21,7 +96,7 @@ function officialPanel(s,n){
   if(!n.official?.inspectReady)return ''
   const o=n.official,r=o.testResult
   const hint=!o.enabled?'当前账号暂未开放绑定。':o.bound?
-    '已绑定当前账号，可接收本人申诉与反馈的处理结果。':'在服务号获取绑定码，然后进入百宝箱小程序「我的 → 消息中心」完成绑定。'
+    '已绑定当前账号，可接收本人申诉与反馈的处理结果。':'用本人微信扫码即可绑定，也可以在小程序消息中心操作。'
   const label={pending:'正在发送，请刷新查看结果',sent:'微信已受理，请在服务号中确认收件',failed:'未确认发送成功',skipped:'未发送，请检查账号绑定状态'}
   const reason={official_unfollowed:'请先关注服务号',official_template_mismatch:'请重新核对工单处理结果模板',official_user_unconfirmed:'无法核验关注状态'}
   const receipt=r?.receipt?' · 消息编号 '+r.receipt:''
@@ -30,9 +105,9 @@ function officialPanel(s,n){
   const pending=r?.status==='pending'&&Date.now()-Date.parse(r.createdAt)<300000
   return `<section class="box wechat-notify"><div class="row"><div><h2>服务号提醒</h2><small>${esc(info?.name||n.official.name)} · 已接入</small></div>
     ${badge(n.official.bound?'本账号已绑定':'本账号未绑定',n.official.bound?'teal':'orange')}</div>
-    <p>${hint}</p>
+    <p>${hint}</p>${templateStates(o)}
     <div class="actions wrap">${o.canTest&&!pending?btn('officialTest','发送服务号测试给我','Bell','btn primary'):''}
-    ${btn('officialTemplates','核对服务号模板')}
+    ${personalButton(o)}${btn('officialTemplates','核对服务号模板')}
     ${r?btn('refresh','刷新服务号测试结果','RefreshCw'):''}</div>${summary}</section>`
 }
 actions.officialTest=()=>{
@@ -67,11 +142,28 @@ actions.officialSetup=()=>{
 }
 actions.officialTemplates=async()=>{
   const rows=await api('wechat/officialTemplates')
-  const labels={feedback_status:'本人反馈进度',appeal_update:'本人申诉进度',appeal_new:'申诉负责人待办'}
+  const labels={feedback_status:'本人反馈处理结果',appeal_update:'本人申诉处理结果',appeal_new:'申诉负责人待办'}
+  const current=app.wechat?.notifications?.official
+  const options=[...(current?.options||[]),...(current?.subtopics||[])]
+    .map(x=>x.partial?{...x,name:x.baseName,title:''}:x)
+  candidates=[]
+  const controls=options.map(x=>{
+    const matches=rows.filter(t=>t.suggestion?.key===x.key)
+    const choices=matches.map(t=>{
+      const i=candidates.push({key:x.key,title:t.title,name:x.name,id:t.id})-1
+      return '<p>'+esc(t.title+' · '+(t.labels?.length===t.fields.length?t.labels:t.fields).join('、'))+'</p>'+btn('officialRoute',x.title?'重新匹配':'启用此模板','','btn',i)
+    }).join('')
+    let remove=''
+    if(x.title){
+      const i=candidates.push({key:x.key,title:x.title,name:x.name,remove:true})-1
+      remove=btn('officialRoute','停用','','link',i)
+    }
+    return `<div class="wechat-check"><div class="row"><b>${esc(x.name)}</b>${remove}</div><small>${esc(x.title||'待配置')}</small>${choices||'<p>未找到标题与字段均匹配的专用模板</p>'}</div>`
+  }).join('')
   const list=rows.map(t=>`<div class="wechat-check"><b>${esc(t.title)}</b>
-    <p>${esc(t.fields.join('、')||'未识别字段')}</p>
-    <small>${esc(t.matched.map(k=>labels[k]).join('、')||'未匹配配置')}</small></div>`).join('')
-  dialog('核对服务号模板',notice('仅核对已选模板及字段。请另行确认模板用途是否适用于实际服务。')+list)
+    <p>${esc((t.labels?.length===t.fields.length?t.labels.map((label,i)=>label+' ('+t.fields[i]+')'):t.fields).join('、')||'未识别字段')}</p>
+    <small>${esc(t.matched.map(k=>labels[k]).join('、')||(t.suggestion?'可选用':'未匹配配置'))}</small></div>`).join('')
+  dialog('核对服务号模板',notice('只启用用途一致的模板。名称和时间类字段可自动匹配，不传员工身份、评论原文或业务详情。')+controls+'<h3>微信返回的模板</h3>'+(list||empty('暂无模板')))
 }
 actions.wechatTemplate=async()=>{
   const {title,content,fields,type}=await api('wechat/template')

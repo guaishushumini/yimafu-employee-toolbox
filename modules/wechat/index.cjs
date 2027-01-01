@@ -32,6 +32,10 @@ function feedbackReport(state,user,ctx){
   })
 }
 function handle(state,user,op,b={},ctx={}){
+  if(op==='officialPair')return ctx.wechat.official.pairStart(state,user,b,ctx)
+  if(op==='officialFinish')return ctx.wechat.official.pairFinish(state,user,b,ctx)
+  if(op==='officialPreferences')return ctx.wechat.official.preferences(state,user,b,ctx)
+  if(op==='officialConfigure')return ctx.wechat.official.configure(state,user,b,ctx)
   if(op==='officialTest'){
     allow(user.role==='admin'&&!ctx.demo&&ctx.client==='web'&&b.confirm===true)
     return ctx.wechat.official.testSelf(state,user,ctx)
@@ -70,14 +74,14 @@ function handle(state,user,op,b={},ctx={}){
   return {
     projectName:'易码付百宝箱',
     appId:'wx63fe1c1eb7c9eb4d',
-    release:{version:'2.1.44',status:'已上传微信开发者工具，待提交审核',packageSize:'2.0 MB',updatedAt:'2027-01-01 10:45'},
-    design:{name:'服务号提醒',version:'2.1.44',status:'已上传开发版',summary:'在消息中心自愿绑定服务号，接收本人申诉与反馈的处理结果。',features:['服务号绑定及解绑','工单处理结果提醒','保留小程序订阅和站内消息','王牌军相册批量整理和大图预览']},
+    release:{version:'2.1.45',status:'已上传微信开发者工具，待提交审核',packageSize:'2.0 MB',updatedAt:'2027-01-01 11:41'},
+    design:{name:'微信绑定与提醒',version:'2.1.45',status:'已上传开发版',summary:'从消息中心确认绑定本人微信，按场景管理提醒。',features:['电脑扫码或小程序微信确认','五类员工提醒按模板配置和个人意愿投递','支持回复指定评论','保留原绑定码和工单结果通知']},
     notifications,
     ...(ctx.client==='web'&&user.role==='admin'?{officialSetup:ctx.wechat?.setupInfo?.(user)}:{}),
     // Older home pages check the root object again when tapping the button.
     templates:notifications.templates,enabled:notifications.enabled,bound:notifications.bound,
     checks:[
-      {name:'开发版代码',status:'已上传，待提交审核',note:'2.1.44 已上传微信开发者工具。服务号配置完成后，试点账号可进入「我的 → 消息中心」绑定。'},
+      {name:'开发版代码',status:'已上传，待提交审核',note:'2.1.45 已上传微信开发者工具。员工可在「我的 → 消息中心」自愿绑定并设置提醒。'},
       {name:'小悟空右下角陪伴',status:'已同步',note:'网页端、移动端和小程序端的右下浮层位置已统一。'},
       {name:'口令红包',status:'演示流程',note:'当前为金额记录和一次性口令领取，不发放真实微信零钱红包。'}
     ]
