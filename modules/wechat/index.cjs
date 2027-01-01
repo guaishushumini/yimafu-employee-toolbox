@@ -32,6 +32,12 @@ function feedbackReport(state,user,ctx){
   })
 }
 function handle(state,user,op,b={},ctx={}){
+  if(op==='officialTemplates'){
+    allow(user.role==='admin'&&!ctx.demo)
+    return ctx.wechat.official.inspect()
+  }
+  if(op==='officialBind')return ctx.wechat.official.bind(state,user,b,ctx)
+  if(op==='officialUnbind')return ctx.wechat.official.unbind(state,user,ctx)
   // Subscription settings stay available independently of the release module.
   allow(['status','bind','subscribe','reopen','template','test','feedbackReport','backfill'].includes(op))
   if(op==='backfill'){

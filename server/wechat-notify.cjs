@@ -23,6 +23,7 @@ const now=()=>new Date().toISOString()
 const accepted=status=>['accept','acceptWithAudio','acceptWithAlert'].includes(status)
 
 function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
+  const official=require('./wechat-official.cjs').createOfficialAccount({config,store,demo,fetchImpl})
   const raw=config.wechat||{}
   const appid=raw.appid||config.appid||''
   const secret=raw.secret||config.secret||''
@@ -90,7 +91,8 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     const key=templateKey[message.type]
     if(!key)return
     for(const userId of new Set(users.filter(Boolean))){
-      state.feedback.deliveries.push({id:uid(),messageId:message.id,eventType:message.type,userId,templateKey:key,feedbackId:message.feedbackId||'',dutyId:message.dutyId||'',status:'pending',attempts:0,nextAt:0,error:'',createdAt:now(),sentAt:''})
+      const channel=official.select(state,userId,message)
+      state.feedback.deliveries.push({id:uid(),messageId:message.id,eventType:message.type,userId,templateKey:key,feedbackId:message.feedbackId||'',dutyId:message.dutyId||'',status:'pending',attempts:0,nextAt:0,error:'',createdAt:now(),sentAt:'',...channel})
     }
     if(state.feedback.deliveries.length>20000)state.feedback.deliveries=state.feedback.deliveries.slice(-20000)
   }
@@ -135,6 +137,8 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     return {id:info.id,data}
   }
   async function sendOne(delivery,state){
+    if(delivery.channel==='official')return official.deliver(delivery)
+    if(!configured()){delivery.status='skipped';delivery.error='template_not_configured';return}
     const message=state.feedback?.messages?.find(x=>x.id===delivery.messageId)
     if(delivery.feedbackId){
       const latest=store.get()
@@ -173,7 +177,7 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
     }
   }
   async function process(){
-    if(running||!configured())return
+    if(running||(!configured()&&!official.active))return
     running=true
     try{
       const state=structuredClone(store.get()),rows=state.feedback?.deliveries||[],due=rows.filter(x=>x.status==='pending'&&x.nextAt<=Date.now()).slice(0,20)
@@ -198,7 +202,7 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
   }
   let timer=null,wakeAt=Infinity
   function processSoon(delay=0){
-    if(!configured()||timer&&wakeAt<=Date.now()+delay)return
+    if((!configured()&&!official.active)||timer&&wakeAt<=Date.now()+delay)return
     if(timer)clearTimeout(timer)
     wakeAt=Date.now()+delay
     timer=setTimeout(()=>{timer=null;wakeAt=Infinity;process().catch(()=>{})},delay)
@@ -228,13 +232,13 @@ function createWechatNotifier({config={},store,demo=false,fetchImpl=fetch}){
       // The current progress template is one-time. Offer another subscription
       // after use, without discarding additional grants held by WeChat.
       const used=x.id===defaultTemplateId&&accepted(recorded)&&(state.feedback?.deliveries||[]).some(d=>
-        d.userId===user.id&&d.status==='sent'&&d.sentAt>consent.updatedAt&&templateInfo(d.templateKey)?.id===x.id)
+        d.channel!=='official'&&d.userId===user.id&&d.status==='sent'&&d.sentAt>consent.updatedAt&&templateInfo(d.templateKey)?.id===x.id)
       return {...x,status:(reopen||!bound||used)&&accepted(recorded)?'renew':recorded,recorded}
     })
     const last=user.role==='admin'&&lastTest(state,user.id)
     const testResult=last?{status:last.status,code:last.wechatCode,createdAt:last.createdAt,sentAt:last.sentAt}:null
-    return {enabled:configured(),bound,reopen,templates:rows,channel:'微信服务通知',testResult}
+    return {enabled:configured(),bound,reopen,templates:rows,channel:'微信服务通知',testResult,official:official.status(state,user)}
   }
-  return {bind,subscribe,queue,processSoon,process,status,configured,inspectTemplate,testSelf}
+  return {bind,subscribe,queue,processSoon,process,status,configured,inspectTemplate,testSelf,official}
 }
 module.exports={createWechatNotifier}

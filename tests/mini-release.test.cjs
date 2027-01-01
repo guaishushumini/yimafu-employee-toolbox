@@ -541,3 +541,44 @@ test('王牌军相册连续上传，单图失败不阻断，重试保留编号�
   await p.upload()
   assert.equal(uploads.length,6)
 })
+
+test('服务号提醒仅在配置后出现，绑定须本人确认，解绑不修改原订阅',async t=>{
+  api.clear()
+  const original={...wx},calls=[]
+  t.after(()=>{global.wx=original;api.clear()})
+  let enabled=false,bound=false,confirm=false
+  wx.showModal=o=>o.success({confirm})
+  wx.request=o=>{
+    const route=o.url.slice(base.length)
+    if(route==='wechat/officialBind'||route==='wechat/officialUnbind'){
+      calls.push({route,data:o.data})
+      bound=route==='wechat/officialBind'
+    }
+    const data={session:{session:'employee'},'feedback/messages':[],'wechat/status':{notifications:{
+      enabled:true,bound:true,templates:[{id:'mini',status:'accept'}],official:{enabled,bound,name:'测试服务号',topics:['申诉进度']}
+    }}}[route]||{bound}
+    o.success({statusCode:200,data})
+  }
+  await api.login({username:'account',password:'fake'})
+  const messages=await open('pages/messages')
+  messages.officialPin(event('1234567890'))
+  await messages.linkOfficial()
+  assert.equal(calls.length,0)
+  enabled=true
+  await messages.refresh()
+  messages.officialPin(event('1111'));await messages.linkOfficial()
+  assert.equal(calls.length,0)
+  messages.officialPin(event('1234567890'));await messages.linkOfficial()
+  assert.deepEqual(calls,[{route:'wechat/officialBind',data:{pin:'1234567890',agree:true}}])
+  assert.equal(messages.data.pin,'')
+  assert.equal(messages.data.official.bound,true)
+  assert.deepEqual(messages.data.notifyIds,['mini'])
+  messages.unlinkOfficial()
+  assert.equal(calls.length,1)
+  confirm=true
+  messages.unlinkOfficial()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(calls[1].route,'wechat/officialUnbind')
+  assert.equal(messages.data.official.bound,false)
+  assert.deepEqual(messages.data.notifyIds,['mini'])
+})

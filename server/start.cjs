@@ -426,6 +426,8 @@ function createServer({demo=true,dir=path.join(root,'.private',demo?'demo':'live
         return send(ok?200:400,'<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>易码付百宝箱</title><body style="margin:12% 8%;font:16px/1.8 sans-serif;color:#233556"><h2>易码付百宝箱</h2><p>'+msg+'</p></body></html>','text/html; charset=utf-8')
       }
       const uri=url.pathname
+      if(req.method==='GET'&&['/wechat/service','/wechat/service/authorize','/wechat/service/callback'].includes(uri))
+        return await wechatNotifier.official.page(req,res,url,send)
       if(uri==='/api/album/media'&&['GET','HEAD'].includes(req.method)){
         const photo=albumMedia(url.searchParams.get('access'),url.searchParams.get('thumb')==='1')
         res.setHeader('Content-Length',photo.body.length)

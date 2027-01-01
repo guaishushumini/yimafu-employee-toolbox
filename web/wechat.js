@@ -10,6 +10,14 @@ actions.wechatReopen=async()=>{
   toast('已恢复本账号的订阅入口')
 }
 
+actions.officialTemplates=async()=>{
+  const rows=await api('wechat/officialTemplates')
+  const labels={feedback_status:'本人反馈进度',appeal_update:'本人申诉进度',appeal_new:'申诉负责人待办'}
+  const list=rows.map(t=>`<div class="wechat-check"><b>${esc(t.title)}</b>
+    <p>${esc(t.fields.join('、')||'未识别字段')}</p>
+    <small>${esc(t.matched.map(k=>labels[k]).join('、')||'未匹配配置')}</small></div>`).join('')
+  dialog('核对服务号模板',notice('仅核对已选模板及字段。请另行确认模板用途是否适用于实际服务。')+list)
+}
 actions.wechatTemplate=async()=>{
   const {title,content,fields,type}=await api('wechat/template')
   const kind=({2:'一次性订阅',3:'长期订阅'})[type]||'订阅类型未确认'
@@ -70,5 +78,6 @@ export function wechatPage(){
     `<section class="box wechat-release"><div class="row"><div><h2>${esc(s.projectName)}</h2><small>AppID：${esc(s.appId)}</small></div>${badge(s.release?.status||'未发布','teal')}</div><div class="wechat-meta"><div><span>版本</span><b>${esc(s.release?.version||'—')}</b></div><div><span>代码包</span><b>${esc(s.release?.packageSize||'—')}</b></div><div><span>更新时间</span><b>${esc(s.release?.updatedAt||'—')}</b></div></div></section>`+
     `<section class="box wechat-design"><div class="row"><div><h2>最新设计 · ${esc(s.design?.name||'吐槽大会')}</h2><small>${esc(s.design?.summary||'')}</small></div>${badge(s.design?.status||'待同步','teal')}</div><ul>${features}</ul></section>`+
     `<section class="box wechat-notify"><div class="row"><div><h2>微信提醒</h2><small>${esc(n.channel||'微信服务通知')} · ${n.enabled?'服务端已配置':'等待后台配置模板'}</small></div>${badge(n.bound?'已绑定':'未绑定',n.bound?'teal':'orange')}</div><p>${n.enabled?'下方显示本账号的订阅记录。历史授权不代表仍可接收通知，可在小程序消息中心再次订阅。':'请在正式配置中填写 AppID、AppSecret 和订阅消息模板 ID。密钥只放服务端。'}</p>${templates||notice('暂无订阅模板')}${reopen}${selfTest(n)}</section>`+
+    (n.official?.inspectReady?`<section class="box wechat-notify"><div class="row"><h2>服务号提醒</h2>${badge(n.official.bound?'本账号已绑定':'本账号未绑定',n.official.bound?'teal':'orange')}</div><p>${n.official.enabled?'在小程序「我的 → 消息中心」中绑定或解除服务号。':'当前账号未启用服务号提醒，可先核对模板。'}</p>${btn('officialTemplates','核对服务号模板')}</section>`:'')+
     `<section class="box wechat-checks"><div class="head"><h2>上架检查</h2></div>${checks||notice('暂无检查记录')}</section>`
 }

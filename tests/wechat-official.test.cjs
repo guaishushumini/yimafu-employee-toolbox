@@ -1,0 +1,185 @@
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {createWechatNotifier}=require('../server/wechat-notify.cjs')
+const {handle}=require('../modules/wechat/index.cjs')
+const admin={id:'admin',role:'admin'},staff={id:'staff',role:'employee'}
+const fields={thing1:'subject',thing2:'progress',time3:'createdAt'}
+const events=['appeal_update','feedback_status','appeal_new']
+const createdAt='2027-01-01 09:06'
+function setup(overrides={}){
+  const config={
+    users:[admin,staff],wechat:{appid:'mini-program',secret:'test-mini'},
+    officialAccount:{name:'测试服务号',appid:'wx0000000000000000',secret:'test-only-credential',enabled:true,pilotIds:['admin','staff'],
+      templates:Object.fromEntries(events.map(k=>[k,{id:'fixture-'+k,fields}])),linkMiniProgram:true,...overrides}
+  }
+  let state={disabled:[],accounts:[],appeals:{ownerIds:['admin'],items:[{id:'ap1',createdBy:'staff',status:'待处理'}]},
+    feedback:{items:[{id:'f1',authorId:'staff',status:'已回复'}],messages:[],deliveries:[]}}
+  const store={get:()=>state,save:s=>{state=s}}
+  const calls=[],sent=[],options={follow:1,code:0}
+  const wechat=createWechatNotifier({store,config,fetchImpl:async(url,opt)=>{
+    const {pathname,searchParams}=new URL(url)
+    calls.push(pathname)
+    const data=opt?.body?JSON.parse(opt.body):null
+    const answer=body=>({ok:true,json:async()=>body})
+    if(pathname==='/cgi-bin/stable_token'){
+      assert.equal(data.force_refresh,false)
+      assert.equal(data.appid,config.officialAccount.appid)
+      await options.beforeToken?.()
+      return answer({access_token:'official-token'})
+    }
+    if(pathname==='/sns/oauth2/access_token'){
+      assert.equal(searchParams.get('secret'),'test-only-credential')
+      return answer({openid:'private-openid',access_token:'oauth-not-for-sending'})
+    }
+    if(pathname==='/cgi-bin/user/info')return answer({subscribe:options.follow,openid:'private-openid'})
+    if(pathname==='/cgi-bin/template/get_all_private_template')return answer({template_list:[
+      {template_id:'fixture-appeal_update',title:'进度提醒',content:'业务{{thing1.DATA}}\n进度{{thing2.DATA}}\n时间{{time3.DATA}}'}]})
+    if(pathname==='/cgi-bin/token')return answer({access_token:'mini-token'})
+    if(pathname==='/cgi-bin/message/template/send'||pathname==='/cgi-bin/message/subscribe/send'){
+      assert.equal(searchParams.get('access_token'),pathname.includes('/template/')?'official-token':'mini-token')
+      sent.push(data)
+      if(options.timeout)throw Error('private token and openid')
+      return answer({errcode:options.code,msgid:789})
+    }
+    throw Error('unexpected endpoint')
+  }})
+  const ctx={wechat,users:config.users,allowSearch(){},changed:false}
+  async function page(path,cookie=''){
+    const url=new URL(path,'https://yg.payymf.com'),out={headers:{}}
+    const res={setHeader(k,v){out.headers[k]=v},writeHead(status,headers){Object.assign(out,{status,headers})},end(){}}
+    await wechat.official.page({headers:{cookie}},res,url,(status,html)=>Object.assign(out,{status,html}))
+    return out
+  }
+  async function consent(){
+    const auth=await page('/wechat/service/authorize')
+    assert.equal(auth.status,302)
+    const u=new URL(auth.headers.Location)
+    assert.equal(u.searchParams.get('scope'),'snsapi_base')
+    assert.equal(u.searchParams.get('redirect_uri'),'https://yg.payymf.com/wechat/service/callback')
+    const callback='/wechat/service/callback?code=browser-code&state='+u.searchParams.get('state')
+    const cookie=auth.headers['Set-Cookie'].split(';')[0]
+    return {callback,cookie}
+  }
+  async function pin(){
+    const {callback,cookie}=await consent()
+    const result=await page(callback,cookie)
+    assert.equal(result.status,200)
+    assert.doesNotMatch(result.html,/private-openid|credential|official-token/)
+    return result.html.match(/<strong>(\d{10})<\/strong>/)[1]
+  }
+  function bind(user,code){return handle(state,user,'officialBind',{pin:code,agree:true,openid:'forged',userId:'forged'},ctx)}
+  function queue(type,user=staff){
+    const m={id:'id-'+state.feedback.messages.length,type,userId:user.id,createdAt,title:'匿名真实信息',summary:'机具号、姓名、回复原文'}
+    if(type.startsWith('appeal'))m.appealId='ap1'
+    if(type.startsWith('feedback'))m.feedbackId='f1'
+    state.feedback.messages.push(m)
+    wechat.queue(state,[user.id],m)
+    return state.feedback.deliveries.at(-1)
+  }
+  return {config,store,ctx,wechat,page,sent,calls,consent,pin,bind,queue,options}
+}
+
+test('未配置、未选试点或服务号与小程序身份相同时不开放绑定',async()=>{
+  for(const cfg of [{enabled:false},{secret:''},{appid:'mini-program'},{templates:{}},{templates:{appeal_update:{id:'fixture-1',fields:{thing1:'summary',time2:'time'}}}}]){
+    const x=setup(cfg)
+    assert.equal((await x.page('/wechat/service')).status,404)
+    assert.equal(x.wechat.status(x.store.get(),staff).official.enabled,false)
+    assert.equal(x.calls.length,0)
+  }
+  const x=setup({pilotIds:['admin']})
+  assert.throws(()=>x.bind(staff,'1000000000'),/无权/)
+  assert.equal(x.wechat.status(x.store.get(),admin).official.enabled,true)
+  assert.equal(x.wechat.status(x.store.get(),staff).official.enabled,false)
+})
+
+test('服务号网页授权校验浏览器、单次状态、关注和本人确认，不允许覆盖其他用户的绑定',async()=>{
+  const x=setup(),state=x.store.get()
+  const {callback,cookie}=await x.consent()
+  assert.equal((await x.page(callback)).status,400)
+  assert.equal(x.calls.length,0)
+  x.options.follow=0
+  assert.equal((await x.page(callback,cookie)).status,403)
+  assert.equal((await x.page(callback,cookie)).status,400)
+  x.options.follow=1
+  const old=await x.pin(),pin=await x.pin()
+  assert.throws(()=>x.bind(staff,old),/过期/)
+  assert.throws(()=>handle(state,staff,'officialBind',{pin},x.ctx),/同意/)
+  assert.deepEqual(x.bind(staff,pin),{bound:true})
+  assert.throws(()=>x.bind(admin,pin),/过期/)
+  assert.equal(state.officialBindings.staff.openid,'private-openid')
+  const second=await x.pin()
+  assert.throws(()=>x.bind(admin,second),/已有绑定/)
+  const status=handle(state,staff,'status',{},x.ctx)
+  assert.doesNotMatch(JSON.stringify(status),/private-openid|test-only-credential|official-token/)
+  assert.equal(status.notifications.bound,false)
+  assert.equal(status.notifications.official.bound,true)
+  assert.throws(()=>handle(state,staff,'officialTemplates',{},x.ctx),/无权/)
+  const list=await handle(state,admin,'officialTemplates',{},x.ctx)
+  assert.deepEqual(list[0].matched,['appeal_update'])
+  handle(state,admin,'officialUnbind',{userId:'staff'},x.ctx)
+  assert.ok(state.officialBindings.staff)
+  handle(state,staff,'officialUnbind',{},x.ctx)
+  assert.equal(state.officialBindings.staff,undefined)
+})
+
+test('仅本人进度走服务号，无明文或重复提醒，不消耗小程序订阅，不转换全员广播或红包',async()=>{
+  const x=setup()
+  x.bind(staff,await x.pin())
+  const state=x.store.get()
+  state.wechatBindings={staff:{openid:'mini-id'}}
+  x.wechat.subscribe(state,staff,{templateId:'feedback',status:'accept'},x.ctx)
+  x.queue('appeal_update');x.queue('feedback_status')
+  await x.wechat.process()
+  assert.equal(x.sent.length,2)
+  for(const d of x.sent){
+    assert.equal(d.touser,'private-openid')
+    assert.deepEqual(d.miniprogram,{appid:'mini-program',pagepath:'pages/messages/index'})
+    assert.ok(d.client_msg_id)
+    assert.doesNotMatch(JSON.stringify(d),/机具|真实|原文|姓名|mini-id/)
+    assert.equal(d.data.time3.value,createdAt)
+  }
+  const status=x.wechat.status(x.store.get(),staff)
+  assert.equal(status.official.last.status,'sent')
+  assert.ok(status.templates.every(t=>t.status==='accept'))
+  for(const type of ['feedback_new','announcement','feedback_reward','board_submission','appeal_new'])assert.notEqual(x.queue(type).channel,'official')
+  await x.wechat.process()
+  assert.ok(x.sent.slice(2).every(d=>d.touser==='mini-id'))
+  assert.equal(x.sent.length,7)
+})
+
+test('取凭据期间解绑或停用，撤销负责人、隐藏反馈、替换绑定后不发',async()=>{
+  for(const key of ['disabled','unbind','owner','hidden','changed']){
+    const x=setup(),s=x.store.get()
+    s.officialBindings={staff:{revision:'r',appid:x.config.officialAccount.appid,openid:'private-openid',events}}
+    if(key==='owner')s.appeals.ownerIds=['staff']
+    const row=x.queue(key==='owner'?'appeal_new':key==='hidden'?'feedback_status':'appeal_update')
+    assert.equal(row.channel,'official')
+    x.options.beforeToken=()=>{
+      if(key==='disabled')x.config.users=[admin,{...staff,disabled:true}]
+      if(key==='unbind')handle(s,staff,'officialUnbind',{},x.ctx)
+      if(key==='owner')s.appeals.ownerIds=['admin']
+      if(key==='hidden')s.feedback.items[0].status='隐藏'
+      if(key==='changed')s.officialBindings.staff.revision='next'
+    }
+    await x.wechat.process()
+    assert.equal(x.store.get().feedback.deliveries[0].status,'skipped',key)
+    assert.equal(x.sent.length,0)
+  }
+})
+
+test('微信超时或拒绝时不重复发，凭证明确过期时只重试一次',async()=>{
+  for(const code of ['timeout',40001,43004,40037]){
+    const x=setup()
+    x.bind(staff,await x.pin())
+    x.queue('appeal_update')
+    if(code==='timeout')x.options.timeout=true
+    else x.options.code=code
+    await x.wechat.process()
+    const d=x.store.get().feedback.deliveries[0]
+    if(code===40001){assert.equal(d.status,'pending');d.nextAt=0}
+    await x.wechat.process()
+    assert.equal(x.sent.length,code===40001?2:1)
+    assert.equal(x.store.get().feedback.deliveries[0].status,'failed')
+    assert.doesNotMatch(JSON.stringify(x.store.get().feedback.deliveries),/openid|credential|token/)
+  }
+})

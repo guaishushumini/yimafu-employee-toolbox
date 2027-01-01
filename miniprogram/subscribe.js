@@ -15,6 +15,7 @@ async function loadReminder(page){
     const enabled=!!config.enabled&&rows.length>0
     const repeat=enabled&&rows.every(x=>accepted(x.recorded||x.status))
     next={
+      official:config.official||null,
       notifyReady:enabled&&pending.length>0,notifyRepeat:repeat,
       notifyIds:enabled?idsFor(pending.length?pending:rows):[],
       notifyHint:!enabled?'服务端暂未配置订阅模板，请联系管理员。':
@@ -22,7 +23,7 @@ async function loadReminder(page){
         '订阅后可在微信接收新反馈、评论和处理结果等提醒。'
     }
   }catch{
-    next={notifyReady:false,notifyRepeat:false,notifyIds:[],notifyHint:'订阅状态加载失败，请点击下方按钮重试。'}
+    next={official:null,notifyReady:false,notifyRepeat:false,notifyIds:[],notifyHint:'订阅状态加载失败，请点击下方按钮重试。'}
   }
   if(current()&&page.reminderLoad===load)page.setData(next)
 }

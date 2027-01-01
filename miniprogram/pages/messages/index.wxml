@@ -1,4 +1,20 @@
 <view class="wrap"><view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{official && (official.enabled || official.bound)}}" class="card service">
+    <view class="row"><view class="title grow">服务号提醒</view><view class="badge {{official.bound?'done':''}}">{{official.bound?'已绑定':'未绑定'}}</view></view>
+    <view wx:if="{{official.topics.length}}" class="sub">通过「{{official.name}}」接收以下提醒</view>
+    <view class="scope" wx:for="{{official.topics}}" wx:key="*this">· {{item}}</view>
+    <block wx:if="{{official.bound}}">
+      <view wx:if="{{!official.enabled || !official.topics.length}}" class="sub">当前服务暂停，仍可查看站内消息。</view>
+      <view wx:elif="{{official.last}}" class="sub">最近一次提醒 · {{official.last.status==='sent'?'微信已受理':official.last.status==='pending'?'等待发送':official.last.status==='skipped'?'已跳过':'未确认发送成功'}}</view>
+      <button class="plain" bindtap="unlinkOfficial" disabled="{{officialBusy}}">解除绑定</button>
+    </block>
+    <block wx:else>
+      <view class="sub">关注「{{official.name}}」，从菜单「绑定百宝箱」领取绑定码。仅限本人使用，5 分钟内有效。</view>
+      <input class="pin" type="number" maxlength="10" value="{{pin}}" placeholder="输入 10 位绑定码" bindinput="officialPin" />
+      <view class="sub">同意后会将服务号微信标识与当前账号绑定，可随时解绑。请勿输入他人提供的绑定码。</view>
+      <button class="primary" bindtap="linkOfficial" loading="{{officialBusy}}" disabled="{{officialBusy || pin.length!==10}}">同意并绑定服务号</button>
+    </block>
+  </view>
   <view class="notify card">
     <view class="row"><view class="icon"><image src="/assets/Bell.png"/></view><view class="title">微信订阅通知</view></view>
     <view class="sub">{{notifyHint}}</view>
