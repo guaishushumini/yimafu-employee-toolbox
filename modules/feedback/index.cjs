@@ -179,7 +179,8 @@ function handle(state,user,op,b,ctx){
       }
       return row
     })
-    return {...summary(f,item,users,user),comments,reports:f.reports.filter(x=>x.feedbackId===item.id).length}
+    const reactions=f.reactions.filter(r=>r.feedbackId===item.id)
+    return {...summary(f,item,users,user),comments,reactions:reactions.length,reacted:reactions.some(r=>r.userId===user.id),reports:f.reports.filter(x=>x.feedbackId===item.id).length}
   }
   if(op==='comment'){
     allow(visible(state,user,item))
@@ -193,7 +194,7 @@ function handle(state,user,op,b,ctx){
     notify(state,recipients,'feedback_comment',parent?'收到新回复':'收到新评论',parent?'反馈中有一条新回复':'你的反馈收到一条新评论',item.id,ctx,comment.id)
     return {}
   }
-  if(op==='react'){allow(visible(state,user,item));const old=f.reactions.find(x=>x.feedbackId===item.id&&x.userId===user.id);if(old)f.reactions=f.reactions.filter(x=>x!==old);else f.reactions.push({feedbackId:item.id,userId:user.id,type:'support',createdAt:stamp()});ctx.changed=true;return {active:!old}}
+  if(op==='react'){allow(visible(state,user,item));const old=f.reactions.find(x=>x.feedbackId===item.id&&x.userId===user.id);if(old)f.reactions=f.reactions.filter(x=>x!==old);else f.reactions.push({feedbackId:item.id,userId:user.id,type:'support',createdAt:stamp()});ctx.changed=true;return {active:!old,reactions:f.reactions.filter(r=>r.feedbackId===item.id).length}}
   if(op==='report'){allow(visible(state,user,item));f.reports.push({id:uid(),feedbackId:item.id,reporterId:user.id,reason:field(b.reason,80),note:field(b.note||'',300,true),status:'待处理',handledBy:'',createdAt:stamp(),handledAt:''});ctx.changed=true;notify(state,users.filter(x=>manager(x)).map(x=>x.id),'feedback_report','有新的反馈举报','请及时处理举报',item.id,ctx);return {}}
   if(op==='delete'){
     allow(manager(user))

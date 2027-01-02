@@ -13,8 +13,9 @@ const {initialReminder,loadReminder,requestReminder}=require('../../subscribe')
 let promptForSession
 page({
   public:true,
-  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),privacyAgreed:false,setup:'',notice:'',...initialReminder,notifyPrompt:false,showPresence:false,wukongOpen:false,wukongTop:'70vh',wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
+  data:{home:null,tasks:[],catalog:[],count:0,busy:false,layoutBusy:false,layoutEditing:false,columns:3,merchant:false,signIn:!ready(),privacyAgreed:false,setup:'',notice:'',...initialReminder,notifyPrompt:false,showPresence:false,wukongOpen:false,wukongDraft:'',wukongQuote:dailyAt(new Date()),wukongLove:loveAt(new Date()),wukongBoost:boost[weekIndex(new Date())%boost.length],wukongFloating:floatingAt(new Date()),wukongMessages:[]},
   async refresh(){
+    this.hidden=false
     if(!ready()){
       this.setData({home:null,catalog:[],tasks:[],count:0,setup:'',signIn:true,privacyAgreed:false,showPresence:false,notifyPrompt:false,...initialReminder})
       return
@@ -51,10 +52,11 @@ page({
     return result
   },
   open,
-  onPageScroll(e){
-    const scroll=Number(e?.scrollTop)||0
-    const top=Math.min(78,70+scroll/1200*8+Math.sin(scroll/180)*0.7).toFixed(1)+'vh'
-    if(top!==this.data.wukongTop)this.setData({wukongTop:top})
+  onHide(){this.hidden=true;this.stopWukongTicker()},
+  onUnload(){this.hidden=true;this.stopWukongTicker()},
+  stopWukongTicker(){
+    clearInterval(this._wukongTicker)
+    this._wukongTicker=null
   },
   toggleLayout(){
     if(!this.data.layoutBusy)this.setData({layoutEditing:!this.data.layoutEditing})
@@ -75,7 +77,7 @@ page({
   move(e){
     if(this.data.layoutBusy)return
     const index=Number(e.currentTarget.dataset.index),delta=Number(e.currentTarget.dataset.delta),order=this.data.catalog.map(item=>item.id),target=index+delta
-    if(this.data.catalog[index]?.pinned)return
+    if(this.data.catalog[index]?.pinned||this.data.catalog[target]?.pinned)return
     if(!Number.isInteger(index)||!Number.isInteger(target)||target<0||target>=order.length)return
     ;[order[index],order[target]]=[order[target],order[index]]
     this.saveLayout(order)
@@ -86,7 +88,8 @@ page({
     if(columns===2||columns===3)this.saveLayout(this.data.catalog.map(item=>item.id),columns)
   },
   startWukongTicker(){
-    if(this._wukongTicker)clearInterval(this._wukongTicker)
+    this.stopWukongTicker()
+    if(this.hidden)return
     this._wukongTicker=setInterval(()=>{
       const now=new Date(),week=weekIndex(now),floating=floatingAt(now)
       if(floating!==this.data.wukongFloating)this.setData({wukongFloating:floating,wukongQuote:dailyAt(now),wukongLove:loveAt(now),wukongBoost:boost[week%boost.length]})
@@ -100,16 +103,21 @@ page({
     const index=(resonance.indexOf(this.data.wukongQuote)+1)%resonance.length
     this.setData({wukongQuote:resonance[index]})
   },
+  typeWukong(e){this.setData({wukongDraft:e.detail.value})},
   sendWukong(e){
-    const text=(e.detail.value.message||'').trim()
+    const text=String(this.data.wukongDraft||e.detail?.value?.message||'').trim()
     if(!text)return
     const messages=this.data.wukongMessages.concat([{mine:true,text},{mine:false,text:'我听到了。先给自己一点空间，再决定下一步。'}])
-    this.setData({wukongMessages:messages})
+    this.showConversation(messages)
+  },
+  showConversation(messages){
+    const recent=messages.slice(-60)
+    this.setData({wukongMessages:recent,wukongDraft:'',wukongLast:'wk-'+(recent.length-1)})
   },
   promptWukong(e){
     const topic=e.currentTarget.dataset.prompt
     const reply=topic==='紫霞仙子'?'紫霞仙子既浪漫又勇敢。她相信自己的选择，也愿意为选择承担后果。我们可以聊她的爱情、自由，或者那份带着遗憾的坚持。':'可以。大话西游借至尊宝和紫霞仙子的相遇，讲一个人从逃避到承担。月光宝盒、紫青宝剑和爱情交织在一起，最后留下的是错过、选择和成长。'
-    this.setData({wukongMessages:this.data.wukongMessages.concat([{mine:true,text:topic},{mine:false,text:reply}])})
+    this.showConversation(this.data.wukongMessages.concat([{mine:true,text:topic},{mine:false,text:reply}]))
   },
   portal(e){
     if(!this.data.busy)this.setData({merchant:e.currentTarget.dataset.type==='merchant',notice:''})

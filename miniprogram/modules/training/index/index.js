@@ -28,20 +28,30 @@ const normalizeSchool=(value)=>{
   }
 }
 
+function selection(school,c){
+  const selected=c?{...c,completed:done(school,c.n)}:null
+  const seconds=Math.max(0,Number(school.me.positions?.[c?.n])||0)
+  const start=selected?.completed&&seconds>=Number(c.sec)-3?0:seconds
+  return {selected,lastSecond:start,startSecond:start,video:'',videoLoading:false,videoFallback:false,videoFallbackLoading:false,playError:''}
+}
 page({
   data:{school:null,group:0,query:'',courses:[],selected:null,video:'',videoLoading:false,videoFallback:false,videoFallbackLoading:false,tab:'courses',busy:false,lastSecond:0,resources:[],exams:[]},
+  onUnload(){this.mediaRev=(this.mediaRev||0)+1;this.left=true},
   async refresh(){
+    const rev=this.mediaRev=(this.mediaRev||0)+1
     let school
     try{
       school=normalizeSchool(await api('training/catalog'))
     }catch(e){
-      if(e.status===401||e.status===403)throw e
+      if(e.status===0||e.status===401||e.status===403)throw e
       school=fallbackSchool()
       tip('课程目录已加载，网络恢复后可同步学习进度')
     }
-    const group=school.groups.length?Math.min(this.data.group,school.groups.length-1):0
+    if(this.left||rev!==this.mediaRev)return
     const selected=this.data.selected&&school.courses.find(c=>c.n===this.data.selected.n)||school.courses.find(c=>c.n===school.me.last)||school.courses[0]||null
-    this.setData({school,group,selected,video:'',videoLoading:false,videoFallback:false,videoFallbackLoading:false,resources:school.files||[],exams:school.exams||[],courses:rows(school,group,this.data.query),lastSecond:Number(school.me.positions?.[selected?.n]||0)})
+    const group=this.data.selected?Math.min(this.data.group,Math.max(0,school.groups.length-1)):selected?.g||0
+    this.played=0
+    this.setData({school,group,...selection(school,selected),resources:school.files,exams:school.exams,courses:rows(school,group,this.data.query)})
   },
   search(e){
     const query=e?e.detail.value:this.data.query
@@ -54,60 +64,70 @@ page({
   chooseCourse(e){
     const n=Number(e.currentTarget.dataset.n),selected=this.data.school.courses.find(c=>c.n===n)
     if(!selected)return
-    this.setData({selected,video:'',videoLoading:false,videoFallback:false,videoFallbackLoading:false,lastSecond:Number(this.data.school.me.positions?.[n]||0)})
+    this.mediaRev++
+    this.played=0
+    this.setData(selection(this.data.school,selected))
   },
   async play(){
     const c=this.data.selected
-    if(!c||this.data.videoLoading)return
-    this.setData({videoLoading:true})
+    if(!c||this.data.videoLoading||this.data.videoFallbackLoading)return
+    const rev=++this.mediaRev
+    this.setData({videoLoading:true,playError:''})
     try{
-      // Stream with HTTP range requests so long lessons start quickly.
       const video=this.data.school.mediaToken
         ? trainingVideo(pad(c.n)+'.mp4',this.data.school.mediaToken)
         : await downloadTraining(pad(c.n)+'.mp4')
-      this.setData({video,videoFallback:false})
-    }catch(e){tip(e)}finally{this.setData({videoLoading:false})}
+      if(rev===this.mediaRev)this.setData({video,videoFallback:!this.data.school.mediaToken})
+    }catch(e){
+      if(rev===this.mediaRev)this.setData({video:'',playError:'课程加载失败，请检查网络后重试。'})
+    }finally{if(rev===this.mediaRev)this.setData({videoLoading:false})}
   },
-  async videoError(){
-    // 手机端部分微信版本会拒绝直接播放外部视频 URL。回退到受授权保护的
-    // downloadFile，再用本地临时文件播放，同时给出合法域名的明确提示。
-    const c=this.data.selected
-    if(!c||this.data.videoFallback||this.data.videoFallbackLoading)return
+  isCurrent(e){
+    const n=e?.currentTarget?.dataset?.n
+    return !this.left&&!!this.data.video&&(n==null||Number(n)===this.data.selected?.n)
+  },
+  async videoError(e){
+    if(!this.isCurrent(e)||this.data.videoFallbackLoading)return
+    const c=this.data.selected,rev=this.mediaRev
+    const playError='视频暂时无法播放，请重试或切换网络。'
+    if(this.data.videoFallback){this.setData({video:'',playError});return}
     this.setData({videoFallbackLoading:true})
     try{
       const filePath=await downloadTraining(pad(c.n)+'.mp4')
-      this.setData({video:filePath,videoFallback:true})
-    }catch(e){
-      tip(e?.message||'培训视频无法加载，请确认已将 https://yg.payymf.com 加入微信后台的 downloadFile 合法域名')
-    }finally{this.setData({videoFallbackLoading:false})}
+      if(rev===this.mediaRev)this.setData({video:filePath,videoFallback:true,startSecond:this.played||this.data.startSecond})
+    }catch{
+      if(rev===this.mediaRev)this.setData({video:'',playError})
+    }finally{if(rev===this.mediaRev)this.setData({videoFallbackLoading:false})}
   },
-  async markDone(){
+  markDone(){
     const c=this.data.selected
-    if(!c||this.data.busy)return
+    if(c)return this.saveDone(c,!done(this.data.school,c.n),this.played||this.data.lastSecond)
+  },
+  async saveDone(c,next,seconds){
+    if(this.data.busy)return
     this.setData({busy:true})
     try{
-      const next=!done(this.data.school,c.n)
-      const r=await api('training/watch',{n:c.n,seconds:this.data.lastSecond,done:next})
-      const school={...this.data.school,me:{...this.data.school.me,done:r.done,last:c.n,updated:'刚刚'}}
-      this.setData({school,courses:rows(school,this.data.group,this.data.query)})
+      const r=await api('training/watch',{n:c.n,seconds,done:next})
+      if(this.left)return
+      const {school,group,query,selected}=this.data
+      const progressPercent=Math.round(r.done.length/Math.max(1,school.courses.length)*100)
+      const me={...school.me,done:r.done,progressPercent,last:c.n,updated:'刚刚',positions:{...school.me.positions,[c.n]:seconds}}
+      const updated={...school,me}
+      this.setData({school:updated,courses:rows(updated,group,query),selected:{...selected,completed:done(updated,selected.n)}})
       tip(next?'已标记学完':'已取消学完')
-    }catch(e){tip(e)}finally{this.setData({busy:false})}
+    }catch(e){if(!this.left)tip(e)}finally{if(!this.left)this.setData({busy:false})}
   },
-  async timeUpdate(e){
+  timeUpdate(e){
+    if(!this.isCurrent(e))return
     const c=this.data.selected,seconds=Math.floor(e.detail.currentTime||0)
-    if(!c||seconds-this.data.lastSecond<20)return
-    this.setData({lastSecond:seconds})
+    this.played=seconds
+    if(Math.abs(seconds-this.data.lastSecond)<20)return
+    this.setData({lastSecond:seconds,'school.me.positions':{...this.data.school.me.positions,[c.n]:seconds}})
     api('training/watch',{n:c.n,seconds}).catch(()=>{})
   },
-  async ended(){
-    const c=this.data.selected
-    if(!c)return
-    try{
-      const r=await api('training/watch',{n:c.n,seconds:0,done:true})
-      const school={...this.data.school,me:{...this.data.school.me,done:r.done,last:c.n,updated:'刚刚'}}
-      this.setData({school,courses:rows(school,this.data.group,this.data.query),lastSecond:0})
-      tip('本节课程已完成')
-    }catch(e){tip(e)}
+  ended(e){
+    if(!this.isCurrent(e))return
+    return this.saveDone(this.data.selected,true,this.played||0)
   },
   switchTab(e){this.setData({tab:e.currentTarget.dataset.tab})},
   async openResource(e){

@@ -616,3 +616,111 @@ test('登录后展示服务号轻入口，确认后自动完成，个人凭据�
   assert.equal(calls.filter(p=>p==='wechat/officialFinish').length,1)
   assert.equal(calls.filter(p=>p==='wechat/officialPair').length,1)
 })
+
+test('培训视频记录最后播放秒数，学完及撤销同步列表，过期下载不得覆盖新课程',async t=>{
+  api.clear()
+  const original={request:wx.request,downloadFile:wx.downloadFile}
+  t.after(()=>{Object.assign(wx,original);api.clear()})
+  const writes=[]
+  const courses=[1,2].map(n=>({n,g:0,sec:60,title:'课程'+n}))
+  wx.request=o=>{
+    const route=o.url.slice(base.length)
+    if(route==='training/watch')writes.push(o.data)
+    const data={session:{session:'student'},'training/catalog':{courses,groups:['组'],mediaToken:'test',me:{positions:{1:25}}},
+      'training/watch':{done:o.data.done?[o.data.n]:[]}}[route]
+    o.success({statusCode:200,data})
+  }
+  await api.login({username:'student',password:'fake'})
+  const player=await open('modules/training/index')
+  assert.equal(player.data.startSecond,25)
+  await player.play()
+  assert.match(player.data.video,/01\.mp4/)
+  player.timeUpdate({...tap({n:1}),detail:{currentTime:59.9}})
+  await player.ended(tap({n:1}))
+  assert.deepEqual(writes.at(-1),{n:1,seconds:59,done:true})
+  assert.equal(player.data.selected.completed,true)
+  assert.equal(player.data.school.me.progressPercent,50)
+  assert.equal(player.data.courses[0].completed,true)
+  await player.markDone()
+  assert.equal(player.data.selected.completed,false)
+  assert.equal(player.data.school.me.progressPercent,0)
+  let pending
+  wx.downloadFile=o=>{pending=o}
+  const previous=player.videoError(tap({n:1}))
+  player.chooseCourse(tap({n:2}))
+  await player.play()
+  pending.success({statusCode:200,tempFilePath:'old.mp4'})
+  await previous
+  assert.match(player.data.video,/02\.mp4/)
+  const count=writes.length
+  await player.ended(tap({n:1}))
+  assert.equal(count,writes.length)
+  const fallback=player.videoError(tap({n:2}))
+  pending.success({statusCode:200,tempFilePath:'local-02.mp4'})
+  await fallback
+  assert.equal(player.data.video,'local-02.mp4')
+  await player.videoError(tap({n:2}))
+  assert.equal(player.data.video,'')
+  assert.ok(player.data.playError)
+  await player.play()
+  assert.equal(player.data.playError,'')
+  player.onUnload()
+})
+
+test('表单与点按只发送一次，关闭评论详情后忽略延迟返回的结果',async t=>{
+  api.clear()
+  const original={request:wx.request,navigateBack:wx.navigateBack,setNavigationBarTitle:wx.setNavigationBarTitle}
+  t.after(()=>{Object.assign(wx,original);api.clear()})
+  const feedback=path.join(dir,'modules/feedback/index/index')
+  assert.match(fs.readFileSync(feedback+'.wxml','utf8'),/class="text comment-body".*?item\.content/)
+  assert.match(fs.readFileSync(feedback+'.wxss','utf8'),/\.text\{white-space:pre-wrap/)
+  const submitted=[],hold=[]
+  wx.navigateBack=()=>{}
+  wx.setNavigationBarTitle=()=>{}
+  wx.request=o=>{
+    const route=o.url.slice(base.length)
+    if(route==='feedback/detail'){hold.push(o);return}
+    if(['feedback/create','feedback/comment'].includes(route))submitted.push(o.data.content)
+    const data={session:{session:'staff'},home:{user:{role:'employee'}},'feedback/list':[],'feedback/people':[]}[route]||{}
+    o.success({statusCode:200,data})
+  }
+  await api.login({username:'user',password:'fake'})
+  const publish=await open('modules/feedback/publish')
+  publish.input(event('新反馈'))
+  publish.tapPublish()
+  await publish.submit(event({content:'新反馈'}))
+  const page=await open('modules/feedback/index')
+  const change=value=>page.commentInput({...tap({id:'post'}),...event(value)})
+  change('甲\n乙')
+  page.tapComment(tap({id:'post'}))
+  await new Promise(resolve=>setTimeout(resolve,250))
+  await page.inlineComment({...tap({id:'post'}),...event({content:'甲\n乙'})})
+  assert.deepEqual(submitted,['新反馈','甲\n乙'])
+  assert.equal(page.data.drafts.post,'')
+  change('保留内容')
+  page.tapComment(tap({id:'post'}))
+  page.onHide()
+  const pending=page.open(tap({id:'post'}))
+  await page.backList()
+  hold[0].success({statusCode:200,data:{id:'post'}})
+  await pending
+  await new Promise(resolve=>setTimeout(resolve,235))
+  assert.equal(page.data.detail,null)
+  assert.equal(page.data.drafts.post,'保留内容')
+  assert.equal(submitted.length,2)
+})
+
+test('小悟空聊天发送后清空输入，离开首页停止定时器',()=>{
+  const spec=specs['pages/home/index']
+  const home={...spec,data:structuredClone(spec.data),setData(data){Object.assign(this.data,data)}}
+  home.openWukong()
+  assert.ok(home._wukongTicker)
+  home.typeWukong(event('今天加油'))
+  home.sendWukong({detail:{}})
+  assert.equal(home.data.wukongDraft,'')
+  assert.equal(home.data.wukongMessages.length,2)
+  assert.equal(home.data.wukongLast,'wk-1')
+  home.onHide()
+  home.startWukongTicker()
+  assert.equal(home._wukongTicker,null)
+})

@@ -20,8 +20,10 @@
         <view class="title">{{selected.title}}</view>
         <view class="sub">{{selected.variant}}</view>
         <view class="info">{{selected.summary}}</view>
-        <video wx:if="{{video}}" class="video" src="{{video}}" controls show-center-play-btn enable-progress-gesture bindtimeupdate="timeUpdate" bindended="ended" binderror="videoError"></video>
-        <button wx:else class="primary" bindtap="play" loading="{{videoLoading}}" disabled="{{videoLoading}}">{{videoLoading?'正在加载课程视频':'播放本节课程'}}</button>
+        <video wx:if="{{video}}" class="video" src="{{video}}" data-n="{{selected.n}}" autoplay initial-time="{{startSecond}}" controls show-center-play-btn enable-progress-gesture bindtimeupdate="timeUpdate" bindended="ended" binderror="videoError"></video>
+        <button wx:else class="primary" bindtap="play" loading="{{videoLoading}}" disabled="{{videoLoading}}">{{videoLoading?'正在加载课程视频':playError?'重新播放':startSecond?'继续播放本节课程':'播放本节课程'}}</button>
+        <view wx:if="{{videoFallbackLoading}}" class="sub">正在切换播放方式…</view>
+        <view wx:if="{{playError}}" class="hint">{{playError}}</view>
         <view class="courseActions"><button class="plain miniButton" bindtap="markDone" disabled="{{busy}}">{{selected.completed?'取消学完标记':'标记为已学完'}}</button><text class="hint">更新 {{selected.updatedAt||'—'}}</text></view>
         <view class="taskBox"><text class="taskTitle">课后练习</text><text>{{selected.task}}</text></view>
       </view>

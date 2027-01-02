@@ -74,14 +74,14 @@ function handle(state,user,op,b={},ctx={}){
   return {
     projectName:'易码付百宝箱',
     appId:'wx63fe1c1eb7c9eb4d',
-    release:{version:'2.1.45',status:'已上传微信开发者工具，待提交审核',packageSize:'2.0 MB',updatedAt:'2027-01-01 11:41'},
-    design:{name:'微信绑定与提醒',version:'2.1.45',status:'已上传开发版',summary:'从消息中心确认绑定本人微信，按场景管理提醒。',features:['电脑扫码或小程序微信确认','五类员工提醒按模板配置和个人意愿投递','支持回复指定评论','保留原绑定码和工单结果通知']},
+    release:{version:'2.1.46',status:'已上传微信开发者工具，审核状态以微信公众平台为准',packageSize:'2.1 MB',updatedAt:'2027-01-02 11:15'},
+    design:{name:'培训、反馈和消息体验',version:'2.1.46',status:'已上传开发版',summary:'优化视频播放与学习进度，修复反馈发布、评论和支持计数。',features:['培训视频一键播放，切课时忽略旧视频','学完标记与进度同步','换行评论、回复和消息详情返回','优化小悟空对话和悬浮按钮']},
     notifications,
     ...(ctx.client==='web'&&user.role==='admin'?{officialSetup:ctx.wechat?.setupInfo?.(user)}:{}),
     // Older home pages check the root object again when tapping the button.
     templates:notifications.templates,enabled:notifications.enabled,bound:notifications.bound,
     checks:[
-      {name:'开发版代码',status:'已上传，待提交审核',note:'2.1.45 已上传微信开发者工具。员工可在「我的 → 消息中心」自愿绑定并设置提醒。'},
+      {name:'开发版代码',status:'已上传',note:'2.1.46 已上传微信开发者工具，审核与线上版本请查看微信公众平台。'},
       {name:'小悟空右下角陪伴',status:'已同步',note:'网页端、移动端和小程序端的右下浮层位置已统一。'},
       {name:'口令红包',status:'演示流程',note:'当前为金额记录和一次性口令领取，不发放真实微信零钱红包。'}
     ]

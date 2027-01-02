@@ -64,7 +64,7 @@
         </view>
         <view wx:if="{{layoutEditing}}" class="layout-controls">
           <view wx:if="{{item.pinned}}" class="layout-pinned">已置顶</view>
-          <block wx:else><button bindtap="move" data-index="{{index}}" data-delta="-1" disabled="{{index===0}}">上移</button>
+          <block wx:else><button bindtap="move" data-index="{{index}}" data-delta="-1" disabled="{{index===0 || catalog[index-1].pinned}}">上移</button>
           <button bindtap="move" data-index="{{index}}" data-delta="1" disabled="{{index===catalog.length-1}}">下移</button></block>
         </view>
       </view>
@@ -101,11 +101,11 @@
     <view class="wukong-panel" catchtap="stopTap">
       <view class="wukong-head"><view class="wukong-avatar"><image src="/assets/Xiaowukong.png"/></view><view class="grow"><view class="wukong-name">小悟空</view><view class="wukong-sub">J A R V I S · 情绪陪伴</view></view><button class="wukong-close" bindtap="closeWukong">×</button></view>
       <view class="wukong-greeting">师父，今天也辛苦了，先喝口水再继续。<view>想聊天、听一句喜欢的话，或者来点打气，我都在。</view></view>
-      <view class="wukong-hero"><view class="wukong-hero-orbit"></view><view class="wukong-hero-character"><image src="/assets/Xiaowukong.png" mode="aspectFit"/></view><text>师父，我在！</text><text>点一下就能继续聊</text></view>
+      <view class="wukong-hero"><view class="wukong-hero-orbit"></view><view class="wukong-hero-character"><image src="/assets/Xiaowukong.png" mode="aspectFit"/></view><text class="hero-salute">师父，我在！</text></view>
       <view class="wukong-card"><view class="wukong-label">今日共鸣 <button bindtap="refreshWukong">换一句</button></view><view class="wukong-quote">{{wukongQuote}}</view></view>
       <view class="wukong-card"><view class="wukong-label">至尊宝情话</view><view class="wukong-quote">{{wukongLove}}</view></view><view class="wukong-card boost"><view class="wukong-label">今日打气</view><view class="wukong-quote">{{wukongBoost}}</view></view>
-      <view class="wukong-chat"><view class="wukong-label">和小悟空聊聊</view><view class="wukong-prompts"><button bindtap="promptWukong" data-prompt="大话西游">讲讲《大话西游》</button><button bindtap="promptWukong" data-prompt="紫霞仙子">聊聊紫霞仙子</button></view><view class="wukong-log"><view wx:if="{{!wukongMessages.length}}" class="wukong-empty">把今天的心情告诉我，我会认真听。</view><view wx:for="{{wukongMessages}}" wx:key="index" class="wukong-line {{item.mine?'mine':''}}">{{item.text}}</view></view><form bindsubmit="sendWukong" class="wukong-input-row"><input name="message" placeholder="说说你现在的心情" maxlength="120"/><button form-type="submit">发送</button></form></view>
+      <view class="wukong-chat"><view class="wukong-label">和小悟空聊聊</view><view class="wukong-prompts"><button bindtap="promptWukong" data-prompt="大话西游">讲讲《大话西游》</button><button bindtap="promptWukong" data-prompt="紫霞仙子">聊聊紫霞仙子</button></view><scroll-view class="wukong-log" scroll-y scroll-into-view="{{wukongLast}}"><view wx:if="{{!wukongMessages.length}}" class="wukong-empty">把今天的心情告诉我，我会认真听。</view><view wx:for="{{wukongMessages}}" wx:key="index" id="wk-{{index}}" class="wukong-line {{item.mine?'mine':''}}">{{item.text}}</view></scroll-view><view class="wukong-input-row"><input name="message" value="{{wukongDraft}}" bindinput="typeWukong" bindconfirm="sendWukong" confirm-type="send" placeholder="说说你现在的心情" maxlength="120"/><button bindtap="sendWukong">发送</button></view></view>
     </view>
   </view>
-  <view wx:if="{{!wukongOpen}}" class="wukong-fab" style="top:{{wukongTop}};bottom:auto;" bindtap="openWukong"><view class="wukong-fab-bubble"><text>悟空碎碎念</text><text>{{wukongFloating}}</text></view><image src="/assets/Xiaowukong.png"/><view><text>小悟空</text><text>陪你聊两句</text></view></view>
+  <view wx:if="{{!wukongOpen}}" class="wukong-fab" bindtap="openWukong"><view class="wukong-fab-bubble"><text>悟空碎碎念</text><text>{{wukongFloating}}</text></view><image src="/assets/Xiaowukong.png"/><view><text>小悟空</text><text>陪你聊两句</text></view></view>
 </block>

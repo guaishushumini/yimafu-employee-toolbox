@@ -85,5 +85,21 @@ page({
     }catch(e){tip(e)}finally{this.setData({marking:false})}
   },
   filterMessages(e){const messageFilter=e.currentTarget.dataset.value;this.setData({messageFilter,visibleRows:messageFilter==='unread'?this.data.rows.filter(x=>!x.readAt):this.data.rows})},
-  async open(e){const m=this.data.visibleRows[Number(e.currentTarget.dataset.i)];if(!m)return;await api('feedback/read',{id:m.id});if(m.dutyId)wx.navigateTo({url:'/modules/duty/detail/index?id='+m.dutyId});else if(m.appealId)wx.navigateTo({url:'/modules/appeals/index/index'});else if(m.feedbackId)wx.navigateTo({url:'/modules/feedback/index/index?id='+m.feedbackId});this.retry()}
+  async open(e){
+    const m=this.data.visibleRows[Number(e.currentTarget.dataset.i)]
+    if(!m||this.opening)return
+    this.opening=true
+    try{
+      await api('feedback/read',{id:m.id})
+      const url=m.dutyId?'/modules/duty/detail/index?id='+encodeURIComponent(m.dutyId):
+        m.appealId?'/modules/appeals/index/index':
+        m.feedbackId?'/modules/feedback/index/index?id='+encodeURIComponent(m.feedbackId):''
+      if(url){
+        wx.navigateTo({url,fail:()=>tip('暂时无法打开，请稍后重试'),complete:()=>{this.opening=false}})
+        return
+      }
+      await this.loadMessages()
+    }catch(err){tip(err)}
+    this.opening=false
+  }
 })

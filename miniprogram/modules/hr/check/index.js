@@ -10,7 +10,7 @@ page({
  async submit(e){
   const b=e.detail.value,s=this.data.selected
   if(this.data.busy)return
-  if(!b.agree.length)return tip('请先确认授权')
+  if(!b.agree?.length)return tip('请先确认授权')
   this.setData({busy:true})
   try{
     const r=await api('hr/check',{name:s?s.name:b.name,staffId:s?s.id:'',card:s&&s.hasCard?'':b.card,agree:true})

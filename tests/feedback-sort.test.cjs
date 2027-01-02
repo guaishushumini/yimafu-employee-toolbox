@@ -62,3 +62,18 @@ test('网页端和小程序端都提供最新最热入口',()=>{
   assert.match(mini,/表扬/)
   assert.match(fs.readFileSync(path.join(__dirname,'..','miniprogram/modules/feedback/index/index.js'),'utf8'),/k==='sort'\|\|k==='categoryFilter'/)
 })
+
+test('支持与取消后的反馈详情和列表计数一致，不返回支持人名单',()=>{
+  const state={feedback:feedback.seed()}
+  const {id}=create(state,users[1],'支持计数')
+  const run=(op,user=users[2])=>feedback.handle(state,user,op,{id},ctx())
+  assert.deepEqual(run('react'),{active:true,reactions:1})
+  assert.equal(run('detail').reactions,1)
+  assert.equal(run('detail').reacted,true)
+  assert.equal(run('detail',users[3]).reacted,false)
+  assert.equal(run('react',users[3]).reactions,2)
+  assert.equal(run('detail').reactions,run('list')[0].reactions)
+  assert.deepEqual(run('react'),{active:false,reactions:1})
+  assert.equal(run('detail').reacted,false)
+  assert.equal(run('detail').reactions,1)
+})
