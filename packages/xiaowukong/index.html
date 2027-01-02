@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>小悟空 · 网站组件体验</title>
+  <link rel="icon" href="assets/Xiaowukong.png">
+  <link rel="stylesheet" href="demo.css">
+  <script defer src="xiaowukong.light.js"></script>
+  <script defer src="demo-calls.js"></script>
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><i>悟</i>小悟空 <span>网站组件</span></div>
+    <nav aria-label="体验导航"><button data-page="play" aria-current="page">功能体验</button><button data-page="style">个性设置</button><button data-page="install">网站接入</button></nav>
+  </header>
+  <main>
+    <section class="scene">
+      <svg class="decoration" viewBox="0 0 1100 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="moon" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ffd58a"/><stop offset="1" stop-color="#ffe9b7" stop-opacity=".28"/></linearGradient>
+          <path id="cloud" d="M0 44h93a13 13 0 1 0-13-13h52a19 19 0 1 0-19-19M13 51h91q10 0 14-8h66M42 59h145q9 0 9-7t-9-7h-21"/>
+        </defs>
+        <circle cx="814" cy="170" r="138" fill="url(#moon)"/>
+        <g fill="none" stroke="#db9854" opacity=".56"><circle cx="814" cy="170" r="158" stroke-dasharray="1 5"/><circle cx="814" cy="170" r="148"/>
+          <use href="#cloud" x="528" y="145"/><use href="#cloud" x="912" y="92"/><use href="#cloud" x="963" y="105"/>
+          <path d="M621 85q10 0 10-11 0 11 10 11-10 0-10 11 0-11-10-11m333 119q13 0 13-14 0 14 13 14-13 0-13 14 0-14-13-14" fill="#db9854"/>
+        </g>
+        <path fill="#f6d099" fill-opacity=".45" d="M271 340Q341 323 412 296T545 294T680 282T847 272T992 250T1100 236V340Z"/>
+        <path fill="#fff7e8" fill-opacity=".72" d="M375 340Q421 324 478 323T608 302T767 299T939 284T1100 263V340Z"/>
+        <path fill="#fffcf2" fill-opacity=".69" d="M605 340Q701 304 780 321T947 311T1100 299V340Z"/>
+      </svg>
+      <div class="intro">
+        <div class="kicker">易码付 <span></span> 智能陪伴助手</div>
+        <h1>师父，我在<span>！</span></h1>
+        <p>聊聊心情，听一句鼓励。<br>同事找你时，我来提醒。</p>
+        <div class="actions"><button class="bright" id="home">打开小悟空 <b>↗</b></button><button id="talk">聊两句</button></div>
+      </div>
+      <img class="wukong" alt="小悟空扛着金箍棒，脚踩祥云，身着红金铠甲" src="assets/Xiaowukong.png">
+    </section>
+    <section id="play" class="tab">
+      <div class="heading"><h2>试试小悟空</h2><div class="person"><label for="who">当前角色</label><select id="who"><option value="a">小禾</option><option value="b">小林</option></select></div></div>
+      <div class="cards">
+        <article>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 16h14l-2-3V9a5 5 0 0 0-10 0v4l-2 3Zm5 3q2 3 4 0M12 2v2"/></svg>
+          <h3>工作提醒</h3>
+          <p id="counters"></p>
+          <div class="actions"><button id="new">模拟新消息</button><button id="clear">全部已读</button></div>
+        </article>
+        <article>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h3l2 5-2 2q1 4 5 5l2-2 5 2v3q0 3-4 3Q4 19 3 7q0-4 3-4Z"/></svg>
+          <h3>接收呼叫</h3>
+          <p>体验来电弹窗、稍后提醒和语音朗读。</p>
+          <div class="actions"><button id="strong">模拟来电</button><button id="voice">语音留言</button></div>
+        </article>
+        <article>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21a6 6 0 0 1 12 0M5 8a4 4 0 1 1 8 0 4 4 0 0 1-8 0m11-3a3 3 0 0 1 0 6m0 4q5 0 5 6"/></svg>
+          <h3>同事协作</h3>
+          <p>发送呼叫后，切换角色确认收件。</p>
+          <div class="actions"><button id="call">呼叫同事</button><button id="history">查看记录</button></div>
+        </article>
+      </div>
+      <p class="note">仅使用虚拟同事。演示消息保存在当前页面，刷新后清空。</p>
+    </section>
+    <section id="style" class="tab" hidden>
+      <div class="heading"><h2>定制你的小悟空</h2><button form="settings" type="reset">恢复默认</button></div>
+      <form id="settings">
+        <div class="grid">
+          <label>助手名称<input name="name" value="小悟空" required maxlength="16"></label>
+          <label>互动语气<select name="tone"><option>温柔关怀</option><option>元气打气</option><option>轻松幽默</option></select></label>
+          <label>每日更新<select name="refreshHour"><option value="9">上午 9 点</option><option value="12">中午 12 点</option><option value="18">下午 6 点</option></select></label>
+          <label>主题颜色<input type="color" value="#b9311a" name="color"></label>
+          <label>气泡短句<textarea name="floating" rows="3" placeholder="每行一句，留空使用内置内容"></textarea></label>
+          <label>今日共鸣<textarea name="quotes" rows="3" placeholder="每行一句，留空使用内置内容"></textarea></label>
+          <label>每日问候<textarea name="care" rows="3" placeholder="每行一句，留空使用内置内容"></textarea></label>
+          <label>今日打气<textarea name="boost" rows="3" placeholder="每行一句，留空使用内置内容"></textarea></label>
+        </div>
+        <div class="toggles">
+          <label><input type="checkbox" name="bubble" checked>显示气泡</label>
+          <label><input type="checkbox" name="chat" checked>开启聊天</label>
+          <label><input type="checkbox" name="autoRead">默认朗读语音留言</label>
+        </div>
+        <div class="actions"><button class="bright" type="submit">应用设置</button><button type="button" id="export">生成接入代码</button></div>
+      </form>
+    </section>
+    <section id="install" class="tab" hidden>
+      <div class="heading"><h2>接入你的网站</h2><a href="README.md">完整说明 ↗</a></div>
+      <article class="instructions">
+        <h3>1　上传组件</h3>
+        <p>把压缩包中的 <code>xiaowukong.js</code> 放到网站根目录。使用其他目录时，请同步修改下方路径。</p>
+        <h3>2　添加到网页</h3>
+        <p>把这段代码放在页面的 <code>&lt;/body&gt;</code> 之前，个性设置会一起带走。</p>
+        <pre><code id="snippet"></code></pre>
+        <div class="actions"><button id="copy" class="bright">复制代码</button><a href="example.html">查看单文件示例 ↗</a></div>
+        <h3>3　按需接入业务</h3>
+        <p>陪伴和基础聊天开箱即用。员工呼叫、待办与未读数据需接入本站登录和权限系统，具体见包内 README.md。</p>
+      </article>
+    </section>
+    <p role="status" id="status"></p>
+  </main>
+  <dialog id="detail"><h2></h2><p></p><form method="dialog"><button class="bright">知道了</button></form></dialog>
+</body>
+</html>

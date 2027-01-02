@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>独立网站接入示例</title>
+<style>
+  body{margin:0;background:#f2f6fa;color:#1d3445;font:16px/1.8 system-ui}
+  main{max-width:760px;margin:auto;padding:12vh 24px}
+  section{height:105vh}
+  button{width:100%;background:#195ca0;color:white;border:none;font:inherit;padding:12px}
+  img{width:100%}
+  a{color:#195ca0}
+</style>
+<script defer src="./xiaowukong.js" data-auto></script>
+</head>
+<body><main>
+  <section id="top"><h1>独立网站接入示例</h1>
+    <p>这里仅引用了一个脚本。点击右下角的小悟空，试试换一句和聊天。</p>
+    <p>本页特意将普通按钮和图片设为整行宽度，检查小悟空能否单独保持尺寸。</p>
+    <button type="button" onclick="location.hash='end'">滚动到页尾</button>
+  </section>
+  <h2 id="end">已经到达页尾</h2><p>小悟空仍停在右下角。</p>
+  <a href="#top">回到页首</a>
+</main></body>
+</html>

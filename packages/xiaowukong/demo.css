@@ -1,0 +1,70 @@
+*{box-sizing:border-box}
+:root{--red:#b3321d;--line:#ebe2d4;--sub:#806e5e;font:16px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#34251d;background:#faf8f3}
+body,h1,h2,h3,p{margin:0}
+body{padding:0 28px 115px}
+button,input,select,textarea{color:inherit;font:inherit;accent-color:var(--red)}
+button,select{cursor:pointer}
+button,select,input,textarea{padding:9px 14px;font-size:14px;line-height:1.5;border-radius:10px;border:1px solid #e6dbcc;background:#fffdf9}
+button:hover,select:hover,button:focus-visible{color:var(--red);border-color:#c79c77}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+a{font-size:14px;color:var(--red);text-underline-offset:4px}
+main,.top{max-width:1100px;margin:auto}
+.top,.brand,nav,.heading,.person,.actions,.toggles{display:flex;align-items:center}
+.top,.heading{justify-content:space-between}
+.top{height:88px}
+.brand{font-family:"Songti SC","Noto Serif CJK SC",serif;font-size:24px;font-weight:bold;letter-spacing:.04em;gap:10px}
+.brand i{color:white;background:var(--red);border-radius:10px;font:700 normal 23px/36px "Songti SC",serif;width:36px;text-align:center;box-shadow:inset 0 0 0 3px var(--red),inset 0 0 0 4px #ffd6aa8f}
+.brand span{font:14px/1.2 system-ui;color:var(--sub);border-left:1px solid #decec0;padding-left:12px;margin-left:3px}
+nav{gap:32px}nav button{background:none;border:none;color:var(--sub);padding:10px 0;position:relative;font-size:15px}
+nav button[aria-current]{color:var(--red);font-weight:600}
+nav button[aria-current]::after{content:"";position:absolute;bottom:0;height:3px;background:var(--red);border-radius:4px;width:24px;left:calc(50% - 12px)}
+.scene{isolation:isolate;overflow:hidden;position:relative;display:flex;align-items:center;background:linear-gradient(112deg,#fff9ea 0%,#fff1d9 46%,#ffe4b4 100%);border-radius:28px;border:1px solid #f4dfba;height:340px}
+.decoration,.wukong{position:absolute;z-index:-1;right:0;inset-block:0;margin:auto}
+.decoration{height:100%;width:100%;max-width:1100px}
+.wukong{height:min(91%,32vw);right:calc(26% - min(153px,16vw));filter:drop-shadow(0 12px 11px #9b491a32)}
+.intro{padding-left:6%}
+.kicker{display:flex;align-items:center;gap:11px;font-size:13px;font-weight:600;color:#94581f;letter-spacing:.16em}
+.kicker span{width:25px;height:1px;background:#c58a4f}
+h1{font:900 clamp(42px,5.4vw,70px)/1.15 "Songti SC",STSong,"Noto Serif CJK SC",serif;letter-spacing:.05em;margin:12px 0}
+h1 span{color:var(--red)}.intro p{line-height:1.7;color:#674931;font-size:16px}
+.actions{flex-wrap:wrap;gap:10px}.intro .actions{margin-top:24px}.intro button{padding:11px 22px;font-size:15px;border-radius:12px}
+.bright{border-color:var(--red);background:var(--red);color:white;font-weight:600;box-shadow:0 5px 14px #a632171a}
+.bright:hover,.bright:focus-visible{background:#952915;color:white;border-color:#952915}
+.bright b{margin-left:10px}
+.heading{margin:32px 0 16px;gap:15px}
+h2{font-size:23px;letter-spacing:.04em}h3{font-size:18px}
+.person{gap:12px;font-size:14px;color:var(--sub)}.person select{color:#34251d;min-width:98px;padding:7px 10px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+article,#settings,dialog{border-radius:20px;background:white;border:1px solid var(--line);padding:24px;box-shadow:0 4px 10px #77380903}
+.cards article{display:flex;flex-direction:column}
+.cards svg{width:40px;height:40px;padding:9px;color:var(--red);background:#fff0e8;border-radius:13px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;margin-bottom:14px}
+.cards article:nth-child(2) svg{background:#fff5df;color:#aa640e}
+.cards article:nth-child(3) svg{background:#e6f5ef;color:#327361}
+article p,.note,dialog p{color:var(--sub);font-size:14px;margin:6px 0 20px}.cards .actions{margin-top:auto}.cards button{color:#78422b;padding:8px 13px;background:#fffcf7}.cards button:hover{background:#fff3de}
+.note{font-size:13px;margin:18px 0}#status{font-size:14px;color:var(--red);min-height:24px;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}#settings label{font-size:14px}
+.grid input,.grid select,.grid textarea{width:100%;display:block;margin-top:8px}.grid input{height:42px}.grid textarea{resize:vertical}
+.toggles{gap:22px;margin:22px 0;flex-wrap:wrap}.toggles input{margin-right:8px}
+pre{padding:22px;background:#382922;color:#ffe6bc;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:14px;font-size:14px}
+.instructions .actions{margin-bottom:24px;gap:20px}
+dialog{max-width:min(92vw,380px);color:inherit}dialog::backdrop{background:#35281755}
+@media(max-width:940px){
+  .scene{height:300px}.decoration{width:950px;right:calc(26% - 247px)}
+  .cards{gap:10px}.cards article{padding:16px}.cards .actions{gap:5px}.cards button{padding:8px;font-size:13px}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:740px){
+  body{padding:0 16px 155px}.top{height:auto;flex-direction:column;gap:8px;align-items:flex-start;padding:18px 0}
+  .brand{font-size:21px}.brand i{font-size:20px;width:31px;line-height:31px}
+  nav{width:100%;gap:0;justify-content:space-between}nav button{padding:7px 10px}
+  .scene{height:250px;border-radius:20px}.decoration{width:710px;right:calc(24% - 176px)}
+  .wukong{height:auto;width:42%;right:2%}.intro{padding-left:5%}.intro p{font-size:13px;max-width:54vw}
+  h1{font-size:clamp(28px,7.6vw,42px)}.kicker{font-size:11px;gap:6px;letter-spacing:.05em}.kicker span{width:10px}
+  .intro button{padding:9px 11px;font-size:13px}.bright b{display:none}.intro .actions{margin-top:16px;gap:6px}
+  .cards{grid-template-columns:1fr}.cards article{display:grid;grid-template-columns:40px 1fr;column-gap:14px;align-items:start}
+  .cards svg{grid-row:1/4}.cards p,.cards .actions{grid-column:2}.cards p{margin:4px 0 12px}.cards .actions{gap:8px}
+  .heading{margin:22px 0 12px}h2{font-size:19px}h3{font-size:16px}.person{gap:6px;font-size:13px}.person select{min-width:68px}
+  #settings,.instructions{padding:16px}.grid{gap:12px}.toggles{gap:12px}.grid label:has(textarea){grid-column:1/-1}
+}
+@media(max-width:430px){.intro p{max-width:46vw}.scene{height:236px}.wukong{width:44%;right:0}.decoration{width:555px;right:calc(22% - 136px);height:190px}.intro button{padding:8px}.intro{padding-left:4%}}
+@media(max-width:365px){.person label{display:none}.intro button{padding:7px 5px}h1{font-size:26px}.intro p{font-size:12px}.kicker{letter-spacing:0}.intro .actions{gap:4px}}
